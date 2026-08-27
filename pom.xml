@@ -8,7 +8,7 @@
         <version>3.5.14</version>
         <relativePath/> <!-- lookup parent from repository -->
     </parent>
-    <groupId>dev.codedojo</groupId>
+    <groupId>com.codedojo</groupId>
     <artifactId>CodeDojo</artifactId>
     <version>0.0.1-SNAPSHOT</version>
     <name>CodeDojo</name>
