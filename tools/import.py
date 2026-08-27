@@ -70,9 +70,14 @@ def import_one(conn, item):
     out_fmt = "按题目要求输出。"
     template = convert.main_template(types)
 
-    # frontend_id 优先用力扣真实数字题号；补充题/原创题等文字题号不显示
-    real_id = str(lc.get("frontend_id") or "")
-    frontend_id = real_id if real_id.isdigit() else None
+    # 补充题/原创题等文字题号：优先用力扣真实数字题号，没有则不显示题号；
+    # 剑指 Offer/面试题 等合法系列题号保留
+    raw_id = str(item.get("frontend_id") or "")
+    if "补充" in raw_id or "原创" in raw_id:
+        real_id = str(lc.get("frontend_id") or "")
+        frontend_id = real_id if real_id.isdigit() else None
+    else:
+        frontend_id = raw_id
 
     qid = store.upsert_question(conn, {
         "slug": item["slug"],
