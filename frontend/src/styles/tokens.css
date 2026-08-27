@@ -1,0 +1,18 @@
+/* 暖白主题 tokens —— 照抄 design/mockups/v2-leetcode.html 的 :root */
+:root {
+  /* 暖白：白里带一点点黄，护眼不刺眼 */
+  --bg: #f6f5f1;
+  --panel: #fffefb;
+  --border: #e9e7e0;
+  --text: #262626;
+  --muted: #6b7280;
+  --brand: #2cbb5d;
+  --run: #0a84ff;
+  --easy: #00af9b;
+  --medium: #ffb800;
+  --hard: #ff375f;
+  --accepted: #2cbb5d;
+  --wrong: #ff375f;
+  --code: #1f2430;
+  --code-bg: #fffefb;
+}

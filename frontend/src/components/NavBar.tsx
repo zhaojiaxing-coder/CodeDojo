@@ -1,0 +1,50 @@
+import { useState } from 'react';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { clearToken, getUsername } from '../api/client';
+
+export default function NavBar() {
+  const navigate = useNavigate();
+  const [query, setQuery] = useState('');
+  const username = getUsername();
+
+  function submitSearch() {
+    const q = query.trim();
+    navigate(q ? `/questions?search=${encodeURIComponent(q)}` : '/questions');
+  }
+
+  return (
+    <div className="nav">
+      <Link className="logo" to="/questions">
+        <span className="mark">A</span>
+        <span>CodeDojo</span>
+      </Link>
+      <div className="links">
+        <NavLink to="/questions">题库</NavLink>
+        <NavLink to="/submissions">提交记录</NavLink>
+        <NavLink to="/favorites">收藏</NavLink>
+        <NavLink to="/tags">标签</NavLink>
+      </div>
+      <div className="spacer" />
+      <input
+        className="search"
+        placeholder="搜索题目 / 标签 …"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') submitSearch();
+        }}
+      />
+      <span className="avatar">{username.slice(0, 1).toUpperCase()}</span>
+      <button
+        className="logout"
+        type="button"
+        onClick={() => {
+          clearToken();
+          navigate('/login');
+        }}
+      >
+        退出
+      </button>
+    </div>
+  );
+}
