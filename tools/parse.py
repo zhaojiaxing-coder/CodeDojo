@@ -1,4 +1,5 @@
 """解析力扣 metaData 与官方示例。"""
+import html
 import re
 
 
@@ -10,13 +11,14 @@ def method_name(meta: dict) -> str:
     return meta.get("name", "")
 
 
-def official_examples(html: str) -> list[tuple[str, str]]:
-    """从题面 HTML 的 <pre>「输入/输出」块解析 (输入, 期望输出) 对。"""
+def official_examples(content: str) -> list[tuple[str, str]]:
+    """从题面 HTML 的 <pre>「输入/输出」块解析 (输入, 期望输出) 对，兼容中英文。"""
     out = []
-    for block in re.findall(r"<pre>(.*?)</pre>", html, re.S):
+    for block in re.findall(r"<pre>(.*?)</pre>", content, re.S):
         text = re.sub(r"<[^>]+>", "", block)
-        m_in = re.search(r"输入[:：]\s*(.+)", text)
-        m_out = re.search(r"输出[:：]\s*(.+)", text)
+        text = html.unescape(text)
+        m_in = re.search(r"(?:输入|Input)[:：]\s*(.+)", text)
+        m_out = re.search(r"(?:输出|Output)[:：]\s*(.+)", text)
         if m_in and m_out:
             out.append((m_in.group(1).strip(), m_out.group(1).strip()))
     return out

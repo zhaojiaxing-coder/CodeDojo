@@ -75,9 +75,11 @@ def import_one(conn, item):
         "main_template": template,
     })
 
-    # 官方示例（输入→输出）
+    # 官方示例（输入→输出），示例值转成 ACM stdin
+    primary = types[0] if len(types) == 1 else None
     for in_text, expected in parse.official_examples(lc.get("content", "")):
-        store.insert_testcase(conn, qid, in_text, expected, "official", "official")
+        stdin = convert.example_to_stdin(in_text, primary)
+        store.insert_testcase(conn, qid, stdin, expected, "official", "official")
 
     # 标签
     for tag in lc.get("topicTags", []):
