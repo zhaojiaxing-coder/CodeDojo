@@ -59,15 +59,24 @@ export interface QuestionDetail {
   examples: Example[];
 }
 
-export interface RunResult {
-  verdict: Verdict;
+/** 运行单个官方示例用例的结果（mode=official） */
+export interface RunCase {
   input: string;
   expected: string;
-  output: string;
-  stderr: string;
-  compileError?: string;
+  actualOutput: string;
+  verdict: Verdict;
+}
+
+export interface RunResult {
+  verdict: Verdict;
   timeMs?: number;
   memory?: number;
+  /** mode=single：单个自定义输入的 stdout */
+  stdout?: string;
+  stderr?: string;
+  compileError?: string;
+  /** mode=official：官方示例用例逐条结果 */
+  cases?: RunCase[];
 }
 
 export interface FailedCase {

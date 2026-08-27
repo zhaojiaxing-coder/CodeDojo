@@ -376,6 +376,22 @@ pre.example {
   font-size: 10px;
   color: var(--muted);
 }
+.lang-select {
+  background: #f2f1ec;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 5px 8px;
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--text);
+  cursor: pointer;
+  outline: none;
+}
+.lang-select:hover,
+.lang-select:focus {
+  border-color: var(--brand);
+  background: var(--panel);
+}
 .toolbar .spacer {
   flex: 1;
 }

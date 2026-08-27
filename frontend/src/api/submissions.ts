@@ -6,28 +6,37 @@ import type {
   SubmissionSummary,
 } from './types';
 
-/** 运行：POST /api/questions/{slug}/run（body: code + input） */
+export type RunMode = 'official' | 'single';
+
+export interface RunPayload {
+  code: string;
+  input?: string;
+  language?: string;
+  mode?: RunMode;
+}
+
+/** 运行：POST /api/questions/{slug}/run（body: {code, input?, language?, mode?}） */
 export function runQuestion(
   slug: string,
-  code: string,
-  input: string,
+  payload: RunPayload,
 ): Promise<RunResult> {
   return apiFetch<RunResult>(`/questions/${encodeURIComponent(slug)}/run`, {
     method: 'POST',
-    body: JSON.stringify({ code, input }),
+    body: JSON.stringify(payload),
   });
 }
 
-/** 提交：POST /api/questions/{slug}/submit（body: code）→ 返回提交 id */
+/** 提交：POST /api/questions/{slug}/submit（body: {code, language?}）→ 返回提交 id */
 export function submitQuestion(
   slug: string,
   code: string,
+  language?: string,
 ): Promise<{ id: number }> {
   return apiFetch<{ id: number }>(
     `/questions/${encodeURIComponent(slug)}/submit`,
     {
       method: 'POST',
-      body: JSON.stringify({ code }),
+      body: JSON.stringify({ code, language }),
     },
   );
 }

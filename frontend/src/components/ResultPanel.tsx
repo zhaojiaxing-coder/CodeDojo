@@ -1,4 +1,4 @@
-import type { FailedCase, Verdict } from '../api/types';
+import type { FailedCase, RunCase, Verdict } from '../api/types';
 import { isAccepted, verdictLabel } from '../lib/verdict';
 
 export interface ResultPanelData {
@@ -14,6 +14,8 @@ export interface ResultPanelData {
   failedCase?: FailedCase;
   stderr?: string;
   compileError?: string;
+  /** mode=official 运行：逐用例结果（存在即表示 official 模式，含空数组） */
+  cases?: RunCase[];
 }
 
 export interface ResultPanelProps {
@@ -61,7 +63,9 @@ function buildMeta(data: ResultPanelData): string {
 export default function ResultPanel({ data, onClose }: ResultPanelProps) {
   const ac = isAccepted(data.verdict);
   const meta = buildMeta(data);
+  const hasCases = Array.isArray(data.cases);
   const showGrid =
+    !hasCases &&
     data.failedCase == null &&
     (data.input != null || data.expected != null || data.output != null);
 
@@ -93,7 +97,26 @@ export default function ResultPanel({ data, onClose }: ResultPanelProps) {
         </div>
       ) : null}
 
-      {data.failedCase ? (
+      {hasCases ? (
+        <div className="r-cases">
+          {data.cases!.map((c, i) => (
+            <div
+              key={i}
+              className={`r-case ${c.verdict === 'AC' ? '' : 'fail'}`}
+            >
+              <span className={`s ${c.verdict === 'AC' ? 'ok' : 'bad'}`}>
+                {c.verdict === 'AC' ? '✓' : '✗'}
+              </span>{' '}
+              用例 {i + 1}
+              <CaseGrid
+                input={c.input}
+                expected={c.expected}
+                output={c.actualOutput}
+              />
+            </div>
+          ))}
+        </div>
+      ) : data.failedCase ? (
         <div className="r-case fail">
           <span className="s bad">✗</span> 用例未通过
           <CaseGrid
@@ -120,10 +143,12 @@ export default function ResultPanel({ data, onClose }: ResultPanelProps) {
         </div>
       ) : null}
 
-      <div className="r-console">
-        <div className="ct">标准错误 stderr（调试打印）</div>
-        <pre>{data.stderr ?? ''}</pre>
-      </div>
+      {!hasCases && (
+        <div className="r-console">
+          <div className="ct">标准错误 stderr（调试打印）</div>
+          <pre>{data.stderr ?? ''}</pre>
+        </div>
+      )}
     </div>
   );
 }

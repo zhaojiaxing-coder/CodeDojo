@@ -48,4 +48,25 @@ describe('ResultPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: '关闭结果' }));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
+
+  it('official 模式渲染逐用例列表（✅❌，且无 stderr 块）', () => {
+    const data: ResultPanelData = {
+      kind: 'run',
+      verdict: 'WA',
+      timeMs: 12,
+      cases: [
+        { input: 'abc', expected: '3', actualOutput: '3', verdict: 'AC' },
+        { input: 'dvdf', expected: '3', actualOutput: '2', verdict: 'WA' },
+      ],
+    };
+    render(<ResultPanel data={data} onClose={() => {}} />);
+
+    expect(screen.getByText('✓')).toBeInTheDocument();
+    expect(screen.getByText('✗')).toBeInTheDocument();
+    expect(screen.getByText('abc')).toBeInTheDocument();
+    expect(screen.getByText('dvdf')).toBeInTheDocument();
+    expect(
+      screen.queryByText('标准错误 stderr（调试打印）'),
+    ).not.toBeInTheDocument();
+  });
 });

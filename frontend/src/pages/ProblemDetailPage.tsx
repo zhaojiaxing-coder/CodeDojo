@@ -25,6 +25,13 @@ import StatusBadge from '../components/StatusBadge';
 import { useToast } from '../components/Toast';
 import { useDragResize } from '../hooks/useDragResize';
 import { useSubmit } from '../hooks/useSubmit';
+import {
+  LANGUAGES,
+  LANGUAGE_LABELS,
+  monacoLang,
+  templateFor,
+  type Language,
+} from '../lib/languages';
 import { verdictLabel } from '../lib/verdict';
 
 interface Neighbors {
@@ -51,7 +58,10 @@ export default function ProblemDetailPage() {
   const [subHistory, setSubHistory] = useState<SubmissionSummary[]>([]);
   const [draftReady, setDraftReady] = useState(false);
   const [savingDraft, setSavingDraft] = useState(false);
+  const [language, setLanguage] = useState<Language>('java');
   const lastSavedRef = useRef<string | null>(null);
+  const modifiedRef = useRef(false);
+  const defaultInputRef = useRef('');
   const { state: submitState, start: startPoll } = useSubmit();
 
   // 加载题目详情（含草稿回填）
@@ -60,13 +70,18 @@ export default function ProblemDetailPage() {
     setResult(null);
     setSubmitting(false);
     setDraftReady(false);
+    setLanguage('java');
     getQuestion(slug)
       .then(async (q) => {
         if (cancelled) return;
         let initialCode = q.mainTemplate ?? '';
+        let hasDraft = false;
         try {
           const draft = await getDraft(slug);
-          if (!cancelled && draft != null) initialCode = draft;
+          if (!cancelled && draft != null) {
+            initialCode = draft;
+            hasDraft = true;
+          }
         } catch {
           /* 草稿读取失败则回退到模板 */
         }
@@ -74,10 +89,13 @@ export default function ProblemDetailPage() {
         setQuestion(q);
         setCode(initialCode);
         lastSavedRef.current = initialCode;
+        modifiedRef.current = hasDraft;
         setDraftReady(true);
         setFavorite(q.favorite);
         setStatus(q.status);
-        setInput(q.examples?.[0]?.input ?? '');
+        const defaultInput = q.examples?.[0]?.input ?? '';
+        defaultInputRef.current = defaultInput;
+        setInput(defaultInput);
       })
       .catch((err: unknown) => {
         if (cancelled) return;
@@ -145,23 +163,54 @@ export default function ProblemDetailPage() {
     };
   }, [slug]);
 
+  function handleCodeChange(value: string) {
+    modifiedRef.current = true;
+    setCode(value);
+  }
+
+  function handleLanguageChange(next: Language) {
+    if (next === language) return;
+    // 仅当编辑器仍是模板（未改动）时换成该语言的通用模板
+    if (!modifiedRef.current) {
+      const tpl = templateFor(next, question?.mainTemplate ?? '');
+      setCode(tpl);
+      lastSavedRef.current = tpl;
+    }
+    setLanguage(next);
+  }
+
   async function handleRun() {
     if (running || submitting) return;
     setRunning(true);
     setResult(null);
     try {
-      const r = await runQuestion(slug, code, input);
-      setResult({
-        kind: 'run',
-        verdict: r.verdict,
-        timeMs: r.timeMs,
-        memory: r.memory,
-        input: r.input ?? input,
-        expected: r.expected,
-        output: r.output,
-        stderr: r.stderr,
-        compileError: r.compileError,
+      // 用户改过测试用例输入框 → 单输入调试；否则跑官方示例
+      const customInput = input !== defaultInputRef.current;
+      const r = await runQuestion(slug, {
+        code,
+        language,
+        mode: customInput ? 'single' : 'official',
+        input: customInput ? input : undefined,
       });
+      if (customInput) {
+        setResult({
+          kind: 'run',
+          verdict: r.verdict,
+          timeMs: r.timeMs,
+          input,
+          output: r.stdout,
+          stderr: r.stderr,
+          compileError: r.compileError,
+        });
+      } else {
+        setResult({
+          kind: 'run',
+          verdict: r.verdict,
+          timeMs: r.timeMs,
+          cases: r.cases ?? [],
+          compileError: r.compileError,
+        });
+      }
     } catch (err) {
       push(err instanceof Error ? err.message : '运行失败', 'error');
     } finally {
@@ -174,7 +223,7 @@ export default function ProblemDetailPage() {
     setSubmitting(true);
     setResult(null);
     try {
-      const { id } = await submitQuestion(slug, code);
+      const { id } = await submitQuestion(slug, code, language);
       startPoll(id);
     } catch (err) {
       setSubmitting(false);
@@ -258,22 +307,6 @@ export default function ProblemDetailPage() {
               <AddToListButton variant="pill" questionId={question.id} />
             </div>
           </div>
-
-          {question.examples && question.examples.length === 0 && (
-            <div
-              style={{
-                background: '#fff4dc',
-                border: '1px solid #f0d9a6',
-                color: '#b06a00',
-                padding: '8px 12px',
-                borderRadius: '6px',
-                marginBottom: '12px',
-                fontSize: '13px',
-              }}
-            >
-              ⚠️ 本题暂无用例（可能是设计题），提交结果不具参考性
-            </div>
-          )}
 
           <div className="chips">
             <StatusBadge status={status} />
@@ -376,14 +409,29 @@ export default function ProblemDetailPage() {
 
       <div className="right" ref={rightRef}>
         <div className="toolbar">
-          <span className="lang">Java</span>
+          <select
+            className="lang-select"
+            value={language}
+            aria-label="编程语言"
+            onChange={(e) => handleLanguageChange(e.target.value as Language)}
+          >
+            {LANGUAGES.map((l) => (
+              <option key={l} value={l}>
+                {LANGUAGE_LABELS[l]}
+              </option>
+            ))}
+          </select>
           <span className="spacer" />
           <span className="hint">{savingDraft ? '保存中…' : '已自动保存'}</span>
         </div>
 
         <div className="editor-wrap">
           <div className="editor">
-            <MonacoEditor value={code} onChange={setCode} language="java" />
+            <MonacoEditor
+              value={code}
+              onChange={handleCodeChange}
+              language={monacoLang(language)}
+            />
             <div className="editor-actions">
               <button
                 className="btn btn-run"
