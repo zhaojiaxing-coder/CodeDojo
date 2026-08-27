@@ -1,0 +1,266 @@
+package com.codedojo.service.question.impl;
+
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.codedojo.common.BizException;
+import com.codedojo.common.ErrorCode;
+import com.codedojo.mapper.FavoriteMapper;
+import com.codedojo.mapper.QuestionMapper;
+import com.codedojo.mapper.QuestionStatusMapper;
+import com.codedojo.mapper.QuestionTagMapper;
+import com.codedojo.mapper.TagMapper;
+import com.codedojo.mapper.TestCaseMapper;
+import com.codedojo.model.dto.common.PageResult;
+import com.codedojo.model.dto.question.QuestionDetail;
+import com.codedojo.model.dto.question.QuestionExample;
+import com.codedojo.model.dto.question.QuestionListItem;
+import com.codedojo.model.dto.question.QuestionQuery;
+import com.codedojo.model.dto.question.TagVO;
+import com.codedojo.model.entity.plan.Favorite;
+import com.codedojo.model.entity.question.Question;
+import com.codedojo.model.entity.question.QuestionStatus;
+import com.codedojo.model.entity.question.QuestionTag;
+import com.codedojo.model.entity.question.Tag;
+import com.codedojo.model.entity.question.TestCase;
+import com.codedojo.model.enums.QuestionStatusType;
+import com.codedojo.service.question.QuestionService;
+import org.springframework.stereotype.Service;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+@Service
+public class QuestionServiceImpl implements QuestionService {
+
+    private final QuestionMapper questionMapper;
+    private final TagMapper tagMapper;
+    private final QuestionTagMapper questionTagMapper;
+    private final QuestionStatusMapper questionStatusMapper;
+    private final FavoriteMapper favoriteMapper;
+    private final TestCaseMapper testCaseMapper;
+
+    public QuestionServiceImpl(QuestionMapper questionMapper, TagMapper tagMapper,
+                               QuestionTagMapper questionTagMapper, QuestionStatusMapper questionStatusMapper,
+                               FavoriteMapper favoriteMapper, TestCaseMapper testCaseMapper) {
+        this.questionMapper = questionMapper;
+        this.tagMapper = tagMapper;
+        this.questionTagMapper = questionTagMapper;
+        this.questionStatusMapper = questionStatusMapper;
+        this.favoriteMapper = favoriteMapper;
+        this.testCaseMapper = testCaseMapper;
+    }
+
+    @Override
+    public Question requireQuestion(String slug) {
+        Question q = questionMapper.selectOne(new QueryWrapper<Question>().eq("slug", slug));
+        if (q == null) {
+            throw new BizException(ErrorCode.QUESTION_NOT_FOUND, "题目不存在");
+        }
+        return q;
+    }
+
+    @Override
+    public PageResult<QuestionListItem> page(QuestionQuery query, Long userId) {
+        int page = query.getPage() == null || query.getPage() < 1 ? 1 : query.getPage();
+        int size = query.getSize() == null || query.getSize() < 1 ? 20 : query.getSize();
+        if (size > 100) {
+            size = 100;
+        }
+
+        QueryWrapper<Question> qw = new QueryWrapper<>();
+        if (query.getDifficulty() != null) {
+            qw.eq("difficulty", query.getDifficulty());
+        }
+        if (query.getSearch() != null && !query.getSearch().isBlank()) {
+            qw.like("title", query.getSearch().trim());
+        }
+        if (query.getTag() != null && !query.getTag().isBlank()) {
+            Tag tag = tagMapper.selectOne(new QueryWrapper<Tag>().eq("slug", query.getTag().trim()));
+            if (tag == null) {
+                return new PageResult<>(List.of(), 0, page, size);
+            }
+            qw.inSql("id", "SELECT question_id FROM question_tag WHERE tag_id = " + tag.getId());
+        }
+        if (query.getStatus() != null && !query.getStatus().isBlank() && userId != null) {
+            qw.inSql("id", "SELECT question_id FROM question_status WHERE user_id = " + userId
+                    + " AND status = '" + query.getStatus().trim() + "'");
+        }
+        qw.orderByDesc("frequency").orderByAsc("id");
+
+        Page<Question> result = questionMapper.selectPage(new Page<>(page, size), qw);
+        List<QuestionListItem> items = toListItems(result.getRecords(), userId);
+        return new PageResult<>(items, result.getTotal(), result.getCurrent(), result.getSize());
+    }
+
+    @Override
+    public QuestionDetail detail(String slug, Long userId) {
+        Question q = requireQuestion(slug);
+        QuestionDetail d = new QuestionDetail();
+        d.setId(q.getId());
+        d.setFrontendId(q.getFrontendId());
+        d.setSlug(q.getSlug());
+        d.setTitle(q.getTitle());
+        d.setContentHtml(q.getContentHtml());
+        d.setDifficulty(q.getDifficulty());
+        d.setFrequency(q.getFrequency());
+        d.setInputFormat(q.getInputFormat());
+        d.setOutputFormat(q.getOutputFormat());
+        d.setMainTemplate(q.getMainTemplate());
+        d.setConvertStatus(q.getConvertStatus());
+        d.setTags(tagsOf(q.getId()));
+        d.setStatus(statusOf(q.getId(), userId));
+        d.setFavorite(isFavorite(q.getId(), userId));
+        List<TestCase> cases = testCaseMapper.selectList(new QueryWrapper<TestCase>()
+                .eq("question_id", q.getId()).eq("enabled", 1).orderByAsc("id"));
+        d.setExamples(cases.stream().limit(5)
+                .map(c -> new QuestionExample(c.getInputText(), c.getExpectedOutput()))
+                .toList());
+        return d;
+    }
+
+    @Override
+    public List<TagVO> listTags() {
+        List<Tag> tags = tagMapper.selectList(new QueryWrapper<Tag>().orderByAsc("id"));
+        List<QuestionTag> links = questionTagMapper.selectList(new QueryWrapper<QuestionTag>());
+        Map<Long, Long> countByTag = links.stream()
+                .collect(Collectors.groupingBy(QuestionTag::getTagId, Collectors.counting()));
+        return tags.stream().map(t -> {
+            TagVO vo = new TagVO();
+            vo.setId(t.getId());
+            vo.setName(t.getName());
+            vo.setSlug(t.getSlug());
+            vo.setCount(countByTag.getOrDefault(t.getId(), 0L));
+            return vo;
+        }).toList();
+    }
+
+    @Override
+    public QuestionDetail random(Integer difficulty, String tag, String status, Long userId) {
+        QueryWrapper<Question> qw = new QueryWrapper<>();
+        if (difficulty != null) {
+            qw.eq("difficulty", difficulty);
+        }
+        if (tag != null && !tag.isBlank()) {
+            Tag t = tagMapper.selectOne(new QueryWrapper<Tag>().eq("slug", tag.trim()));
+            if (t == null) {
+                return null;
+            }
+            qw.inSql("id", "SELECT question_id FROM question_tag WHERE tag_id = " + t.getId());
+        }
+        if (status != null && !status.isBlank() && userId != null) {
+            String s = status.trim();
+            if (QuestionStatusType.TODO.value.equals(s)) {
+                qw.notInSql("id", "SELECT question_id FROM question_status WHERE user_id = " + userId
+                        + " AND status IN ('tried','solved')");
+            } else {
+                qw.inSql("id", "SELECT question_id FROM question_status WHERE user_id = " + userId
+                        + " AND status = '" + s + "'");
+            }
+        }
+        qw.last("ORDER BY RAND() LIMIT 1");
+        Question q = questionMapper.selectOne(qw);
+        return q == null ? null : detail(q.getSlug(), userId);
+    }
+
+    private List<QuestionListItem> toListItems(List<Question> questions, Long userId) {
+        if (questions.isEmpty()) {
+            return List.of();
+        }
+        List<Long> ids = questions.stream().map(Question::getId).toList();
+        Map<Long, List<String>> tagsByQuestion = tagsByQuestion(ids);
+        Map<Long, String> statusByQuestion = statusByQuestion(ids, userId);
+        Set<Long> favorites = favoriteIds(ids, userId);
+
+        List<QuestionListItem> items = new ArrayList<>();
+        for (Question q : questions) {
+            QuestionListItem item = new QuestionListItem();
+            item.setId(q.getId());
+            item.setFrontendId(q.getFrontendId());
+            item.setSlug(q.getSlug());
+            item.setTitle(q.getTitle());
+            item.setDifficulty(q.getDifficulty());
+            item.setFrequency(q.getFrequency());
+            item.setConvertStatus(q.getConvertStatus());
+            item.setTags(tagsByQuestion.getOrDefault(q.getId(), List.of()));
+            item.setStatus(statusByQuestion.getOrDefault(q.getId(), QuestionStatusType.TODO.value));
+            item.setFavorite(favorites.contains(q.getId()));
+            items.add(item);
+        }
+        return items;
+    }
+
+    private Map<Long, List<String>> tagsByQuestion(List<Long> questionIds) {
+        List<QuestionTag> links = questionTagMapper.selectList(
+                new QueryWrapper<QuestionTag>().in("question_id", questionIds));
+        if (links.isEmpty()) {
+            return Map.of();
+        }
+        List<Long> tagIds = links.stream().map(QuestionTag::getTagId).distinct().toList();
+        Map<Long, Tag> tagMap = tagMapper.selectList(new QueryWrapper<Tag>().in("id", tagIds))
+                .stream().collect(Collectors.toMap(Tag::getId, Function.identity()));
+
+        Map<Long, List<String>> result = new HashMap<>();
+        for (QuestionTag link : links) {
+            Tag tag = tagMap.get(link.getTagId());
+            if (tag != null) {
+                result.computeIfAbsent(link.getQuestionId(), k -> new ArrayList<>()).add(tag.getName());
+            }
+        }
+        return result;
+    }
+
+    private Map<Long, String> statusByQuestion(List<Long> questionIds, Long userId) {
+        if (userId == null) {
+            return Map.of();
+        }
+        List<QuestionStatus> statuses = questionStatusMapper.selectList(
+                new QueryWrapper<QuestionStatus>().eq("user_id", userId).in("question_id", questionIds));
+        return statuses.stream().collect(Collectors.toMap(
+                QuestionStatus::getQuestionId, s -> s.getStatus() == null
+                        ? QuestionStatusType.TODO.value : s.getStatus(), (a, b) -> a));
+    }
+
+    private Set<Long> favoriteIds(List<Long> questionIds, Long userId) {
+        if (userId == null) {
+            return Set.of();
+        }
+        List<Favorite> favorites = favoriteMapper.selectList(
+                new QueryWrapper<Favorite>().eq("user_id", userId).in("question_id", questionIds));
+        return favorites.stream().map(Favorite::getQuestionId).collect(Collectors.toCollection(HashSet::new));
+    }
+
+    private String statusOf(Long questionId, Long userId) {
+        if (userId == null) {
+            return QuestionStatusType.TODO.value;
+        }
+        QuestionStatus s = questionStatusMapper.selectOne(new QueryWrapper<QuestionStatus>()
+                .eq("user_id", userId).eq("question_id", questionId));
+        return s == null || s.getStatus() == null ? QuestionStatusType.TODO.value : s.getStatus();
+    }
+
+    private boolean isFavorite(Long questionId, Long userId) {
+        if (userId == null) {
+            return false;
+        }
+        return favoriteMapper.selectCount(new QueryWrapper<Favorite>()
+                .eq("user_id", userId).eq("question_id", questionId)) > 0;
+    }
+
+    @Override
+    public List<String> tagsOf(Long questionId) {
+        List<QuestionTag> links = questionTagMapper.selectList(
+                new QueryWrapper<QuestionTag>().eq("question_id", questionId));
+        if (links.isEmpty()) {
+            return List.of();
+        }
+        List<Long> tagIds = links.stream().map(QuestionTag::getTagId).toList();
+        return tagMapper.selectList(new QueryWrapper<Tag>().in("id", tagIds))
+                .stream().map(Tag::getName).toList();
+    }
+}
