@@ -41,6 +41,11 @@ public class SubmissionController {
                 user == null ? null : user.getId()));
     }
 
+    @GetMapping("/api/submissions")
+    public Result<List<SubmissionVO>> list(@AuthenticationPrincipal LoginUser user) {
+        return Result.ok(submissionService.listAllSubmissions(user == null ? null : user.getId()));
+    }
+
     @GetMapping("/api/submissions/{id}")
     public Result<SubmissionVO> get(@PathVariable Long id,
                                     @AuthenticationPrincipal LoginUser user) {

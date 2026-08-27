@@ -90,6 +90,17 @@ public class SubmissionService {
         return vos;
     }
 
+    public List<SubmissionVO> listAllSubmissions(Long userId) {
+        List<Submission> subs = submissionMapper.selectList(new QueryWrapper<Submission>()
+                .eq("user_id", userId).orderByDesc("id").last("limit 100"));
+        List<SubmissionVO> vos = new ArrayList<>();
+        for (Submission s : subs) {
+            Question q = questionMapper.selectById(s.getQuestionId());
+            vos.add(toVO(s, q == null ? null : q.getSlug(), false));
+        }
+        return vos;
+    }
+
     private Question requireQuestion(String slug) {
         Question q = questionMapper.selectOne(new QueryWrapper<Question>().eq("slug", slug));
         if (q == null) {
