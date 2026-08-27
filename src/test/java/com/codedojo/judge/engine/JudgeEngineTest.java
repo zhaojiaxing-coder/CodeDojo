@@ -1,5 +1,8 @@
-package com.codedojo.judge;
+package com.codedojo.judge.engine;
 
+import com.codedojo.judge.executor.ProcessExecutor;
+import com.codedojo.judge.language.JavaLanguage;
+import com.codedojo.judge.model.CaseInput;
 import com.codedojo.model.enums.Verdict;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

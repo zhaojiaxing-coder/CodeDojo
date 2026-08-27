@@ -1,4 +1,4 @@
-package com.codedojo.judge;
+package com.codedojo.judge.language;
 
 import org.springframework.stereotype.Component;
 

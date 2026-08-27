@@ -1,4 +1,4 @@
-package com.codedojo.judge;
+package com.codedojo.judge.model;
 
 import lombok.AllArgsConstructor;
 import lombok.Data;

@@ -1,10 +1,10 @@
 package com.codedojo.manager;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
-import com.codedojo.judge.CaseInput;
-import com.codedojo.judge.JudgeEngine;
-import com.codedojo.judge.JudgeReport;
-import com.codedojo.judge.LanguageRegistry;
+import com.codedojo.judge.model.CaseInput;
+import com.codedojo.judge.engine.JudgeEngine;
+import com.codedojo.judge.model.JudgeReport;
+import com.codedojo.judge.language.LanguageRegistry;
 import com.codedojo.mapper.QuestionStatusMapper;
 import com.codedojo.mapper.SubmissionMapper;
 import com.codedojo.mapper.SubmissionResultMapper;

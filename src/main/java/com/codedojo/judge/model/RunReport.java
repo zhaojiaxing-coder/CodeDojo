@@ -1,4 +1,4 @@
-package com.codedojo.judge;
+package com.codedojo.judge.model;
 
 import com.codedojo.model.enums.Verdict;
 import lombok.AllArgsConstructor;

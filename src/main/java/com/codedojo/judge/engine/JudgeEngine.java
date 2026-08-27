@@ -1,5 +1,13 @@
-package com.codedojo.judge;
+package com.codedojo.judge.engine;
 
+import com.codedojo.judge.executor.JudgeExecutor;
+import com.codedojo.judge.language.Language;
+import com.codedojo.judge.model.CaseInput;
+import com.codedojo.judge.model.ExecutionRequest;
+import com.codedojo.judge.model.ExecutionResult;
+import com.codedojo.judge.model.JudgeReport;
+import com.codedojo.judge.model.OutputNormalizer;
+import com.codedojo.judge.model.RunReport;
 import com.codedojo.model.dto.CaseResult;
 import com.codedojo.model.enums.Verdict;
 import org.springframework.beans.factory.annotation.Value;

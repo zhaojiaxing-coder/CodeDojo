@@ -1,7 +1,7 @@
 package com.codedojo.controller;
 
 import com.codedojo.common.Result;
-import com.codedojo.judge.JudgeReport;
+import com.codedojo.judge.model.JudgeReport;
 import com.codedojo.model.dto.SubmitRequest;
 import com.codedojo.service.JudgeService;
 import org.springframework.web.bind.annotation.PostMapping;

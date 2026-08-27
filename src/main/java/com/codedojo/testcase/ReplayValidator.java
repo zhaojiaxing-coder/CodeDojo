@@ -1,10 +1,10 @@
 package com.codedojo.testcase;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
-import com.codedojo.judge.CaseInput;
-import com.codedojo.judge.JavaLanguage;
-import com.codedojo.judge.JudgeEngine;
-import com.codedojo.judge.JudgeReport;
+import com.codedojo.judge.model.CaseInput;
+import com.codedojo.judge.language.JavaLanguage;
+import com.codedojo.judge.engine.JudgeEngine;
+import com.codedojo.judge.model.JudgeReport;
 import com.codedojo.mapper.QuestionMapper;
 import com.codedojo.mapper.TestCaseMapper;
 import com.codedojo.model.entity.Question;

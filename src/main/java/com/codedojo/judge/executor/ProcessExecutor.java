@@ -1,5 +1,7 @@
-package com.codedojo.judge;
+package com.codedojo.judge.executor;
 
+import com.codedojo.judge.model.ExecutionRequest;
+import com.codedojo.judge.model.ExecutionResult;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import org.springframework.stereotype.Component;

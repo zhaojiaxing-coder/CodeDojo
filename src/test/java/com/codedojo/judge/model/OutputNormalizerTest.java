@@ -1,4 +1,4 @@
-package com.codedojo.judge;
+package com.codedojo.judge.model;
 
 import org.junit.jupiter.api.Test;
 
