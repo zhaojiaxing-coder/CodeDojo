@@ -58,7 +58,7 @@ export default function ProblemListPage() {
     })
       .then((res) => {
         if (cancelled) return;
-        setRows(res.list ?? []);
+        setRows(res.records ?? []);
         setTotal(res.total ?? 0);
       })
       .catch((err: unknown) => {

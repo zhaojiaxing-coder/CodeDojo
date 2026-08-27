@@ -128,7 +128,7 @@ export default function ProblemDetailPage() {
     listQuestions({ page: 1, size: 500, sort: 'frontendId' })
       .then((res) => {
         if (cancelled) return;
-        const list = res.list ?? [];
+        const list = res.records ?? [];
         const idx = list.findIndex((q) => q.slug === slug);
         if (idx >= 0) {
           setNeighbors({
