@@ -1,0 +1,110 @@
+package com.codedojo.testcase;
+
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.codedojo.judge.CaseInput;
+import com.codedojo.judge.JavaLanguage;
+import com.codedojo.judge.JudgeEngine;
+import com.codedojo.judge.JudgeReport;
+import com.codedojo.judge.OutputNormalizer;
+import com.codedojo.judge.RunReport;
+import com.codedojo.mapper.ReferenceSolutionMapper;
+import com.codedojo.mapper.TestCaseMapper;
+import com.codedojo.model.entity.ReferenceSolution;
+import com.codedojo.model.entity.TestCase;
+import com.codedojo.model.enums.Verdict;
+import org.springframework.stereotype.Component;
+
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * 共识自省：先锚定参考解（AC 官方示例），再对每个 AI 输入跑所有参考解，
+ * 全一致 → 写 expected_output + confidence=consensus；否则 → suspect + 禁用。
+ */
+@Component
+public class ConsensusAuditor {
+
+    public static final String SOURCE_OFFICIAL = "official";
+    public static final String SOURCE_AI = "ai";
+    public static final String CONFIDENCE_CONSENSUS = "consensus";
+    public static final String CONFIDENCE_SUSPECT = "suspect";
+
+    private final ReferenceSolutionMapper referenceSolutionMapper;
+    private final TestCaseMapper testCaseMapper;
+    private final JudgeEngine judgeEngine;
+    private final JavaLanguage javaLanguage;
+
+    public ConsensusAuditor(ReferenceSolutionMapper referenceSolutionMapper,
+                            TestCaseMapper testCaseMapper, JudgeEngine judgeEngine,
+                            JavaLanguage javaLanguage) {
+        this.referenceSolutionMapper = referenceSolutionMapper;
+        this.testCaseMapper = testCaseMapper;
+        this.judgeEngine = judgeEngine;
+        this.javaLanguage = javaLanguage;
+    }
+
+    public void audit(Long questionId) {
+        List<ReferenceSolution> refs = referenceSolutionMapper.selectList(
+                new QueryWrapper<ReferenceSolution>().eq("question_id", questionId));
+        if (refs.isEmpty()) {
+            return;
+        }
+        List<TestCase> officials = testCaseMapper.selectList(new QueryWrapper<TestCase>()
+                .eq("question_id", questionId).eq("source", SOURCE_OFFICIAL));
+        List<CaseInput> officialInputs = officials.stream()
+                .map(c -> new CaseInput(c.getInputText(), c.getExpectedOutput()))
+                .toList();
+
+        // ① 锚定：参考解必须 AC 全部官方示例
+        List<ReferenceSolution> anchored = new ArrayList<>();
+        for (ReferenceSolution ref : refs) {
+            if (ref.getCode() == null || ref.getCode().isBlank()) {
+                continue;
+            }
+            if (officialInputs.isEmpty()) {
+                anchored.add(ref);
+                continue;
+            }
+            JudgeReport report = judgeEngine.judge(javaLanguage, ref.getCode(), officialInputs);
+            if (report.getVerdict() == Verdict.AC) {
+                anchored.add(ref);
+            }
+        }
+        if (anchored.size() < 2) {
+            return; // 参考解不足，无法形成共识
+        }
+
+        List<TestCase> aiCases = testCaseMapper.selectList(new QueryWrapper<TestCase>()
+                .eq("question_id", questionId).eq("source", SOURCE_AI));
+        for (TestCase tc : aiCases) {
+            auditCase(anchored, tc);
+        }
+    }
+
+    private void auditCase(List<ReferenceSolution> anchored, TestCase tc) {
+        Set<String> outputs = new LinkedHashSet<>();
+        String last = null;
+        boolean failed = false;
+        for (ReferenceSolution ref : anchored) {
+            RunReport report = judgeEngine.run(javaLanguage, ref.getCode(), tc.getInputText());
+            if (report.getVerdict() != Verdict.AC) {
+                failed = true;
+                break;
+            }
+            String out = OutputNormalizer.normalize(report.getStdout());
+            outputs.add(out);
+            last = out;
+        }
+        if (failed || outputs.size() != 1) {
+            tc.setConfidence(CONFIDENCE_SUSPECT);
+            tc.setEnabled(0);
+        } else {
+            tc.setExpectedOutput(last);
+            tc.setConfidence(CONFIDENCE_CONSENSUS);
+            tc.setEnabled(1);
+        }
+        testCaseMapper.updateById(tc);
+    }
+}

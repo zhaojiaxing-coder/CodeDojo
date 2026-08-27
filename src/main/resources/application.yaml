@@ -13,3 +13,7 @@ spring:
 mybatis-plus:
   configuration:
     map-underscore-to-camel-case: true
+
+jwt:
+  secret: codedojo-jwt-signing-secret-key-2026-08-27-change-me
+  expiration-ms: 86400000

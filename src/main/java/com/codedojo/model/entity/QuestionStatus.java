@@ -1,0 +1,13 @@
+package com.codedojo.model.entity;
+
+import com.baomidou.mybatisplus.annotation.TableName;
+import lombok.Data;
+
+@Data
+@TableName("question_status")
+public class QuestionStatus {
+    private Long userId;
+    private Long questionId;
+    private String status;
+    private Long lastSubmissionId;
+}

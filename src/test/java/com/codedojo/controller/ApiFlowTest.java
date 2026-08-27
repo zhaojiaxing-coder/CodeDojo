@@ -1,0 +1,225 @@
+package com.codedojo.controller;
+
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.codedojo.mapper.AppUserMapper;
+import com.codedojo.mapper.FavoriteMapper;
+import com.codedojo.mapper.QuestionMapper;
+import com.codedojo.mapper.QuestionStatusMapper;
+import com.codedojo.mapper.QuestionTagMapper;
+import com.codedojo.mapper.SubmissionMapper;
+import com.codedojo.mapper.SubmissionResultMapper;
+import com.codedojo.mapper.TagMapper;
+import com.codedojo.mapper.TestCaseMapper;
+import com.codedojo.model.entity.AppUser;
+import com.codedojo.model.entity.Favorite;
+import com.codedojo.model.entity.Question;
+import com.codedojo.model.entity.QuestionStatus;
+import com.codedojo.model.entity.QuestionTag;
+import com.codedojo.model.entity.Submission;
+import com.codedojo.model.entity.SubmissionResult;
+import com.codedojo.model.entity.Tag;
+import com.codedojo.model.entity.TestCase;
+import com.codedojo.security.JwtUtil;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+
+import java.util.Map;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+class ApiFlowTest {
+
+    private static final String SLUG = "api-flow-test";
+    private static final String AC_CODE = """
+            import java.util.*;
+            public class Main {
+                public static void main(String[] args) {
+                    Scanner sc = new Scanner(System.in);
+                    int a = sc.nextInt(), b = sc.nextInt();
+                    System.out.println(a + b);
+                }
+            }
+            """;
+
+    @Autowired
+    private MockMvc mockMvc;
+    @Autowired
+    private ObjectMapper objectMapper;
+    @Autowired
+    private JwtUtil jwtUtil;
+    @Autowired
+    private AppUserMapper appUserMapper;
+    @Autowired
+    private QuestionMapper questionMapper;
+    @Autowired
+    private TestCaseMapper testCaseMapper;
+    @Autowired
+    private TagMapper tagMapper;
+    @Autowired
+    private QuestionTagMapper questionTagMapper;
+    @Autowired
+    private FavoriteMapper favoriteMapper;
+    @Autowired
+    private QuestionStatusMapper questionStatusMapper;
+    @Autowired
+    private SubmissionMapper submissionMapper;
+    @Autowired
+    private SubmissionResultMapper submissionResultMapper;
+
+    private Long userId;
+    private Long questionId;
+    private Long tagId;
+    private String token;
+
+    @BeforeEach
+    void setUp() {
+        AppUser u = new AppUser();
+        u.setUsername("flow_user");
+        u.setPasswordHash("x");
+        appUserMapper.insert(u);
+        userId = u.getId();
+        token = jwtUtil.generate(userId, u.getUsername());
+
+        Tag tag = new Tag();
+        tag.setName("数组");
+        tag.setSlug("array");
+        tagMapper.insert(tag);
+        tagId = tag.getId();
+
+        Question q = new Question();
+        q.setSlug(SLUG);
+        q.setTitle("API Flow Test");
+        q.setDifficulty(1);
+        q.setFrequency(10);
+        q.setContentHtml("<p>content</p>");
+        q.setInputFormat("input");
+        q.setOutputFormat("output");
+        q.setMainTemplate(AC_CODE);
+        q.setConvertStatus("ok");
+        questionMapper.insert(q);
+        questionId = q.getId();
+
+        QuestionTag qt = new QuestionTag();
+        qt.setQuestionId(questionId);
+        qt.setTagId(tagId);
+        questionTagMapper.insert(qt);
+
+        TestCase tc = new TestCase();
+        tc.setQuestionId(questionId);
+        tc.setInputText("1 2");
+        tc.setExpectedOutput("3");
+        tc.setSource("official");
+        tc.setConfidence("official");
+        tc.setEnabled(1);
+        testCaseMapper.insert(tc);
+    }
+
+    @AfterEach
+    void cleanup() {
+        if (questionId != null) {
+            testCaseMapper.delete(new QueryWrapper<TestCase>().eq("question_id", questionId));
+            questionTagMapper.delete(new QueryWrapper<QuestionTag>().eq("question_id", questionId));
+            favoriteMapper.delete(new QueryWrapper<Favorite>().eq("question_id", questionId));
+            questionStatusMapper.delete(new QueryWrapper<QuestionStatus>().eq("question_id", questionId));
+            submissionIds().forEach(id -> submissionResultMapper.delete(
+                    new QueryWrapper<SubmissionResult>().eq("submission_id", id)));
+            submissionMapper.delete(new QueryWrapper<Submission>().eq("question_id", questionId));
+            questionMapper.deleteById(questionId);
+        }
+        if (tagId != null) {
+            tagMapper.deleteById(tagId);
+        }
+        if (userId != null) {
+            appUserMapper.deleteById(userId);
+        }
+    }
+
+    private java.util.List<Long> submissionIds() {
+        return submissionMapper.selectList(new QueryWrapper<Submission>().eq("question_id", questionId))
+                .stream().map(Submission::getId).toList();
+    }
+
+    @Test
+    void listQuestionsReturnsWithTags() throws Exception {
+        mockMvc.perform(get("/api/questions").param("search", "API Flow").header("Authorization", bearer()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(0))
+                .andExpect(jsonPath("$.data.total").value(1))
+                .andExpect(jsonPath("$.data.records[0].slug").value(SLUG))
+                .andExpect(jsonPath("$.data.records[0].tags[0]").value("数组"))
+                .andExpect(jsonPath("$.data.records[0].status").value("todo"))
+                .andExpect(jsonPath("$.data.records[0].favorite").value(false));
+    }
+
+    @Test
+    void detailReturnsFields() throws Exception {
+        mockMvc.perform(get("/api/questions/" + SLUG).header("Authorization", bearer()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.slug").value(SLUG))
+                .andExpect(jsonPath("$.data.mainTemplate").isNotEmpty())
+                .andExpect(jsonPath("$.data.tags[0]").value("数组"))
+                .andExpect(jsonPath("$.data.status").value("todo"));
+    }
+
+    @Test
+    void listTags() throws Exception {
+        mockMvc.perform(get("/api/tags").header("Authorization", bearer()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[?(@.slug == 'array')]").exists());
+    }
+
+    @Test
+    void favoriteToggleThenList() throws Exception {
+        mockMvc.perform(post("/api/favorites/" + questionId).header("Authorization", bearer()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data").value(true));
+
+        mockMvc.perform(get("/api/favorites").header("Authorization", bearer()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].slug").value(SLUG));
+
+        // 再切一次 → 取消收藏
+        mockMvc.perform(post("/api/favorites/" + questionId).header("Authorization", bearer()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data").value(false));
+    }
+
+    @Test
+    void addAndListTestcases() throws Exception {
+        mockMvc.perform(post("/api/questions/" + SLUG + "/testcases")
+                        .header("Authorization", bearer())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "inputText", "5 6", "expectedOutput", "11"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.source").value("manual"));
+
+        mockMvc.perform(get("/api/questions/" + SLUG + "/testcases").header("Authorization", bearer()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(2));
+    }
+
+    @Test
+    void reAuditReturnsOk() throws Exception {
+        mockMvc.perform(post("/api/questions/" + SLUG + "/re-audit").header("Authorization", bearer()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.convertOk").value(true))
+                .andExpect(jsonPath("$.data.convertStatus").value("ok"));
+    }
+
+    private String bearer() {
+        return "Bearer " + token;
+    }
+}

@@ -1,0 +1,55 @@
+package com.codedojo.service;
+
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.codedojo.common.BizException;
+import com.codedojo.common.ErrorCode;
+import com.codedojo.mapper.AppUserMapper;
+import com.codedojo.model.dto.AuthResponse;
+import com.codedojo.model.dto.LoginRequest;
+import com.codedojo.model.dto.RegisterRequest;
+import com.codedojo.model.entity.AppUser;
+import com.codedojo.security.JwtUtil;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+
+@Service
+public class AuthService {
+
+    private final AppUserMapper appUserMapper;
+    private final PasswordEncoder passwordEncoder;
+    private final JwtUtil jwtUtil;
+
+    public AuthService(AppUserMapper appUserMapper, PasswordEncoder passwordEncoder, JwtUtil jwtUtil) {
+        this.appUserMapper = appUserMapper;
+        this.passwordEncoder = passwordEncoder;
+        this.jwtUtil = jwtUtil;
+    }
+
+    public AuthResponse register(RegisterRequest req) {
+        Long count = appUserMapper.selectCount(
+                new QueryWrapper<AppUser>().eq("username", req.getUsername()));
+        if (count != null && count > 0) {
+            throw new BizException(ErrorCode.USERNAME_EXISTS, "用户名已存在");
+        }
+        AppUser user = new AppUser();
+        user.setUsername(req.getUsername());
+        user.setEmail(req.getEmail());
+        user.setPasswordHash(passwordEncoder.encode(req.getPassword()));
+        appUserMapper.insert(user);
+        return buildResponse(user);
+    }
+
+    public AuthResponse login(LoginRequest req) {
+        AppUser user = appUserMapper.selectOne(
+                new QueryWrapper<AppUser>().eq("username", req.getUsername()));
+        if (user == null || !passwordEncoder.matches(req.getPassword(), user.getPasswordHash())) {
+            throw new BizException(ErrorCode.WRONG_PASSWORD, "用户名或密码错误");
+        }
+        return buildResponse(user);
+    }
+
+    private AuthResponse buildResponse(AppUser user) {
+        String token = jwtUtil.generate(user.getId(), user.getUsername());
+        return new AuthResponse(token, user.getId(), user.getUsername(), user.getEmail());
+    }
+}

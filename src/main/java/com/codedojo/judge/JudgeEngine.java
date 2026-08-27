@@ -53,6 +53,45 @@ public class JudgeEngine {
         }
     }
 
+    /**
+     * 单输入运行：编译 + 跑一次，不做输出比对。
+     * 用于「运行」端点与共识自省中从参考解产出期望输出。
+     */
+    public RunReport run(Language lang, String code, String input) {
+        String dir = workRoot + "/" + UUID.randomUUID();
+        try {
+            Path d = Files.createDirectories(Path.of(dir));
+            Files.writeString(d.resolve(lang.sourceFileName()), code);
+
+            ExecutionResult compile = executor.execute(new ExecutionRequest(
+                    dir, lang.compileCommand(lang.sourceFileName()), "", 10000, 1024 * 1024));
+            if (compile.getExitCode() != 0) {
+                return new RunReport(Verdict.CE, "", compile.getStderr(), 0);
+            }
+
+            long t0 = System.currentTimeMillis();
+            ExecutionResult r = executor.execute(new ExecutionRequest(
+                    dir, lang.runCommand("Main"), input, 5000, 10 * 1024 * 1024));
+            long ms = System.currentTimeMillis() - t0;
+            return new RunReport(classifyRun(r), r.getStdout(), r.getStderr(), ms);
+        } catch (IOException e) {
+            return new RunReport(Verdict.SYSTEM_ERROR, "", e.getMessage(), 0);
+        }
+    }
+
+    private Verdict classifyRun(ExecutionResult r) {
+        if (r.isTimedOut()) {
+            return Verdict.TLE;
+        }
+        if (r.isOutputTruncated()) {
+            return Verdict.MLE;
+        }
+        if (r.getExitCode() != 0) {
+            return Verdict.RE;
+        }
+        return Verdict.AC;
+    }
+
     private Verdict classify(ExecutionResult r, String expected) {
         if (r.isTimedOut()) {
             return Verdict.TLE;
