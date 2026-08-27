@@ -179,7 +179,7 @@ export default function ProblemListPage() {
             .sort((a, b) => (b.count ?? 0) - (a.count ?? 0))
             .map((t) => (
             <option key={t.slug} value={t.slug}>
-              {t.name}
+              {t.name} ({t.count ?? 0})
             </option>
           ))}
         </select>
