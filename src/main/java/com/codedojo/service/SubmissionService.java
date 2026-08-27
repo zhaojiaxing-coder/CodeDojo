@@ -4,14 +4,17 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.codedojo.common.BizException;
 import com.codedojo.common.ErrorCode;
 import com.codedojo.judge.CaseInput;
-import com.codedojo.judge.JavaLanguage;
 import com.codedojo.judge.JudgeEngine;
+import com.codedojo.judge.JudgeReport;
+import com.codedojo.judge.LanguageRegistry;
 import com.codedojo.judge.RunReport;
 import com.codedojo.manager.JudgeManager;
 import com.codedojo.mapper.QuestionMapper;
 import com.codedojo.mapper.SubmissionMapper;
 import com.codedojo.mapper.SubmissionResultMapper;
 import com.codedojo.mapper.TestCaseMapper;
+import com.codedojo.model.dto.CaseResult;
+import com.codedojo.model.dto.RunCaseResult;
 import com.codedojo.model.dto.RunResult;
 import com.codedojo.model.dto.SubmissionResultVO;
 import com.codedojo.model.dto.SubmissionVO;
@@ -36,34 +39,63 @@ public class SubmissionService {
     private final SubmissionResultMapper submissionResultMapper;
     private final TestCaseMapper testCaseMapper;
     private final JudgeEngine judgeEngine;
-    private final JavaLanguage javaLanguage;
+    private final LanguageRegistry languageRegistry;
     private final JudgeManager judgeManager;
 
     public SubmissionService(QuestionMapper questionMapper, SubmissionMapper submissionMapper,
                              SubmissionResultMapper submissionResultMapper, TestCaseMapper testCaseMapper,
-                             JudgeEngine judgeEngine, JavaLanguage javaLanguage, JudgeManager judgeManager) {
+                             JudgeEngine judgeEngine, LanguageRegistry languageRegistry, JudgeManager judgeManager) {
         this.questionMapper = questionMapper;
         this.submissionMapper = submissionMapper;
         this.submissionResultMapper = submissionResultMapper;
         this.testCaseMapper = testCaseMapper;
         this.judgeEngine = judgeEngine;
-        this.javaLanguage = javaLanguage;
+        this.languageRegistry = languageRegistry;
         this.judgeManager = judgeManager;
     }
 
-    public RunResult run(String slug, String code, String input) {
+    public RunResult run(String slug, String code, String input, String language, String mode) {
+        if ("official".equals(mode)) {
+            return runOfficial(slug, code, language);
+        }
         requireQuestion(slug);
-        RunReport report = judgeEngine.run(javaLanguage, code, input == null ? "" : input);
+        RunReport report = judgeEngine.run(languageRegistry.resolve(language), code, input == null ? "" : input);
         String verdict = report.getVerdict() == Verdict.AC ? "OK" : report.getVerdict().name();
-        return new RunResult(verdict, report.getStdout(), report.getStderr(), report.getTimeMs());
+        return new RunResult(verdict, report.getStdout(), report.getStderr(), report.getTimeMs(), List.of());
     }
 
-    public Long submit(String slug, String code, Long userId) {
+    public RunResult runOfficial(String slug, String code, String language) {
+        Question q = requireQuestion(slug);
+        List<TestCase> cases = testCaseMapper.selectList(new QueryWrapper<TestCase>()
+                .eq("question_id", q.getId()).eq("source", "official").eq("enabled", 1).orderByAsc("id"));
+        if (cases.isEmpty()) {
+            return run(slug, code, "", language, "single");
+        }
+        List<CaseInput> inputs = cases.stream()
+                .map(c -> new CaseInput(c.getInputText(), c.getExpectedOutput())).toList();
+        JudgeReport report = judgeEngine.judge(languageRegistry.resolve(language), code, inputs);
+        List<RunCaseResult> caseResults = new ArrayList<>();
+        List<CaseResult> results = report.getCases();
+        for (int i = 0; i < results.size() && i < cases.size(); i++) {
+            CaseResult cr = results.get(i);
+            TestCase tc = cases.get(i);
+            caseResults.add(new RunCaseResult(tc.getInputText(), tc.getExpectedOutput(),
+                    cr.getActualOutput(), cr.getVerdict().name()));
+        }
+        RunResult rr = new RunResult();
+        rr.setVerdict(report.getVerdict().name());
+        rr.setTimeMs(results.stream().mapToLong(CaseResult::getTimeMs).max().orElse(0));
+        rr.setCases(caseResults);
+        return rr;
+    }
+
+    public Long submit(String slug, String code, Long userId, String language) {
         Question q = requireQuestion(slug);
         Submission s = new Submission();
         s.setUserId(userId);
         s.setQuestionId(q.getId());
         s.setCode(code);
+        s.setLanguage(language);
         s.setVerdict(JudgeManager.STATUS_QUEUED);
         submissionMapper.insert(s);
         judgeManager.enqueue(s.getId());

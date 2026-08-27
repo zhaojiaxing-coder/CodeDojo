@@ -57,6 +57,7 @@ CREATE TABLE IF NOT EXISTS submission (
     user_id BIGINT,
     question_id BIGINT NOT NULL,
     code TEXT,
+    language VARCHAR(16) DEFAULT 'Java',
     verdict VARCHAR(32),
     time_ms BIGINT,
     memory BIGINT,

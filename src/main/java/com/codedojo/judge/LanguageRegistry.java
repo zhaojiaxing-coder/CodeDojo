@@ -1,0 +1,29 @@
+package com.codedojo.judge;
+
+import org.springframework.stereotype.Component;
+
+import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+/**
+ * 语言注册表：按名字解析 Language（Spring 自动收集所有 Language bean）。
+ */
+@Component
+public class LanguageRegistry {
+
+    private final Map<String, Language> byName;
+
+    public LanguageRegistry(List<Language> languages) {
+        this.byName = languages.stream()
+                .collect(Collectors.toMap(Language::name, Function.identity()));
+    }
+
+    public Language resolve(String name) {
+        if (name == null || name.isBlank()) {
+            return byName.get("Java");
+        }
+        return byName.getOrDefault(name, byName.get("Java"));
+    }
+}

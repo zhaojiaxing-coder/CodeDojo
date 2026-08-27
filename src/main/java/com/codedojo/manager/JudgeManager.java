@@ -2,9 +2,9 @@ package com.codedojo.manager;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.codedojo.judge.CaseInput;
-import com.codedojo.judge.JavaLanguage;
 import com.codedojo.judge.JudgeEngine;
 import com.codedojo.judge.JudgeReport;
+import com.codedojo.judge.LanguageRegistry;
 import com.codedojo.mapper.QuestionStatusMapper;
 import com.codedojo.mapper.SubmissionMapper;
 import com.codedojo.mapper.SubmissionResultMapper;
@@ -37,7 +37,7 @@ public class JudgeManager {
     private static final int CONCURRENCY = 2;
 
     private final JudgeEngine judgeEngine;
-    private final JavaLanguage javaLanguage;
+    private final LanguageRegistry languageRegistry;
     private final SubmissionMapper submissionMapper;
     private final SubmissionResultMapper submissionResultMapper;
     private final TestCaseMapper testCaseMapper;
@@ -50,11 +50,11 @@ public class JudgeManager {
         return t;
     });
 
-    public JudgeManager(JudgeEngine judgeEngine, JavaLanguage javaLanguage,
+    public JudgeManager(JudgeEngine judgeEngine, LanguageRegistry languageRegistry,
                         SubmissionMapper submissionMapper, SubmissionResultMapper submissionResultMapper,
                         TestCaseMapper testCaseMapper, QuestionStatusMapper questionStatusMapper) {
         this.judgeEngine = judgeEngine;
-        this.javaLanguage = javaLanguage;
+        this.languageRegistry = languageRegistry;
         this.submissionMapper = submissionMapper;
         this.submissionResultMapper = submissionResultMapper;
         this.testCaseMapper = testCaseMapper;
@@ -106,7 +106,7 @@ public class JudgeManager {
                     .map(c -> new CaseInput(c.getInputText(), c.getExpectedOutput()))
                     .toList();
 
-            JudgeReport report = judgeEngine.judge(javaLanguage, s.getCode(), inputs);
+            JudgeReport report = judgeEngine.judge(languageRegistry.resolve(s.getLanguage()), s.getCode(), inputs);
 
             List<CaseResult> caseResults = report.getCases();
             for (int i = 0; i < caseResults.size() && i < cases.size(); i++) {

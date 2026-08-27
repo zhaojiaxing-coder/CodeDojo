@@ -15,6 +15,7 @@ public class Submission {
     private Long userId;
     private Long questionId;
     private String code;
+    private String language;
     private String verdict;
     private Long timeMs;
     private Long memory;

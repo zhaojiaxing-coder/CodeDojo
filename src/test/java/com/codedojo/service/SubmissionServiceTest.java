@@ -78,7 +78,7 @@ class SubmissionServiceTest {
     @Test
     void runReturnsOutput() {
         questionId = newQuestion("run-slug");
-        RunResult result = submissionService.run("run-slug", AC_CODE, "7 8");
+        RunResult result = submissionService.run("run-slug", AC_CODE, "7 8", "Java", "single");
         assertThat(result.getVerdict()).isEqualTo("OK");
         assertThat(result.getStdout().trim()).isEqualTo("15");
     }
@@ -89,7 +89,7 @@ class SubmissionServiceTest {
         questionId = newQuestion("submit-slug");
         insertTestCase(questionId, "1 2", "3");
 
-        submissionId = submissionService.submit("submit-slug", AC_CODE, userId);
+        submissionId = submissionService.submit("submit-slug", AC_CODE, userId, "Java");
         assertThat(submissionId).isNotNull();
 
         SubmissionVO vo = pollUntilDone(submissionId, userId, 60_000);

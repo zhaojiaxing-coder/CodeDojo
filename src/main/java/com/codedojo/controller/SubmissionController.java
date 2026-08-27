@@ -30,7 +30,8 @@ public class SubmissionController {
     public Result<RunResult> run(@PathVariable String slug,
                                  @Valid @RequestBody RunRequest req,
                                  @AuthenticationPrincipal LoginUser user) {
-        return Result.ok(submissionService.run(slug, req.getCode(), req.getInput()));
+        return Result.ok(submissionService.run(slug, req.getCode(), req.getInput(),
+                req.getLanguage(), req.getMode()));
     }
 
     @PostMapping("/api/questions/{slug}/submit")
@@ -38,7 +39,7 @@ public class SubmissionController {
                                @Valid @RequestBody SubmitCodeRequest req,
                                @AuthenticationPrincipal LoginUser user) {
         return Result.ok(submissionService.submit(slug, req.getCode(),
-                user == null ? null : user.getId()));
+                user == null ? null : user.getId(), req.getLanguage()));
     }
 
     @GetMapping("/api/submissions")
