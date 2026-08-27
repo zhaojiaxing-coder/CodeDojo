@@ -8,7 +8,7 @@ import com.codedojo.judge.model.ExecutionResult;
 import com.codedojo.judge.model.JudgeReport;
 import com.codedojo.judge.model.OutputNormalizer;
 import com.codedojo.judge.model.RunReport;
-import com.codedojo.model.dto.CaseResult;
+import com.codedojo.model.dto.judge.CaseResult;
 import com.codedojo.model.enums.Verdict;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;

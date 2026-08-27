@@ -1,6 +1,6 @@
 package com.codedojo.judge.model;
 
-import com.codedojo.model.dto.CaseResult;
+import com.codedojo.model.dto.judge.CaseResult;
 import com.codedojo.model.enums.Verdict;
 import lombok.AllArgsConstructor;
 import lombok.Data;

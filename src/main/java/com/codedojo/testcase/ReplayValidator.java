@@ -7,8 +7,8 @@ import com.codedojo.judge.engine.JudgeEngine;
 import com.codedojo.judge.model.JudgeReport;
 import com.codedojo.mapper.QuestionMapper;
 import com.codedojo.mapper.TestCaseMapper;
-import com.codedojo.model.entity.Question;
-import com.codedojo.model.entity.TestCase;
+import com.codedojo.model.entity.question.Question;
+import com.codedojo.model.entity.question.TestCase;
 import com.codedojo.model.enums.Verdict;
 import org.springframework.stereotype.Component;
 

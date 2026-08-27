@@ -9,8 +9,8 @@ import com.codedojo.judge.model.OutputNormalizer;
 import com.codedojo.judge.model.RunReport;
 import com.codedojo.mapper.ReferenceSolutionMapper;
 import com.codedojo.mapper.TestCaseMapper;
-import com.codedojo.model.entity.ReferenceSolution;
-import com.codedojo.model.entity.TestCase;
+import com.codedojo.model.entity.question.ReferenceSolution;
+import com.codedojo.model.entity.question.TestCase;
 import com.codedojo.model.enums.Verdict;
 import org.springframework.stereotype.Component;
 

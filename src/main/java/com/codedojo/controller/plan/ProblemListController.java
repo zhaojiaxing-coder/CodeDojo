@@ -1,0 +1,70 @@
+package com.codedojo.controller.plan;
+
+import com.codedojo.common.Result;
+import com.codedojo.model.dto.plan.AddItemRequest;
+import com.codedojo.model.dto.plan.ProblemListItemVO;
+import com.codedojo.model.dto.plan.ProblemListRequest;
+import com.codedojo.model.dto.plan.ProblemListVO;
+import com.codedojo.security.LoginUser;
+import com.codedojo.service.plan.ProblemListService;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/lists")
+public class ProblemListController {
+
+    private final ProblemListService problemListService;
+
+    public ProblemListController(ProblemListService problemListService) {
+        this.problemListService = problemListService;
+    }
+
+    @PostMapping
+    public Result<ProblemListVO> create(@RequestBody ProblemListRequest req,
+                                        @AuthenticationPrincipal LoginUser user) {
+        return Result.ok(problemListService.create(user.getId(), req));
+    }
+
+    @GetMapping
+    public Result<List<ProblemListVO>> list(@AuthenticationPrincipal LoginUser user) {
+        return Result.ok(problemListService.myLists(user.getId()));
+    }
+
+    @GetMapping("/{id}/items")
+    public Result<List<ProblemListItemVO>> items(@PathVariable Long id,
+                                                 @AuthenticationPrincipal LoginUser user) {
+        return Result.ok(problemListService.items(id, user.getId()));
+    }
+
+    @PostMapping("/{id}/items")
+    public Result<Void> addItem(@PathVariable Long id,
+                                @RequestBody AddItemRequest req,
+                                @AuthenticationPrincipal LoginUser user) {
+        problemListService.addItem(id, user.getId(), req.getQuestionId());
+        return Result.ok(null);
+    }
+
+    @DeleteMapping("/{id}/items/{questionId}")
+    public Result<Void> removeItem(@PathVariable Long id,
+                                   @PathVariable Long questionId,
+                                   @AuthenticationPrincipal LoginUser user) {
+        problemListService.removeItem(id, user.getId(), questionId);
+        return Result.ok(null);
+    }
+
+    @DeleteMapping("/{id}")
+    public Result<Void> delete(@PathVariable Long id,
+                               @AuthenticationPrincipal LoginUser user) {
+        problemListService.deleteList(id, user.getId());
+        return Result.ok(null);
+    }
+}

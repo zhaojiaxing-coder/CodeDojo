@@ -3,7 +3,7 @@ package com.codedojo.controller;
 import com.codedojo.common.Result;
 import com.codedojo.judge.language.Language;
 import com.codedojo.judge.language.LanguageRegistry;
-import com.codedojo.model.dto.LanguageInfo;
+import com.codedojo.model.dto.common.LanguageInfo;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;

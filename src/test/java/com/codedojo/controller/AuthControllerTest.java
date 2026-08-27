@@ -2,7 +2,7 @@ package com.codedojo.controller;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.codedojo.mapper.AppUserMapper;
-import com.codedojo.model.entity.AppUser;
+import com.codedojo.model.entity.auth.AppUser;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
