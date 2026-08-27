@@ -10,13 +10,13 @@ def connect(host="127.0.0.1", user="root", password="root", database="codedojo")
 def upsert_question(conn, q: dict) -> int:
     cur = conn.cursor()
     cur.execute(
-        """INSERT INTO question(slug,title,content_html,difficulty,frequency,input_format,output_format,main_template,convert_status)
-           VALUES(%s,%s,%s,%s,%s,%s,%s,%s,'pending')
-           ON DUPLICATE KEY UPDATE title=VALUES(title), content_html=VALUES(content_html),
+        """INSERT INTO question(frontend_id,slug,title,content_html,difficulty,frequency,input_format,output_format,main_template,convert_status)
+           VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s,'pending')
+           ON DUPLICATE KEY UPDATE frontend_id=VALUES(frontend_id), title=VALUES(title), content_html=VALUES(content_html),
              difficulty=VALUES(difficulty), frequency=VALUES(frequency),
              input_format=VALUES(input_format), output_format=VALUES(output_format),
              main_template=VALUES(main_template)""",
-        (q["slug"], q["title"], q.get("content_html", ""), q.get("difficulty"),
+        (q.get("frontend_id"), q["slug"], q["title"], q.get("content_html", ""), q.get("difficulty"),
          q.get("frequency", 0), q.get("input_format", ""), q.get("output_format", ""),
          q.get("main_template", "")))
     cur.execute("SELECT id FROM question WHERE slug=%s", (q["slug"],))

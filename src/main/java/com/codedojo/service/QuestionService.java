@@ -9,8 +9,10 @@ import com.codedojo.mapper.QuestionMapper;
 import com.codedojo.mapper.QuestionStatusMapper;
 import com.codedojo.mapper.QuestionTagMapper;
 import com.codedojo.mapper.TagMapper;
+import com.codedojo.mapper.TestCaseMapper;
 import com.codedojo.model.dto.PageResult;
 import com.codedojo.model.dto.QuestionDetail;
+import com.codedojo.model.dto.QuestionExample;
 import com.codedojo.model.dto.QuestionListItem;
 import com.codedojo.model.dto.QuestionQuery;
 import com.codedojo.model.entity.Favorite;
@@ -18,6 +20,7 @@ import com.codedojo.model.entity.Question;
 import com.codedojo.model.entity.QuestionStatus;
 import com.codedojo.model.entity.QuestionTag;
 import com.codedojo.model.entity.Tag;
+import com.codedojo.model.entity.TestCase;
 import com.codedojo.model.enums.QuestionStatusType;
 import org.springframework.stereotype.Service;
 
@@ -38,15 +41,17 @@ public class QuestionService {
     private final QuestionTagMapper questionTagMapper;
     private final QuestionStatusMapper questionStatusMapper;
     private final FavoriteMapper favoriteMapper;
+    private final TestCaseMapper testCaseMapper;
 
     public QuestionService(QuestionMapper questionMapper, TagMapper tagMapper,
                            QuestionTagMapper questionTagMapper, QuestionStatusMapper questionStatusMapper,
-                           FavoriteMapper favoriteMapper) {
+                           FavoriteMapper favoriteMapper, TestCaseMapper testCaseMapper) {
         this.questionMapper = questionMapper;
         this.tagMapper = tagMapper;
         this.questionTagMapper = questionTagMapper;
         this.questionStatusMapper = questionStatusMapper;
         this.favoriteMapper = favoriteMapper;
+        this.testCaseMapper = testCaseMapper;
     }
 
     public Question requireQuestion(String slug) {
@@ -106,6 +111,11 @@ public class QuestionService {
         d.setTags(tagsOf(q.getId()));
         d.setStatus(statusOf(q.getId(), userId));
         d.setFavorite(isFavorite(q.getId(), userId));
+        List<TestCase> cases = testCaseMapper.selectList(new QueryWrapper<TestCase>()
+                .eq("question_id", q.getId()).eq("enabled", 1).orderByAsc("id"));
+        d.setExamples(cases.stream().limit(5)
+                .map(c -> new QuestionExample(c.getInputText(), c.getExpectedOutput()))
+                .toList());
         return d;
     }
 

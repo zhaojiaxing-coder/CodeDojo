@@ -61,7 +61,7 @@ export default function FavoritesPage() {
             <Link key={q.id} to={`/questions/${q.slug}`} className="p-row">
               <StatusBadge status={q.status} />
               <div className="p-title">
-                <span className="p-id">{q.frontendId}.</span> {q.title}
+                <span className="p-id">{q.frontendId ? `${q.frontendId}.` : ''}</span> {q.title}
               </div>
               <DifficultyBadge difficulty={q.difficulty} />
               <span className="freq">🔥 {q.frequency}</span>

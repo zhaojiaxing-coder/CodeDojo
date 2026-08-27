@@ -251,7 +251,7 @@ export default function ProblemDetailPage() {
         <div className="stmt">
           <div className="title-row">
             <h1>
-              {question.frontendId}. {question.title}
+              {question.frontendId ? `${question.frontendId}. ` : ''}{question.title}
             </h1>
             <div className="title-actions">
               <StarButton favorited={favorite} onToggle={handleToggleFav} />

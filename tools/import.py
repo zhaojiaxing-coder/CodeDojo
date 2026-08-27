@@ -66,6 +66,7 @@ def import_one(conn, item):
 
     qid = store.upsert_question(conn, {
         "slug": item["slug"],
+        "frontend_id": item.get("frontend_id"),
         "title": item["title"],
         "content_html": item.get("content", ""),
         "difficulty": item.get("level"),
