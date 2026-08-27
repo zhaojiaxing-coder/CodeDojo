@@ -12,15 +12,18 @@ def method_name(meta: dict) -> str:
 
 
 def official_examples(content: str) -> list[tuple[str, str]]:
-    """从题面 HTML 的 <pre>「输入/输出」块解析 (输入, 期望输出) 对，兼容中英文。"""
+    """从示例块解析 (输入, 期望输出)，兼容 <pre> 与 <div class=\"example-block\"> 两种结构。"""
     out = []
-    for block in re.findall(r"<pre>(.*?)</pre>", content, re.S):
+    blocks = (re.findall(r"<pre>(.*?)</pre>", content, re.S)
+              + re.findall(r'<div class="example-block"[^>]*>(.*?)</div>', content, re.S))
+    for block in blocks:
         text = re.sub(r"<[^>]+>", "", block)
         text = html.unescape(text)
-        m_in = re.search(r"(?:输入|Input)[:：]\s*(.+)", text)
-        m_out = re.search(r"(?:输出|Output)[:：]\s*(.+)", text)
-        if m_in and m_out:
-            out.append((m_in.group(1).strip(), m_out.group(1).strip()))
+        m = re.search(
+            r"(?:输入|Input)\s*[:：]?\s*(.*?)(?:输出|Output)\s*[:：]?\s*(.*?)(?:解释|Explanation|$)",
+            text, re.S)
+        if m:
+            out.append((m.group(1).strip(), m.group(2).strip()))
     return out
 
 

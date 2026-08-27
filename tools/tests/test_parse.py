@@ -26,3 +26,25 @@ def test_official_examples():
     ex = official_examples(CONTENT)
     assert ex[0] == ('s = "abcabcbb"', "3")
     assert ex[1] == ('s = "bbbbb"', "1")
+
+
+def test_official_examples_example_block():
+    content = """<div class="example-block">
+<p><strong>输入：</strong><span class="example-io">root = [1,null,2,3]</span></p>
+<p><strong>输出：</strong><span class="example-io">[1,2,3]</span></p>
+</div>"""
+    ex = official_examples(content)
+    assert ex[0] == ("root = [1,null,2,3]", "[1,2,3]")
+
+
+def test_official_examples_multiline_no_colon():
+    content = """<pre>
+<strong>输入</strong>
+["LRUCache", "put"]
+[[2], [1, 1]]
+<strong>输出</strong>
+[null, null]
+</pre>"""
+    ex = official_examples(content)
+    assert ex[0][0].startswith('["LRUCache"')
+    assert ex[0][1] == "[null, null]"

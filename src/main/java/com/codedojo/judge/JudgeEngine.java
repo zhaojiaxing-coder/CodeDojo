@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 
@@ -50,6 +51,8 @@ public class JudgeEngine {
             return new JudgeReport(Verdict.AC, results, null);
         } catch (IOException e) {
             return new JudgeReport(Verdict.SYSTEM_ERROR, List.of(), e.getMessage());
+        } finally {
+            deleteDir(Path.of(dir));
         }
     }
 
@@ -76,6 +79,18 @@ public class JudgeEngine {
             return new RunReport(classifyRun(r), r.getStdout(), r.getStderr(), ms);
         } catch (IOException e) {
             return new RunReport(Verdict.SYSTEM_ERROR, "", e.getMessage(), 0);
+        } finally {
+            deleteDir(Path.of(dir));
+        }
+    }
+
+    private void deleteDir(Path dir) {
+        if (dir == null || !Files.exists(dir)) {
+            return;
+        }
+        try (var stream = Files.walk(dir)) {
+            stream.sorted(Comparator.reverseOrder()).map(Path::toFile).forEach(java.io.File::delete);
+        } catch (IOException ignored) {
         }
     }
 

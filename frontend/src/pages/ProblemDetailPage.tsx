@@ -259,6 +259,22 @@ export default function ProblemDetailPage() {
             </div>
           </div>
 
+          {question.examples && question.examples.length === 0 && (
+            <div
+              style={{
+                background: '#fff4dc',
+                border: '1px solid #f0d9a6',
+                color: '#b06a00',
+                padding: '8px 12px',
+                borderRadius: '6px',
+                marginBottom: '12px',
+                fontSize: '13px',
+              }}
+            >
+              ⚠️ 本题暂无用例（可能是设计题），提交结果不具参考性
+            </div>
+          )}
+
           <div className="chips">
             <StatusBadge status={status} />
             <DifficultyBadge difficulty={question.difficulty} />

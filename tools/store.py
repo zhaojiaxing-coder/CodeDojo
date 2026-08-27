@@ -27,6 +27,10 @@ def upsert_question(conn, q: dict) -> int:
 
 def insert_testcase(conn, question_id, input_text, expected, source, confidence):
     cur = conn.cursor()
+    cur.execute("SELECT id FROM testcase WHERE question_id=%s AND input_text=%s AND expected_output=%s",
+                (question_id, input_text, expected))
+    if cur.fetchone():
+        return
     cur.execute(
         "INSERT INTO testcase(question_id,input_text,expected_output,source,confidence,enabled) "
         "VALUES(%s,%s,%s,%s,%s,1)",
