@@ -12,7 +12,6 @@ public class QuestionListItem {
     private String title;
     private Integer difficulty;
     private Integer frequency;
-    private Integer heat;
     private String convertStatus;
     private List<String> tags;
     private String status;

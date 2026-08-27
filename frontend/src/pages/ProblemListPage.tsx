@@ -225,7 +225,7 @@ export default function ProblemListPage() {
                 <span className="p-id">{q.frontendId ? `${q.frontendId}.` : ''}</span> {q.title}
               </div>
               <DifficultyBadge difficulty={q.difficulty} />
-              <span className="freq">🔥 {q.heat ?? q.frequency}</span>
+              <span className="freq">🔥 {q.frequency}</span>
               <span className="p-tags">
                 {q.tags.slice(0, 3).map((t) => (
                   <span key={t} className="tag">

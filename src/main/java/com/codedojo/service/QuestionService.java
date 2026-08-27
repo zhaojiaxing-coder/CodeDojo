@@ -1,7 +1,6 @@
 package com.codedojo.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.codedojo.common.BizException;
 import com.codedojo.common.ErrorCode;
@@ -89,7 +88,7 @@ public class QuestionService {
             qw.inSql("id", "SELECT question_id FROM question_status WHERE user_id = " + userId
                     + " AND status = '" + query.getStatus().trim() + "'");
         }
-        qw.last("ORDER BY (frequency + heat_boost) DESC, id ASC");
+        qw.orderByDesc("frequency").orderByAsc("id");
 
         Page<Question> result = questionMapper.selectPage(new Page<>(page, size), qw);
         List<QuestionListItem> items = toListItems(result.getRecords(), userId);
@@ -98,7 +97,6 @@ public class QuestionService {
 
     public QuestionDetail detail(String slug, Long userId) {
         Question q = requireQuestion(slug);
-        bumpHeat(q.getId(), 1);
         QuestionDetail d = new QuestionDetail();
         d.setId(q.getId());
         d.setFrontendId(q.getFrontendId());
@@ -182,8 +180,6 @@ public class QuestionService {
             item.setTitle(q.getTitle());
             item.setDifficulty(q.getDifficulty());
             item.setFrequency(q.getFrequency());
-            item.setHeat((q.getFrequency() == null ? 0 : q.getFrequency())
-                    + (q.getHeatBoost() == null ? 0 : q.getHeatBoost()));
             item.setConvertStatus(q.getConvertStatus());
             item.setTags(tagsByQuestion.getOrDefault(q.getId(), List.of()));
             item.setStatus(statusByQuestion.getOrDefault(q.getId(), QuestionStatusType.TODO.value));
@@ -248,11 +244,6 @@ public class QuestionService {
         }
         return favoriteMapper.selectCount(new QueryWrapper<Favorite>()
                 .eq("user_id", userId).eq("question_id", questionId)) > 0;
-    }
-
-    private void bumpHeat(Long questionId, int delta) {
-        questionMapper.update(null, new UpdateWrapper<Question>()
-                .eq("id", questionId).setSql("heat_boost = heat_boost + " + delta));
     }
 
     public List<String> tagsOf(Long questionId) {

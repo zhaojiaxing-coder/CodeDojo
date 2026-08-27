@@ -1,7 +1,6 @@
 package com.codedojo.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.codedojo.common.BizException;
 import com.codedojo.common.ErrorCode;
 import com.codedojo.judge.CaseInput;
@@ -53,8 +52,7 @@ public class SubmissionService {
     }
 
     public RunResult run(String slug, String code, String input) {
-        Question q = requireQuestion(slug);
-        bumpHeat(q.getId(), 2);
+        requireQuestion(slug);
         RunReport report = judgeEngine.run(javaLanguage, code, input == null ? "" : input);
         String verdict = report.getVerdict() == Verdict.AC ? "OK" : report.getVerdict().name();
         return new RunResult(verdict, report.getStdout(), report.getStderr(), report.getTimeMs());
@@ -62,7 +60,6 @@ public class SubmissionService {
 
     public Long submit(String slug, String code, Long userId) {
         Question q = requireQuestion(slug);
-        bumpHeat(q.getId(), 5);
         Submission s = new Submission();
         s.setUserId(userId);
         s.setQuestionId(q.getId());
@@ -102,11 +99,6 @@ public class SubmissionService {
             vos.add(toVO(s, q == null ? null : q.getSlug(), false));
         }
         return vos;
-    }
-
-    private void bumpHeat(Long questionId, int delta) {
-        questionMapper.update(null, new UpdateWrapper<Question>()
-                .eq("id", questionId).setSql("heat_boost = heat_boost + " + delta));
     }
 
     private Question requireQuestion(String slug) {
