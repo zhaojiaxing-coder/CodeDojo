@@ -8,7 +8,7 @@ import com.codedojo.judge.engine.JudgeEngine;
 import com.codedojo.judge.model.JudgeReport;
 import com.codedojo.judge.language.LanguageRegistry;
 import com.codedojo.judge.model.RunReport;
-import com.codedojo.manager.JudgeManager;
+import com.codedojo.service.judge.JudgeManager;
 import com.codedojo.mapper.QuestionMapper;
 import com.codedojo.mapper.SubmissionMapper;
 import com.codedojo.mapper.SubmissionResultMapper;

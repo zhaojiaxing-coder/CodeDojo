@@ -1,4 +1,4 @@
-package com.codedojo.manager;
+package com.codedojo.service.judge;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.codedojo.judge.model.CaseInput;
