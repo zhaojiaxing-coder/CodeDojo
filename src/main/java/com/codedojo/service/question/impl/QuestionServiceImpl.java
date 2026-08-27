@@ -24,6 +24,8 @@ import com.codedojo.model.entity.question.Tag;
 import com.codedojo.model.entity.question.JudgeCase;
 import com.codedojo.model.enums.QuestionStatusType;
 import com.codedojo.service.question.QuestionService;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -66,6 +68,7 @@ public class QuestionServiceImpl implements QuestionService {
     }
 
     @Override
+    @Cacheable(value = "questionList", key = "#query.toString() + ':' + #userId")
     public PageResult<QuestionListItem> page(QuestionQuery query, Long userId) {
         int page = query.getPage() == null || query.getPage() < 1 ? 1 : query.getPage();
         int size = query.getSize() == null || query.getSize() < 1 ? 20 : query.getSize();
@@ -99,6 +102,7 @@ public class QuestionServiceImpl implements QuestionService {
     }
 
     @Override
+    @Cacheable(value = "questionDetail", key = "#slug + ':' + #userId")
     public QuestionDetail detail(String slug, Long userId) {
         Question q = requireQuestion(slug);
         QuestionDetail d = new QuestionDetail();
@@ -125,6 +129,7 @@ public class QuestionServiceImpl implements QuestionService {
     }
 
     @Override
+    @Cacheable("questionTags")
     public List<TagVO> listTags() {
         List<Tag> tags = tagMapper.selectList(new QueryWrapper<Tag>().orderByAsc("id"));
         List<QuestionTag> links = questionTagMapper.selectList(new QueryWrapper<QuestionTag>());
@@ -262,5 +267,11 @@ public class QuestionServiceImpl implements QuestionService {
         List<Long> tagIds = links.stream().map(QuestionTag::getTagId).toList();
         return tagMapper.selectList(new QueryWrapper<Tag>().in("id", tagIds))
                 .stream().map(Tag::getName).toList();
+    }
+
+    @Override
+    @CacheEvict(cacheNames = {"questionDetail", "questionList", "questionTags"}, allEntries = true)
+    public void evictAll() {
+        // 判题完成 / 收藏切换后由调用方触发：单用户平台全清成本可忽略
     }
 }

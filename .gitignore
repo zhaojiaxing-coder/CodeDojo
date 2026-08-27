@@ -31,3 +31,6 @@ build/
 
 ### VS Code ###
 .vscode/
+
+# DB 备份（mysqldump 产物）
+backups/

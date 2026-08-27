@@ -1,5 +1,6 @@
 package com.codedojo.service.judge;
 
+import com.codedojo.judge.kafka.JudgeConstants;
 import com.codedojo.model.dto.judge.RunResult;
 import com.codedojo.model.dto.judge.SubmissionVO;
 
@@ -20,11 +21,11 @@ public interface SubmissionService {
     List<SubmissionVO> listAllSubmissions(Long userId);
 
     static String statusOf(String verdict) {
-        if (JudgeManager.STATUS_QUEUED.equals(verdict)) {
-            return JudgeManager.STATUS_QUEUED;
+        if (JudgeConstants.STATUS_QUEUED.equals(verdict)) {
+            return JudgeConstants.STATUS_QUEUED;
         }
-        if (JudgeManager.STATUS_RUNNING.equals(verdict)) {
-            return JudgeManager.STATUS_RUNNING;
+        if (JudgeConstants.STATUS_RUNNING.equals(verdict)) {
+            return JudgeConstants.STATUS_RUNNING;
         }
         return "done";
     }

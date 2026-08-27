@@ -8,7 +8,8 @@ import com.codedojo.judge.engine.JudgeEngine;
 import com.codedojo.judge.model.JudgeReport;
 import com.codedojo.judge.language.LanguageRegistry;
 import com.codedojo.judge.model.RunReport;
-import com.codedojo.service.judge.JudgeManager;
+import com.codedojo.judge.kafka.JudgeConstants;
+import com.codedojo.judge.kafka.JudgeProducer;
 import com.codedojo.service.judge.SubmissionService;
 import com.codedojo.mapper.QuestionMapper;
 import com.codedojo.mapper.SubmissionMapper;
@@ -41,18 +42,18 @@ public class SubmissionServiceImpl implements SubmissionService {
     private final JudgeCaseMapper judgeCaseMapper;
     private final JudgeEngine judgeEngine;
     private final LanguageRegistry languageRegistry;
-    private final JudgeManager judgeManager;
+    private final JudgeProducer judgeProducer;
 
     public SubmissionServiceImpl(QuestionMapper questionMapper, SubmissionMapper submissionMapper,
                                  SubmissionResultMapper submissionResultMapper, JudgeCaseMapper judgeCaseMapper,
-                                 JudgeEngine judgeEngine, LanguageRegistry languageRegistry, JudgeManager judgeManager) {
+                                 JudgeEngine judgeEngine, LanguageRegistry languageRegistry, JudgeProducer judgeProducer) {
         this.questionMapper = questionMapper;
         this.submissionMapper = submissionMapper;
         this.submissionResultMapper = submissionResultMapper;
         this.judgeCaseMapper = judgeCaseMapper;
         this.judgeEngine = judgeEngine;
         this.languageRegistry = languageRegistry;
-        this.judgeManager = judgeManager;
+        this.judgeProducer = judgeProducer;
     }
 
     @Override
@@ -100,9 +101,9 @@ public class SubmissionServiceImpl implements SubmissionService {
         s.setQuestionId(q.getId());
         s.setCode(code);
         s.setLanguage(language);
-        s.setVerdict(JudgeManager.STATUS_QUEUED);
+        s.setVerdict(JudgeConstants.STATUS_QUEUED);
         submissionMapper.insert(s);
-        judgeManager.enqueue(s.getId());
+        judgeProducer.send(s.getId());
         return s.getId();
     }
 

@@ -9,6 +9,7 @@ import com.codedojo.model.dto.plan.FavoriteVO;
 import com.codedojo.model.entity.plan.Favorite;
 import com.codedojo.model.entity.question.Question;
 import com.codedojo.service.plan.FavoriteService;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -26,6 +27,7 @@ public class FavoriteServiceImpl implements FavoriteService {
     }
 
     @Override
+    @CacheEvict(cacheNames = {"questionList", "questionDetail"}, allEntries = true)
     public boolean toggle(Long questionId, Long userId) {
         if (questionMapper.selectById(questionId) == null) {
             throw new BizException(ErrorCode.QUESTION_NOT_FOUND, "题目不存在");

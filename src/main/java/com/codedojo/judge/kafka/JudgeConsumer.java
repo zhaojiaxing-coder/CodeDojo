@@ -1,40 +1,42 @@
-package com.codedojo.service.judge;
+package com.codedojo.judge.kafka;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.codedojo.judge.model.CaseInput;
 import com.codedojo.judge.engine.JudgeEngine;
 import com.codedojo.judge.model.JudgeReport;
 import com.codedojo.judge.language.LanguageRegistry;
+import com.codedojo.mapper.JudgeCaseMapper;
 import com.codedojo.mapper.QuestionStatusMapper;
 import com.codedojo.mapper.SubmissionMapper;
 import com.codedojo.mapper.SubmissionResultMapper;
-import com.codedojo.mapper.JudgeCaseMapper;
 import com.codedojo.model.dto.judge.CaseResult;
-import com.codedojo.model.entity.question.QuestionStatus;
 import com.codedojo.model.entity.judge.Submission;
 import com.codedojo.model.entity.judge.SubmissionResult;
 import com.codedojo.model.entity.question.JudgeCase;
+import com.codedojo.model.entity.question.QuestionStatus;
 import com.codedojo.model.enums.QuestionStatusType;
 import com.codedojo.model.enums.Verdict;
-import jakarta.annotation.PostConstruct;
-import jakarta.annotation.PreDestroy;
+import com.codedojo.service.question.QuestionService;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.kafka.annotation.KafkaListener;
+import org.springframework.kafka.support.Acknowledgment;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
-import java.util.concurrent.BlockingQueue;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.LinkedBlockingQueue;
 
 /**
- * 异步判题管理器：内存队列 + 固定并发线程池（并发闸门 = 2），复用 JudgeEngine。
+ * 判题任务消费者（消费组 judge-workers，2 并发 = 2 分区）。
+ *
+ * 核心学习点——幂等消费：
+ * Kafka 是至少一次投递，消息可能重复。消费端以 DB 为唯一真相：
+ * 1. 按 submissionId 重查 DB；
+ * 2. 已是终态（非 queued/running）则直接跳过；
+ * 3. 判题结果写库成功后再手动提交 offset。
  */
+@Slf4j
 @Component
-public class JudgeManager {
-
-    public static final String STATUS_QUEUED = "queued";
-    public static final String STATUS_RUNNING = "running";
-    private static final int CONCURRENCY = 2;
+public class JudgeConsumer {
 
     private final JudgeEngine judgeEngine;
     private final LanguageRegistry languageRegistry;
@@ -42,61 +44,48 @@ public class JudgeManager {
     private final SubmissionResultMapper submissionResultMapper;
     private final JudgeCaseMapper judgeCaseMapper;
     private final QuestionStatusMapper questionStatusMapper;
+    private final QuestionService questionService;
+    private final ObjectMapper objectMapper;
 
-    private final BlockingQueue<Long> queue = new LinkedBlockingQueue<>();
-    private final ExecutorService pool = Executors.newFixedThreadPool(CONCURRENCY, r -> {
-        Thread t = new Thread(r, "judge-worker");
-        t.setDaemon(true);
-        return t;
-    });
-
-    public JudgeManager(JudgeEngine judgeEngine, LanguageRegistry languageRegistry,
-                        SubmissionMapper submissionMapper, SubmissionResultMapper submissionResultMapper,
-                        JudgeCaseMapper judgeCaseMapper, QuestionStatusMapper questionStatusMapper) {
+    public JudgeConsumer(JudgeEngine judgeEngine, LanguageRegistry languageRegistry,
+                         SubmissionMapper submissionMapper, SubmissionResultMapper submissionResultMapper,
+                         JudgeCaseMapper judgeCaseMapper, QuestionStatusMapper questionStatusMapper,
+                         QuestionService questionService, ObjectMapper objectMapper) {
         this.judgeEngine = judgeEngine;
         this.languageRegistry = languageRegistry;
         this.submissionMapper = submissionMapper;
         this.submissionResultMapper = submissionResultMapper;
         this.judgeCaseMapper = judgeCaseMapper;
         this.questionStatusMapper = questionStatusMapper;
+        this.questionService = questionService;
+        this.objectMapper = objectMapper;
     }
 
-    @PostConstruct
-    public void start() {
-        for (int i = 0; i < CONCURRENCY; i++) {
-            pool.submit(this::consumeLoop);
+    @KafkaListener(topics = JudgeConstants.TOPIC_JUDGE_JOBS, groupId = JudgeConstants.GROUP_JUDGE_WORKERS)
+    public void onMessage(String message, Acknowledgment ack) {
+        try {
+            JudgeJobMessage job = objectMapper.readValue(message, JudgeJobMessage.class);
+            process(job.getSubmissionId());
+        } catch (Exception e) {
+            // 基础设施/反序列化异常：抛给 DefaultErrorHandler 重试 3 次后跳过
+            log.error("judge job consume failed: {}", message, e);
+            throw new RuntimeException("judge job consume failed: " + message, e);
         }
-    }
-
-    @PreDestroy
-    public void shutdown() {
-        pool.shutdownNow();
-    }
-
-    public void enqueue(Long submissionId) {
-        queue.add(submissionId);
-    }
-
-    private void consumeLoop() {
-        while (!Thread.currentThread().isInterrupted()) {
-            try {
-                Long submissionId = queue.take();
-                process(submissionId);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                break;
-            } catch (Exception e) {
-                // 单次处理异常不中断消费循环
-            }
-        }
+        ack.acknowledge();
     }
 
     private void process(Long submissionId) {
         Submission s = submissionMapper.selectById(submissionId);
         if (s == null) {
+            log.warn("submission not found, skip: {}", submissionId);
             return;
         }
-        s.setVerdict(STATUS_RUNNING);
+        // 幂等：终态跳过（重复消息只判一次）
+        if (isTerminal(s.getVerdict())) {
+            log.debug("submission already terminal ({}), skip: {}", s.getVerdict(), submissionId);
+            return;
+        }
+        s.setVerdict(JudgeConstants.STATUS_RUNNING);
         submissionMapper.updateById(s);
 
         try {
@@ -125,10 +114,19 @@ public class JudgeManager {
             s.setTimeMs(maxMs);
             submissionMapper.updateById(s);
             updateQuestionStatus(s.getUserId(), s.getQuestionId(), s.getId(), report.getVerdict());
+            // 状态可能变化（todo→solved），失效题目缓存
+            questionService.evictAll();
         } catch (Exception e) {
+            log.error("judge failed: submissionId={}", submissionId, e);
             s.setVerdict(Verdict.SYSTEM_ERROR.name());
             submissionMapper.updateById(s);
         }
+    }
+
+    private boolean isTerminal(String verdict) {
+        return verdict != null
+                && !JudgeConstants.STATUS_QUEUED.equals(verdict)
+                && !JudgeConstants.STATUS_RUNNING.equals(verdict);
     }
 
     private void updateQuestionStatus(Long userId, Long questionId, Long submissionId, Verdict verdict) {

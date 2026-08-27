@@ -1,5 +1,6 @@
 package com.codedojo.controller.judge;
 
+import com.codedojo.common.RateLimit;
 import com.codedojo.common.Result;
 import com.codedojo.model.dto.judge.RunRequest;
 import com.codedojo.model.dto.judge.RunResult;
@@ -26,6 +27,7 @@ public class SubmissionController {
         this.submissionService = submissionService;
     }
 
+    @RateLimit(limit = 30, windowSeconds = 60)
     @PostMapping("/api/questions/{slug}/run")
     public Result<RunResult> run(@PathVariable String slug,
                                  @Valid @RequestBody RunRequest req,
@@ -34,6 +36,7 @@ public class SubmissionController {
                 req.getLanguage(), req.getMode()));
     }
 
+    @RateLimit(limit = 30, windowSeconds = 60)
     @PostMapping("/api/questions/{slug}/submit")
     public Result<Long> submit(@PathVariable String slug,
                                @Valid @RequestBody SubmitCodeRequest req,

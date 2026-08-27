@@ -22,4 +22,7 @@ public interface QuestionService {
     QuestionDetail random(Integer difficulty, String tag, String status, Long userId);
 
     List<String> tagsOf(Long questionId);
+
+    /** 判题完成/收藏切换后整缓存失效（单用户平台，allEntries 全清成本可忽略）。 */
+    void evictAll();
 }
