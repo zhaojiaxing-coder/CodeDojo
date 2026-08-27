@@ -41,6 +41,7 @@ def parse_leetcode_question(data: dict) -> dict:
         "exampleTestcases": q.get("exampleTestcases", ""),
         "jsonExampleTestcases": q.get("jsonExampleTestcases", []),
         "content": q.get("translatedContent") or q.get("content", ""),
+        "frontend_id": q.get("questionFrontendId"),
         "topicTags": [t.get("translatedName") or t["name"] for t in q.get("topicTags", [])],
         "codeSnippets": q.get("codeSnippets", []),
     }
@@ -57,7 +58,7 @@ def fetch_leetcode(slug: str) -> dict:
     query = """
     query questionData($titleSlug: String!) {
       question(titleSlug: $titleSlug) {
-        titleSlug title translatedTitle difficulty
+        titleSlug questionFrontendId title translatedTitle difficulty
         content translatedContent exampleTestcases jsonExampleTestcases metaData
         topicTags { name slug translatedName }
         codeSnippets { lang langSlug code }

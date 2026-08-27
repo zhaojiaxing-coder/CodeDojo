@@ -70,9 +70,13 @@ def import_one(conn, item):
     out_fmt = "按题目要求输出。"
     template = convert.main_template(types)
 
+    # frontend_id 优先用力扣真实数字题号；补充题/原创题等文字题号不显示
+    real_id = str(lc.get("frontend_id") or "")
+    frontend_id = real_id if real_id.isdigit() else None
+
     qid = store.upsert_question(conn, {
         "slug": item["slug"],
-        "frontend_id": item.get("frontend_id"),
+        "frontend_id": frontend_id,
         "title": clean_title(item["title"]),
         "content_html": item.get("content", ""),
         "difficulty": item.get("level"),
