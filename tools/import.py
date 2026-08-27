@@ -78,9 +78,20 @@ def import_one(conn, item):
 
     # 官方示例（输入→输出），示例值转成 ACM stdin
     primary = types[0] if len(types) == 1 else None
+    official_cases = []
     for in_text, expected in parse.official_examples(lc.get("content", "")):
         stdin = convert.example_to_stdin(in_text, primary)
         store.insert_testcase(conn, qid, stdin, expected, "official", "official")
+        official_cases.append((stdin, expected))
+
+    # AI 补充用例（可选，需 LLM key；参考解验证 + 暴力/优化共识，宁可少不能多）
+    try:
+        import aicases
+        n = aicases.generate_ai_cases(conn, qid, item["slug"], types, official_cases)
+        if n:
+            print(f"  +{n} AI cases")
+    except Exception as e:
+        print(f"AI cases skipped for {item['slug']}: {e}", file=sys.stderr)
 
     # 标签
     for tag in lc.get("topicTags", []):
