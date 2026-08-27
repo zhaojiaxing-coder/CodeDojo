@@ -119,6 +119,7 @@ export interface AuthUser {
 export interface TagItem {
   name: string;
   slug: string;
+  count?: number;
 }
 
 export interface DailyCount {

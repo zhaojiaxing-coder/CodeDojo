@@ -1,7 +1,7 @@
 package com.codedojo.controller;
 
 import com.codedojo.common.Result;
-import com.codedojo.model.entity.Tag;
+import com.codedojo.model.dto.TagVO;
 import com.codedojo.service.QuestionService;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -20,7 +20,7 @@ public class TagController {
     }
 
     @GetMapping
-    public Result<List<Tag>> list() {
+    public Result<List<TagVO>> list() {
         return Result.ok(questionService.listTags());
     }
 }

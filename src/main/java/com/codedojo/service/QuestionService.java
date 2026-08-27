@@ -16,6 +16,7 @@ import com.codedojo.model.dto.QuestionDetail;
 import com.codedojo.model.dto.QuestionExample;
 import com.codedojo.model.dto.QuestionListItem;
 import com.codedojo.model.dto.QuestionQuery;
+import com.codedojo.model.dto.TagVO;
 import com.codedojo.model.entity.Favorite;
 import com.codedojo.model.entity.Question;
 import com.codedojo.model.entity.QuestionStatus;
@@ -121,8 +122,19 @@ public class QuestionService {
         return d;
     }
 
-    public List<Tag> listTags() {
-        return tagMapper.selectList(new QueryWrapper<Tag>().orderByAsc("id"));
+    public List<TagVO> listTags() {
+        List<Tag> tags = tagMapper.selectList(new QueryWrapper<Tag>().orderByAsc("id"));
+        List<QuestionTag> links = questionTagMapper.selectList(new QueryWrapper<QuestionTag>());
+        Map<Long, Long> countByTag = links.stream()
+                .collect(Collectors.groupingBy(QuestionTag::getTagId, Collectors.counting()));
+        return tags.stream().map(t -> {
+            TagVO vo = new TagVO();
+            vo.setId(t.getId());
+            vo.setName(t.getName());
+            vo.setSlug(t.getSlug());
+            vo.setCount(countByTag.getOrDefault(t.getId(), 0L));
+            return vo;
+        }).toList();
     }
 
     public QuestionDetail random(Integer difficulty, String tag, String status, Long userId) {

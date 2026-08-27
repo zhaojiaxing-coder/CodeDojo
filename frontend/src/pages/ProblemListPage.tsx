@@ -174,7 +174,10 @@ export default function ProblemListPage() {
           onChange={(e) => patch({ tag: e.target.value || null })}
         >
           <option value="">全部标签</option>
-          {tags.filter((t) => COMMON_TAGS.includes(t.name)).map((t) => (
+          {tags
+            .filter((t) => COMMON_TAGS.includes(t.name))
+            .sort((a, b) => (b.count ?? 0) - (a.count ?? 0))
+            .map((t) => (
             <option key={t.slug} value={t.slug}>
               {t.name}
             </option>
