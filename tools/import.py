@@ -1,6 +1,7 @@
 """一次性导入入口：抓 codetop Top N + 力扣详情 → 转换 → 写 MySQL。"""
 import json
 import os
+import re
 import sys
 
 import fetch
@@ -10,6 +11,11 @@ import store
 import convert
 
 CHECKPOINT = os.path.join(os.path.dirname(__file__), "checkpoint.json")
+
+
+def clean_title(title: str) -> str:
+    """去掉标题里的【补充题】【原创题】等【】前缀，保留题目原名。"""
+    return re.sub(r"^【[^】]*】\s*", "", title or "").strip()
 
 
 def load_checkpoint() -> dict:
@@ -67,7 +73,7 @@ def import_one(conn, item):
     qid = store.upsert_question(conn, {
         "slug": item["slug"],
         "frontend_id": item.get("frontend_id"),
-        "title": item["title"],
+        "title": clean_title(item["title"]),
         "content_html": item.get("content", ""),
         "difficulty": item.get("level"),
         "frequency": item.get("frequency", 0),
