@@ -10,6 +10,8 @@ import com.codedojo.judge.model.OutputNormalizer;
 import com.codedojo.judge.model.RunReport;
 import com.codedojo.model.dto.judge.CaseResult;
 import com.codedojo.model.enums.Verdict;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -25,14 +27,28 @@ import java.util.UUID;
 public class JudgeEngine {
     private final JudgeExecutor executor;
     private final String workRoot;
+    private final MeterRegistry meterRegistry;
 
     public JudgeEngine(JudgeExecutor executor,
-                       @Value("${judge.work-dir:${java.io.tmpdir}/codedojo}") String workRoot) {
+                       @Value("${judge.work-dir:${java.io.tmpdir}/codedojo}") String workRoot,
+                       MeterRegistry meterRegistry) {
         this.executor = executor;
         this.workRoot = workRoot;
+        this.meterRegistry = meterRegistry;
     }
 
+    /**
+     * 判题入口：无论走哪条返回路径，都记录耗时（judge.duration）与结果分布（judge.verdict）。
+     */
     public JudgeReport judge(Language lang, String code, List<CaseInput> cases) {
+        Timer.Sample sample = Timer.start(meterRegistry);
+        JudgeReport report = doJudge(lang, code, cases);
+        sample.stop(Timer.builder("judge.duration").description("judge engine total time").register(meterRegistry));
+        meterRegistry.counter("judge.verdict", "verdict", report.getVerdict().name()).increment();
+        return report;
+    }
+
+    private JudgeReport doJudge(Language lang, String code, List<CaseInput> cases) {
         String dir = workRoot + "/" + UUID.randomUUID();
         try {
             Path d = Files.createDirectories(Path.of(dir));

@@ -4,6 +4,7 @@ import com.codedojo.judge.executor.ProcessExecutor;
 import com.codedojo.judge.language.JavaLanguage;
 import com.codedojo.judge.model.CaseInput;
 import com.codedojo.model.enums.Verdict;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -20,7 +21,7 @@ class JudgeEngineTest {
 
     @BeforeEach
     void setUp() {
-        engine = new JudgeEngine(new ProcessExecutor(), dir.toString());
+        engine = new JudgeEngine(new ProcessExecutor(), dir.toString(), new SimpleMeterRegistry());
     }
 
     private static final String AC_CODE = """

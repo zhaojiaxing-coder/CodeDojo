@@ -1,0 +1,65 @@
+{
+  "dashboard": {
+    "id": null,
+    "uid": "codedojo-main",
+    "title": "CodeDojo",
+    "tags": ["codedojo"],
+    "timezone": "browser",
+    "schemaVersion": 39,
+    "version": 1,
+    "refresh": "10s",
+    "time": { "from": "now-1h", "to": "now" },
+    "panels": [
+      {
+        "id": 1,
+        "title": "判题耗时（rate 次/秒）",
+        "type": "timeseries",
+        "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+        "targets": [
+          { "expr": "rate(judge_duration_seconds_count[5m])", "legendFormat": "judge/s" }
+        ],
+        "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] }
+      },
+      {
+        "id": 2,
+        "title": "判题结果分布（30min 增量）",
+        "type": "bargauge",
+        "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+        "targets": [
+          { "expr": "sum by (verdict) (increase(judge_verdict_total[30m]))", "legendFormat": "{{verdict}}" }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "color": { "mode": "thresholds" },
+            "thresholds": { "mode": "absolute", "steps": [ { "color": "green", "value": null } ] }
+          },
+          "overrides": []
+        }
+      },
+      {
+        "id": 3,
+        "title": "缓存命中率",
+        "type": "timeseries",
+        "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+        "targets": [
+          {
+            "expr": "sum(rate(cache_gets_total{result=\"hit\"}[5m])) / clamp_min(sum(rate(cache_gets_total[5m])), 0.0001)",
+            "legendFormat": "hit-rate"
+          }
+        ],
+        "fieldConfig": { "defaults": { "unit": "percentunit", "min": 0, "max": 1 }, "overrides": [] }
+      },
+      {
+        "id": 4,
+        "title": "JVM 堆内存",
+        "type": "timeseries",
+        "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+        "targets": [
+          { "expr": "sum by (area) (jvm_memory_used_bytes)", "legendFormat": "{{area}}" }
+        ],
+        "fieldConfig": { "defaults": { "unit": "bytes" }, "overrides": [] }
+      }
+    ]
+  },
+  "overwrite": true
+}
