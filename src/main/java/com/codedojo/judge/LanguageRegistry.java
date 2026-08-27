@@ -26,4 +26,8 @@ public class LanguageRegistry {
         }
         return byName.getOrDefault(name, byName.get("Java"));
     }
+
+    public List<Language> all() {
+        return List.copyOf(byName.values());
+    }
 }

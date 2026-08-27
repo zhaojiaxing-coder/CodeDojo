@@ -28,6 +28,7 @@ import { useSubmit } from '../hooks/useSubmit';
 import {
   LANGUAGES,
   LANGUAGE_LABELS,
+  fetchLanguageTemplates,
   monacoLang,
   templateFor,
   type Language,
@@ -59,6 +60,7 @@ export default function ProblemDetailPage() {
   const [draftReady, setDraftReady] = useState(false);
   const [savingDraft, setSavingDraft] = useState(false);
   const [language, setLanguage] = useState<Language>('java');
+  const [langTemplates, setLangTemplates] = useState<Record<string, string>>({});
   const lastSavedRef = useRef<string | null>(null);
   const modifiedRef = useRef(false);
   const defaultInputRef = useRef('');
@@ -106,6 +108,21 @@ export default function ProblemDetailPage() {
       cancelled = true;
     };
   }, [slug, push, navigate]);
+
+  // 语言模板从后端拉取（GET /api/languages，加语言只改后端）
+  useEffect(() => {
+    let cancelled = false;
+    fetchLanguageTemplates()
+      .then((t) => {
+        if (!cancelled) setLangTemplates(t);
+      })
+      .catch(() => {
+        /* 拉取失败则模板为空，不影响使用 */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // 草稿自动保存（防抖 1.5s）
   useEffect(() => {
@@ -172,7 +189,7 @@ export default function ProblemDetailPage() {
     if (next === language) return;
     // 仅当编辑器仍是模板（未改动）时换成该语言的通用模板
     if (!modifiedRef.current) {
-      const tpl = templateFor(next, question?.mainTemplate ?? '');
+      const tpl = templateFor(next, question?.mainTemplate ?? '', langTemplates);
       setCode(tpl);
       lastSavedRef.current = tpl;
     }
