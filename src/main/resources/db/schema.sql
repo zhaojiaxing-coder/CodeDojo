@@ -87,3 +87,31 @@ CREATE TABLE IF NOT EXISTS favorite (
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (user_id, question_id)
 );
+
+CREATE TABLE IF NOT EXISTS problem_list (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    user_id BIGINT NOT NULL,
+    name VARCHAR(128) NOT NULL,
+    description VARCHAR(255),
+    target_days INT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_list_user (user_id)
+);
+
+CREATE TABLE IF NOT EXISTS problem_list_item (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    list_id BIGINT NOT NULL,
+    question_id BIGINT NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uk_list_question (list_id, question_id),
+    INDEX idx_item_list (list_id)
+);
+
+CREATE TABLE IF NOT EXISTS question_draft (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    user_id BIGINT NOT NULL,
+    question_id BIGINT NOT NULL,
+    code TEXT,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uk_draft (user_id, question_id)
+);

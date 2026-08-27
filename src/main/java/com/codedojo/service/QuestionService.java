@@ -113,6 +113,33 @@ public class QuestionService {
         return tagMapper.selectList(new QueryWrapper<Tag>().orderByAsc("id"));
     }
 
+    public QuestionDetail random(Integer difficulty, String tag, String status, Long userId) {
+        QueryWrapper<Question> qw = new QueryWrapper<>();
+        if (difficulty != null) {
+            qw.eq("difficulty", difficulty);
+        }
+        if (tag != null && !tag.isBlank()) {
+            Tag t = tagMapper.selectOne(new QueryWrapper<Tag>().eq("slug", tag.trim()));
+            if (t == null) {
+                return null;
+            }
+            qw.inSql("id", "SELECT question_id FROM question_tag WHERE tag_id = " + t.getId());
+        }
+        if (status != null && !status.isBlank() && userId != null) {
+            String s = status.trim();
+            if (QuestionStatusType.TODO.value.equals(s)) {
+                qw.notInSql("id", "SELECT question_id FROM question_status WHERE user_id = " + userId
+                        + " AND status IN ('tried','solved')");
+            } else {
+                qw.inSql("id", "SELECT question_id FROM question_status WHERE user_id = " + userId
+                        + " AND status = '" + s + "'");
+            }
+        }
+        qw.last("ORDER BY RAND() LIMIT 1");
+        Question q = questionMapper.selectOne(qw);
+        return q == null ? null : detail(q.getSlug(), userId);
+    }
+
     private List<QuestionListItem> toListItems(List<Question> questions, Long userId) {
         if (questions.isEmpty()) {
             return List.of();
