@@ -1,0 +1,65 @@
+package dev.codedojo.judge;
+
+import dev.codedojo.model.enums.Verdict;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.file.Path;
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class JudgeEngineTest {
+    @TempDir
+    Path dir;
+    private JudgeEngine engine;
+
+    @BeforeEach
+    void setUp() {
+        engine = new JudgeEngine(new ProcessExecutor(), dir.toString());
+    }
+
+    private static final String AC_CODE = """
+            import java.util.*;
+            public class Main {
+                public static void main(String[] args) {
+                    Scanner sc = new Scanner(System.in);
+                    int a = sc.nextInt(), b = sc.nextInt();
+                    System.out.println(a + b);
+                }
+            }
+            """;
+
+    @Test
+    void acWhenAllCasesMatch() {
+        var report = engine.judge(new JavaLanguage(), AC_CODE,
+                List.of(new JudgeEngine.CaseInput("1 2", "3"), new JudgeEngine.CaseInput("10 20", "30")));
+        assertThat(report.verdict()).isEqualTo(Verdict.AC);
+    }
+
+    @Test
+    void waWhenOutputMismatch() {
+        var report = engine.judge(new JavaLanguage(), AC_CODE,
+                List.of(new JudgeEngine.CaseInput("1 2", "999")));
+        assertThat(report.verdict()).isEqualTo(Verdict.WA);
+    }
+
+    @Test
+    void ceWhenCompileFails() {
+        var report = engine.judge(new JavaLanguage(), "public class Main { broken",
+                List.of(new JudgeEngine.CaseInput("1 2", "3")));
+        assertThat(report.verdict()).isEqualTo(Verdict.CE);
+        assertThat(report.compileError()).isNotBlank();
+    }
+
+    @Test
+    void tleOnInfiniteLoop() {
+        var report = engine.judge(new JavaLanguage(), """
+                public class Main {
+                    public static void main(String[] args) { while (true) {} }
+                }
+                """, List.of(new JudgeEngine.CaseInput("1 2", "3")));
+        assertThat(report.verdict()).isEqualTo(Verdict.TLE);
+    }
+}
