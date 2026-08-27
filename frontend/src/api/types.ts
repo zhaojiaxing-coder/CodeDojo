@@ -24,6 +24,7 @@ export interface QuestionSummary {
   title: string;
   difficulty: Difficulty;
   frequency: number;
+  heat?: number;
   status: QuestionStatus;
   favorite: boolean;
   tags: string[];

@@ -14,6 +14,7 @@ CREATE TABLE IF NOT EXISTS question (
     content_html TEXT,
     difficulty INT,
     frequency INT DEFAULT 0,
+    heat_boost INT DEFAULT 0,
     input_format TEXT,
     output_format TEXT,
     main_template TEXT,

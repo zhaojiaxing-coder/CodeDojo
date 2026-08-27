@@ -15,6 +15,13 @@ import { useToast } from '../components/Toast';
 
 const PAGE_SIZE = 20;
 
+/** 面试常见标签白名单，筛选下拉只显示这些 */
+const COMMON_TAGS = [
+  '数组', '字符串', '哈希表', '链表', '二叉树', '二分查找', '双指针',
+  '滑动窗口', '动态规划', '贪心', '回溯', '栈', '堆（优先队列）', '排序',
+  '深度优先搜索', '广度优先搜索', '数学', '位运算', '前缀和', '矩阵',
+];
+
 function isStatus(v: string): v is QuestionStatus {
   return v === 'todo' || v === 'tried' || v === 'solved';
 }
@@ -167,7 +174,7 @@ export default function ProblemListPage() {
           onChange={(e) => patch({ tag: e.target.value || null })}
         >
           <option value="">全部标签</option>
-          {tags.map((t) => (
+          {tags.filter((t) => COMMON_TAGS.includes(t.name)).map((t) => (
             <option key={t.slug} value={t.slug}>
               {t.name}
             </option>
@@ -215,7 +222,7 @@ export default function ProblemListPage() {
                 <span className="p-id">{q.frontendId ? `${q.frontendId}.` : ''}</span> {q.title}
               </div>
               <DifficultyBadge difficulty={q.difficulty} />
-              <span className="freq">🔥 {q.frequency}</span>
+              <span className="freq">🔥 {q.heat ?? q.frequency}</span>
               <span className="p-tags">
                 {q.tags.slice(0, 3).map((t) => (
                   <span key={t} className="tag">

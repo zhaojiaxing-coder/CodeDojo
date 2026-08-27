@@ -16,6 +16,7 @@ public class Question {
     private String contentHtml;
     private Integer difficulty;
     private Integer frequency;
+    private Integer heatBoost;
     private String inputFormat;
     private String outputFormat;
     private String mainTemplate;

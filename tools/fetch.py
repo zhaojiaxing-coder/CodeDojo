@@ -6,8 +6,13 @@ import time
 import requests
 
 HEADERS = {
-    "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36",
     "Accept": "application/json, text/plain, */*",
+    "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8,en-GB;q=0.7,en-US;q=0.6",
+    "Referer": "https://codetop.cc/home",
+    "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Safari/537.36 Edg/151.0.0.0",
+    "Cookie": ("Hm_lvt_27a927196d810bc17f08a3ca40510a2f=1787815288,1787824619; "
+               "Hm_lpvt_27a927196d810bc17f08a3ca40510a2f=1787824619; "
+               "HMACCOUNT=CF944BA715B3C404"),
 }
 
 CODETOP_URL = "https://codetop.cc/api/questions/"
