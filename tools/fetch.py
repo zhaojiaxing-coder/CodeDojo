@@ -1,0 +1,84 @@
+"""抓取 codetop 与力扣数据。"""
+import json
+import random
+import time
+
+import requests
+
+HEADERS = {
+    "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36",
+    "Accept": "application/json, text/plain, */*",
+}
+
+CODETOP_URL = "https://codetop.cc/api/questions/"
+LEETCODE_URL = "https://leetcode.cn/graphql/"
+
+
+def parse_codetop_page(data: dict) -> list[dict]:
+    out = []
+    for it in data.get("list", []):
+        lc = it["leetcode"]
+        out.append({
+            "slug": lc["slug_title"],
+            "frontend_id": lc["frontend_question_id"],
+            "title": lc["title"],
+            "level": lc["level"],
+            "frequency": it.get("value", 0),
+            "content": lc.get("content", ""),
+        })
+    return out
+
+
+def parse_leetcode_question(data: dict) -> dict:
+    q = data["data"]["question"]
+    return {
+        "metaData": json.loads(q.get("metaData") or "{}"),
+        "exampleTestcases": q.get("exampleTestcases", ""),
+        "jsonExampleTestcases": q.get("jsonExampleTestcases", []),
+        "content": q.get("content", ""),
+        "topicTags": [t.get("translatedName") or t["name"] for t in q.get("topicTags", [])],
+        "codeSnippets": q.get("codeSnippets", []),
+    }
+
+
+def fetch_codetop(page: int) -> dict:
+    r = requests.get(CODETOP_URL, params={"page": page, "search": "", "ordering": "-frequency"},
+                     headers=HEADERS, timeout=30)
+    r.raise_for_status()
+    return r.json()
+
+
+def fetch_leetcode(slug: str) -> dict:
+    query = """
+    query questionData($titleSlug: String!) {
+      question(titleSlug: $titleSlug) {
+        titleSlug title translatedTitle difficulty
+        content exampleTestcases jsonExampleTestcases metaData
+        topicTags { name slug translatedName }
+        codeSnippets { lang langSlug code }
+      }
+    }"""
+    r = requests.post(LEETCODE_URL, json={"query": query, "variables": {"titleSlug": slug}},
+                      headers=HEADERS, timeout=30)
+    r.raise_for_status()
+    return parse_leetcode_question(r.json())
+
+
+def rate_limited(fn, min_interval=1.5, retries=3):
+    last = [0.0]
+
+    def wrapped(*args, **kwargs):
+        for attempt in range(retries):
+            wait = min_interval - (time.time() - last[0])
+            if wait > 0:
+                time.sleep(wait)
+            last[0] = time.time()
+            try:
+                return fn(*args, **kwargs)
+            except requests.RequestException:
+                if attempt == retries - 1:
+                    raise
+                time.sleep(2 ** attempt + random.random())
+        return None
+
+    return wrapped

@@ -1,0 +1,96 @@
+"""一次性导入入口：抓 codetop Top N + 力扣详情 → 转换 → 写 MySQL。"""
+import json
+import os
+import sys
+
+import fetch
+import llm
+import parse
+import store
+import convert
+
+CHECKPOINT = os.path.join(os.path.dirname(__file__), "checkpoint.json")
+
+
+def load_checkpoint() -> dict:
+    if os.path.exists(CHECKPOINT):
+        with open(CHECKPOINT, "r", encoding="utf-8") as f:
+            return json.load(f)
+    return {}
+
+
+def save_checkpoint(state: dict):
+    with open(CHECKPOINT, "w", encoding="utf-8") as f:
+        json.dump(state, f, ensure_ascii=False, indent=2)
+
+
+def main(top: int = 300):
+    conn = store.connect()
+    state = load_checkpoint()
+    done = set(state.get("done", []))
+    imported = 0
+
+    try:
+        page = 1
+        while imported < top:
+            data = fetch.fetch_codetop(page)
+            items = fetch.parse_codetop_page(data)
+            if not items:
+                break
+            for item in items:
+                if imported >= top:
+                    break
+                if item["slug"] in done:
+                    continue
+                try:
+                    import_one(conn, item)
+                    done.add(item["slug"])
+                    imported += 1
+                    save_checkpoint({"done": sorted(done)})
+                    print(f"[{imported}/{top}] {item['slug']}")
+                except Exception as e:
+                    print(f"FAILED {item['slug']}: {e}", file=sys.stderr)
+            page += 1
+    finally:
+        conn.close()
+    print(f"done: {imported} questions imported")
+
+
+def import_one(conn, item):
+    lc = fetch.fetch_leetcode(item["slug"])
+    meta = lc["metaData"]
+    types = parse.param_types(meta)
+    in_fmt = convert.input_format(types)
+    out_fmt = "按题目要求输出。"
+    template = convert.main_template(types)
+
+    qid = store.upsert_question(conn, {
+        "slug": item["slug"],
+        "title": item["title"],
+        "content_html": item.get("content", ""),
+        "difficulty": item.get("level"),
+        "frequency": item.get("frequency", 0),
+        "input_format": in_fmt,
+        "output_format": out_fmt,
+        "main_template": template,
+    })
+
+    # 官方示例（输入→输出）
+    for in_text, expected in parse.official_examples(lc.get("content", "")):
+        store.insert_testcase(conn, qid, in_text, expected, "official", "official")
+
+    # 标签
+    for tag in lc.get("topicTags", []):
+        store.insert_tag(conn, qid, tag)
+
+    # AI 边界输入 + 参考解（可选，未配 LLM 则跳过）
+    for ai_input in llm.generate_inputs(item["slug"], types):
+        store.insert_testcase(conn, qid, ai_input, None, "ai", "single")
+    sols = llm.generate_solutions(item["slug"])
+    for kind, code in sols.items():
+        store.insert_reference_solution(conn, qid, kind, code)
+
+
+if __name__ == "__main__":
+    n = int(sys.argv[1]) if len(sys.argv) > 1 else 300
+    main(n)
