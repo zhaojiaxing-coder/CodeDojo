@@ -373,6 +373,18 @@ export default function ProblemDetailPage() {
             </div>
           )}
 
+          {/* 力扣中文原题：蓝色超链接，放在示例下面 */}
+          <div className="section">
+            <a
+              href={`https://leetcode.cn/problems/${question.slug}/`}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{ color: '#0a84ff', textDecoration: 'underline', fontSize: '14px' }}
+            >
+              力扣中文原题
+            </a>
+          </div>
+
           {subHistory.length > 0 && (
             <div className="section">
               <h3>提交历史</h3>

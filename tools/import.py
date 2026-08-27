@@ -79,16 +79,11 @@ def import_one(conn, item):
     else:
         frontend_id = raw_id
 
-    base_content = item.get("content", "")
-    leetcode_url = f"https://leetcode.cn/problems/{item['slug']}/"
-    content_html = (base_content
-                    + f'<p style="margin-top:12px"><a href="{leetcode_url}" target="_blank" rel="noopener">🔗 力扣中文原题</a></p>')
-
     qid = store.upsert_question(conn, {
         "slug": item["slug"],
         "frontend_id": frontend_id,
         "title": clean_title(item["title"]),
-        "content_html": content_html,
+        "content_html": item.get("content", ""),
         "difficulty": item.get("level"),
         "frequency": item.get("frequency", 0),
         "input_format": in_fmt,
