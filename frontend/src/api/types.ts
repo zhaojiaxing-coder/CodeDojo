@@ -80,7 +80,7 @@ export interface RunResult {
 }
 
 export interface FailedCase {
-  testcaseId: number;
+  judgeCaseId: number;
   input: string;
   expected: string;
   actualOutput: string;

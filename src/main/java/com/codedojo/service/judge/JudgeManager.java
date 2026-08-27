@@ -8,12 +8,12 @@ import com.codedojo.judge.language.LanguageRegistry;
 import com.codedojo.mapper.QuestionStatusMapper;
 import com.codedojo.mapper.SubmissionMapper;
 import com.codedojo.mapper.SubmissionResultMapper;
-import com.codedojo.mapper.TestCaseMapper;
+import com.codedojo.mapper.JudgeCaseMapper;
 import com.codedojo.model.dto.judge.CaseResult;
 import com.codedojo.model.entity.question.QuestionStatus;
 import com.codedojo.model.entity.judge.Submission;
 import com.codedojo.model.entity.judge.SubmissionResult;
-import com.codedojo.model.entity.question.TestCase;
+import com.codedojo.model.entity.question.JudgeCase;
 import com.codedojo.model.enums.QuestionStatusType;
 import com.codedojo.model.enums.Verdict;
 import jakarta.annotation.PostConstruct;
@@ -40,7 +40,7 @@ public class JudgeManager {
     private final LanguageRegistry languageRegistry;
     private final SubmissionMapper submissionMapper;
     private final SubmissionResultMapper submissionResultMapper;
-    private final TestCaseMapper testCaseMapper;
+    private final JudgeCaseMapper judgeCaseMapper;
     private final QuestionStatusMapper questionStatusMapper;
 
     private final BlockingQueue<Long> queue = new LinkedBlockingQueue<>();
@@ -52,12 +52,12 @@ public class JudgeManager {
 
     public JudgeManager(JudgeEngine judgeEngine, LanguageRegistry languageRegistry,
                         SubmissionMapper submissionMapper, SubmissionResultMapper submissionResultMapper,
-                        TestCaseMapper testCaseMapper, QuestionStatusMapper questionStatusMapper) {
+                        JudgeCaseMapper judgeCaseMapper, QuestionStatusMapper questionStatusMapper) {
         this.judgeEngine = judgeEngine;
         this.languageRegistry = languageRegistry;
         this.submissionMapper = submissionMapper;
         this.submissionResultMapper = submissionResultMapper;
-        this.testCaseMapper = testCaseMapper;
+        this.judgeCaseMapper = judgeCaseMapper;
         this.questionStatusMapper = questionStatusMapper;
     }
 
@@ -100,8 +100,8 @@ public class JudgeManager {
         submissionMapper.updateById(s);
 
         try {
-            List<TestCase> cases = testCaseMapper.selectList(
-                    new QueryWrapper<TestCase>().eq("question_id", s.getQuestionId()).eq("enabled", 1));
+            List<JudgeCase> cases = judgeCaseMapper.selectList(
+                    new QueryWrapper<JudgeCase>().eq("question_id", s.getQuestionId()).eq("enabled", 1));
             List<CaseInput> inputs = cases.stream()
                     .map(c -> new CaseInput(c.getInputText(), c.getExpectedOutput()))
                     .toList();
@@ -113,7 +113,7 @@ public class JudgeManager {
                 CaseResult cr = caseResults.get(i);
                 SubmissionResult sr = new SubmissionResult();
                 sr.setSubmissionId(s.getId());
-                sr.setTestcaseId(cases.get(i).getId());
+                sr.setJudgeCaseId(cases.get(i).getId());
                 sr.setVerdict(cr.getVerdict().name());
                 sr.setActualOutput(cr.getActualOutput());
                 sr.setTimeMs(cr.getTimeMs());

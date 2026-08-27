@@ -1,4 +1,4 @@
-package com.codedojo.testcase;
+package com.codedojo.judgecase;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.codedojo.judge.model.CaseInput;
@@ -8,9 +8,9 @@ import com.codedojo.judge.model.JudgeReport;
 import com.codedojo.judge.model.OutputNormalizer;
 import com.codedojo.judge.model.RunReport;
 import com.codedojo.mapper.ReferenceSolutionMapper;
-import com.codedojo.mapper.TestCaseMapper;
+import com.codedojo.mapper.JudgeCaseMapper;
 import com.codedojo.model.entity.question.ReferenceSolution;
-import com.codedojo.model.entity.question.TestCase;
+import com.codedojo.model.entity.question.JudgeCase;
 import com.codedojo.model.enums.Verdict;
 import org.springframework.stereotype.Component;
 
@@ -32,15 +32,15 @@ public class ConsensusAuditor {
     public static final String CONFIDENCE_SUSPECT = "suspect";
 
     private final ReferenceSolutionMapper referenceSolutionMapper;
-    private final TestCaseMapper testCaseMapper;
+    private final JudgeCaseMapper judgeCaseMapper;
     private final JudgeEngine judgeEngine;
     private final JavaLanguage javaLanguage;
 
     public ConsensusAuditor(ReferenceSolutionMapper referenceSolutionMapper,
-                            TestCaseMapper testCaseMapper, JudgeEngine judgeEngine,
+                            JudgeCaseMapper judgeCaseMapper, JudgeEngine judgeEngine,
                             JavaLanguage javaLanguage) {
         this.referenceSolutionMapper = referenceSolutionMapper;
-        this.testCaseMapper = testCaseMapper;
+        this.judgeCaseMapper = judgeCaseMapper;
         this.judgeEngine = judgeEngine;
         this.javaLanguage = javaLanguage;
     }
@@ -51,7 +51,7 @@ public class ConsensusAuditor {
         if (refs.isEmpty()) {
             return;
         }
-        List<TestCase> officials = testCaseMapper.selectList(new QueryWrapper<TestCase>()
+        List<JudgeCase> officials = judgeCaseMapper.selectList(new QueryWrapper<JudgeCase>()
                 .eq("question_id", questionId).eq("source", SOURCE_OFFICIAL));
         List<CaseInput> officialInputs = officials.stream()
                 .map(c -> new CaseInput(c.getInputText(), c.getExpectedOutput()))
@@ -76,14 +76,14 @@ public class ConsensusAuditor {
             return; // 参考解不足，无法形成共识
         }
 
-        List<TestCase> aiCases = testCaseMapper.selectList(new QueryWrapper<TestCase>()
+        List<JudgeCase> aiCases = judgeCaseMapper.selectList(new QueryWrapper<JudgeCase>()
                 .eq("question_id", questionId).eq("source", SOURCE_AI));
-        for (TestCase tc : aiCases) {
+        for (JudgeCase tc : aiCases) {
             auditCase(anchored, tc);
         }
     }
 
-    private void auditCase(List<ReferenceSolution> anchored, TestCase tc) {
+    private void auditCase(List<ReferenceSolution> anchored, JudgeCase tc) {
         Set<String> outputs = new LinkedHashSet<>();
         String last = null;
         boolean failed = false;
@@ -105,6 +105,6 @@ public class ConsensusAuditor {
             tc.setConfidence(CONFIDENCE_CONSENSUS);
             tc.setEnabled(1);
         }
-        testCaseMapper.updateById(tc);
+        judgeCaseMapper.updateById(tc);
     }
 }

@@ -4,7 +4,7 @@ import lombok.Data;
 
 @Data
 public class SubmissionResultVO {
-    private Long testcaseId;
+    private Long judgeCaseId;
     private String input;
     private String expected;
     private String verdict;

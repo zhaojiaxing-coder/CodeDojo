@@ -2,10 +2,10 @@ package com.codedojo.controller.question;
 
 import com.codedojo.common.Result;
 import com.codedojo.model.dto.plan.ReAuditResult;
-import com.codedojo.model.dto.question.TestcaseRequest;
-import com.codedojo.model.dto.question.TestcaseVO;
+import com.codedojo.model.dto.question.JudgeCaseRequest;
+import com.codedojo.model.dto.question.JudgeCaseVO;
 import com.codedojo.security.LoginUser;
-import com.codedojo.service.question.TestcaseService;
+import com.codedojo.service.question.JudgeCaseService;
 import jakarta.validation.Valid;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -17,30 +17,30 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 @RestController
-public class TestcaseController {
+public class JudgeCaseController {
 
-    private final TestcaseService testcaseService;
+    private final JudgeCaseService judgeCaseService;
 
-    public TestcaseController(TestcaseService testcaseService) {
-        this.testcaseService = testcaseService;
+    public JudgeCaseController(JudgeCaseService judgeCaseService) {
+        this.judgeCaseService = judgeCaseService;
     }
 
-    @GetMapping("/api/questions/{slug}/testcases")
-    public Result<List<TestcaseVO>> list(@PathVariable String slug,
+    @GetMapping("/api/questions/{slug}/judge-cases")
+    public Result<List<JudgeCaseVO>> list(@PathVariable String slug,
                                          @AuthenticationPrincipal LoginUser user) {
-        return Result.ok(testcaseService.list(slug));
+        return Result.ok(judgeCaseService.list(slug));
     }
 
-    @PostMapping("/api/questions/{slug}/testcases")
-    public Result<TestcaseVO> add(@PathVariable String slug,
-                                  @Valid @RequestBody TestcaseRequest req,
+    @PostMapping("/api/questions/{slug}/judge-cases")
+    public Result<JudgeCaseVO> add(@PathVariable String slug,
+                                  @Valid @RequestBody JudgeCaseRequest req,
                                   @AuthenticationPrincipal LoginUser user) {
-        return Result.ok(testcaseService.add(slug, req));
+        return Result.ok(judgeCaseService.add(slug, req));
     }
 
     @PostMapping("/api/questions/{slug}/re-audit")
     public Result<ReAuditResult> reAudit(@PathVariable String slug,
                                          @AuthenticationPrincipal LoginUser user) {
-        return Result.ok(testcaseService.reAudit(slug));
+        return Result.ok(judgeCaseService.reAudit(slug));
     }
 }

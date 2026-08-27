@@ -11,7 +11,7 @@ public class SubmissionResult {
     @TableId(type = IdType.AUTO)
     private Long id;
     private Long submissionId;
-    private Long testcaseId;
+    private Long judgeCaseId;
     private String verdict;
     private String actualOutput;
     private Long timeMs;

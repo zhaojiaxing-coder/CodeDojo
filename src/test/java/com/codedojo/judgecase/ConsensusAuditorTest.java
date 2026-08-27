@@ -1,12 +1,12 @@
-package com.codedojo.testcase;
+package com.codedojo.judgecase;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.codedojo.mapper.QuestionMapper;
 import com.codedojo.mapper.ReferenceSolutionMapper;
-import com.codedojo.mapper.TestCaseMapper;
+import com.codedojo.mapper.JudgeCaseMapper;
 import com.codedojo.model.entity.question.Question;
 import com.codedojo.model.entity.question.ReferenceSolution;
-import com.codedojo.model.entity.question.TestCase;
+import com.codedojo.model.entity.question.JudgeCase;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -43,7 +43,7 @@ class ConsensusAuditorTest {
     @Autowired
     private QuestionMapper questionMapper;
     @Autowired
-    private TestCaseMapper testCaseMapper;
+    private JudgeCaseMapper judgeCaseMapper;
     @Autowired
     private ReferenceSolutionMapper referenceSolutionMapper;
     @Autowired
@@ -54,7 +54,7 @@ class ConsensusAuditorTest {
     @AfterEach
     void cleanup() {
         if (questionId != null) {
-            testCaseMapper.delete(new QueryWrapper<TestCase>().eq("question_id", questionId));
+            judgeCaseMapper.delete(new QueryWrapper<JudgeCase>().eq("question_id", questionId));
             referenceSolutionMapper.delete(new QueryWrapper<ReferenceSolution>().eq("question_id", questionId));
             questionMapper.deleteById(questionId);
         }
@@ -70,7 +70,7 @@ class ConsensusAuditorTest {
 
         consensusAuditor.audit(questionId);
 
-        TestCase ai = testCaseMapper.selectById(aiId);
+        JudgeCase ai = judgeCaseMapper.selectById(aiId);
         assertThat(ai.getExpectedOutput()).isEqualTo("9");
         assertThat(ai.getConfidence()).isEqualTo(ConsensusAuditor.CONFIDENCE_CONSENSUS);
         assertThat(ai.getEnabled()).isEqualTo(1);
@@ -86,7 +86,7 @@ class ConsensusAuditorTest {
 
         consensusAuditor.audit(questionId);
 
-        TestCase ai = testCaseMapper.selectById(aiId);
+        JudgeCase ai = judgeCaseMapper.selectById(aiId);
         assertThat(ai.getConfidence()).isEqualTo(ConsensusAuditor.CONFIDENCE_SUSPECT);
         assertThat(ai.getEnabled()).isEqualTo(0);
     }
@@ -103,25 +103,25 @@ class ConsensusAuditorTest {
     }
 
     private void insertOfficial(Long questionId, String input, String expected) {
-        TestCase tc = new TestCase();
+        JudgeCase tc = new JudgeCase();
         tc.setQuestionId(questionId);
         tc.setInputText(input);
         tc.setExpectedOutput(expected);
         tc.setSource("official");
         tc.setConfidence("official");
         tc.setEnabled(1);
-        testCaseMapper.insert(tc);
+        judgeCaseMapper.insert(tc);
     }
 
     private Long insertAi(Long questionId, String input) {
-        TestCase tc = new TestCase();
+        JudgeCase tc = new JudgeCase();
         tc.setQuestionId(questionId);
         tc.setInputText(input);
         tc.setExpectedOutput(null);
         tc.setSource("ai");
         tc.setConfidence(null);
         tc.setEnabled(1);
-        testCaseMapper.insert(tc);
+        judgeCaseMapper.insert(tc);
         return tc.getId();
     }
 

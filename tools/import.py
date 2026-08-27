@@ -96,7 +96,7 @@ def import_one(conn, item):
     official_cases = []
     for in_text, expected in parse.official_examples(lc.get("content", "")):
         stdin = convert.example_to_stdin(in_text, primary)
-        store.insert_testcase(conn, qid, stdin, expected, "official", "official")
+        store.insert_judge_case(conn, qid, stdin, expected, "official", "official")
         official_cases.append((stdin, expected))
 
     # AI 补充用例（可选，需 LLM key；参考解验证 + 暴力/优化共识，宁可少不能多）
@@ -114,7 +114,7 @@ def import_one(conn, item):
 
     # AI 边界输入 + 参考解（可选，未配 LLM 则跳过）
     for ai_input in llm.generate_inputs(item["slug"], types):
-        store.insert_testcase(conn, qid, ai_input, None, "ai", "single")
+        store.insert_judge_case(conn, qid, ai_input, None, "ai", "single")
     sols = llm.generate_solutions(item["slug"])
     for kind, code in sols.items():
         store.insert_reference_solution(conn, qid, kind, code)

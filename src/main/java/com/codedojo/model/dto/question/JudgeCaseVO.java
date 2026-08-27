@@ -1,11 +1,13 @@
 package com.codedojo.model.dto.question;
 
-import jakarta.validation.constraints.NotBlank;
 import lombok.Data;
 
 @Data
-public class TestcaseRequest {
-    @NotBlank(message = "输入不能为空")
+public class JudgeCaseVO {
+    private Long id;
     private String inputText;
     private String expectedOutput;
+    private String source;
+    private String confidence;
+    private Integer enabled;
 }

@@ -1,10 +1,10 @@
-package com.codedojo.testcase;
+package com.codedojo.judgecase;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.codedojo.mapper.QuestionMapper;
-import com.codedojo.mapper.TestCaseMapper;
+import com.codedojo.mapper.JudgeCaseMapper;
 import com.codedojo.model.entity.question.Question;
-import com.codedojo.model.entity.question.TestCase;
+import com.codedojo.model.entity.question.JudgeCase;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -38,7 +38,7 @@ class ReplayValidatorTest {
     @Autowired
     private QuestionMapper questionMapper;
     @Autowired
-    private TestCaseMapper testCaseMapper;
+    private JudgeCaseMapper judgeCaseMapper;
     @Autowired
     private ReplayValidator replayValidator;
 
@@ -47,7 +47,7 @@ class ReplayValidatorTest {
     @AfterEach
     void cleanup() {
         if (questionId != null) {
-            testCaseMapper.delete(new QueryWrapper<TestCase>().eq("question_id", questionId));
+            judgeCaseMapper.delete(new QueryWrapper<JudgeCase>().eq("question_id", questionId));
             questionMapper.deleteById(questionId);
         }
     }
@@ -84,13 +84,13 @@ class ReplayValidatorTest {
     }
 
     private void insertOfficial(Long questionId, String input, String expected) {
-        TestCase tc = new TestCase();
+        JudgeCase tc = new JudgeCase();
         tc.setQuestionId(questionId);
         tc.setInputText(input);
         tc.setExpectedOutput(expected);
         tc.setSource("official");
         tc.setConfidence("official");
         tc.setEnabled(1);
-        testCaseMapper.insert(tc);
+        judgeCaseMapper.insert(tc);
     }
 }

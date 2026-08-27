@@ -9,7 +9,7 @@ import com.codedojo.mapper.QuestionMapper;
 import com.codedojo.mapper.QuestionStatusMapper;
 import com.codedojo.mapper.QuestionTagMapper;
 import com.codedojo.mapper.TagMapper;
-import com.codedojo.mapper.TestCaseMapper;
+import com.codedojo.mapper.JudgeCaseMapper;
 import com.codedojo.model.dto.common.PageResult;
 import com.codedojo.model.dto.question.QuestionDetail;
 import com.codedojo.model.dto.question.QuestionExample;
@@ -21,7 +21,7 @@ import com.codedojo.model.entity.question.Question;
 import com.codedojo.model.entity.question.QuestionStatus;
 import com.codedojo.model.entity.question.QuestionTag;
 import com.codedojo.model.entity.question.Tag;
-import com.codedojo.model.entity.question.TestCase;
+import com.codedojo.model.entity.question.JudgeCase;
 import com.codedojo.model.enums.QuestionStatusType;
 import com.codedojo.service.question.QuestionService;
 import org.springframework.stereotype.Service;
@@ -43,17 +43,17 @@ public class QuestionServiceImpl implements QuestionService {
     private final QuestionTagMapper questionTagMapper;
     private final QuestionStatusMapper questionStatusMapper;
     private final FavoriteMapper favoriteMapper;
-    private final TestCaseMapper testCaseMapper;
+    private final JudgeCaseMapper judgeCaseMapper;
 
     public QuestionServiceImpl(QuestionMapper questionMapper, TagMapper tagMapper,
                                QuestionTagMapper questionTagMapper, QuestionStatusMapper questionStatusMapper,
-                               FavoriteMapper favoriteMapper, TestCaseMapper testCaseMapper) {
+                               FavoriteMapper favoriteMapper, JudgeCaseMapper judgeCaseMapper) {
         this.questionMapper = questionMapper;
         this.tagMapper = tagMapper;
         this.questionTagMapper = questionTagMapper;
         this.questionStatusMapper = questionStatusMapper;
         this.favoriteMapper = favoriteMapper;
-        this.testCaseMapper = testCaseMapper;
+        this.judgeCaseMapper = judgeCaseMapper;
     }
 
     @Override
@@ -116,7 +116,7 @@ public class QuestionServiceImpl implements QuestionService {
         d.setTags(tagsOf(q.getId()));
         d.setStatus(statusOf(q.getId(), userId));
         d.setFavorite(isFavorite(q.getId(), userId));
-        List<TestCase> cases = testCaseMapper.selectList(new QueryWrapper<TestCase>()
+        List<JudgeCase> cases = judgeCaseMapper.selectList(new QueryWrapper<JudgeCase>()
                 .eq("question_id", q.getId()).eq("enabled", 1).orderByAsc("id"));
         d.setExamples(cases.stream().limit(5)
                 .map(c -> new QuestionExample(c.getInputText(), c.getExpectedOutput()))

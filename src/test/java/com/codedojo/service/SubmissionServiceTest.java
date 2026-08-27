@@ -6,7 +6,7 @@ import com.codedojo.mapper.QuestionMapper;
 import com.codedojo.mapper.QuestionStatusMapper;
 import com.codedojo.mapper.SubmissionMapper;
 import com.codedojo.mapper.SubmissionResultMapper;
-import com.codedojo.mapper.TestCaseMapper;
+import com.codedojo.mapper.JudgeCaseMapper;
 import com.codedojo.model.dto.judge.RunResult;
 import com.codedojo.model.dto.judge.SubmissionVO;
 import com.codedojo.model.entity.auth.AppUser;
@@ -14,7 +14,7 @@ import com.codedojo.model.entity.question.Question;
 import com.codedojo.model.entity.question.QuestionStatus;
 import com.codedojo.model.entity.judge.Submission;
 import com.codedojo.model.entity.judge.SubmissionResult;
-import com.codedojo.model.entity.question.TestCase;
+import com.codedojo.model.entity.question.JudgeCase;
 import com.codedojo.service.judge.SubmissionService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -43,7 +43,7 @@ class SubmissionServiceTest {
     @Autowired
     private QuestionMapper questionMapper;
     @Autowired
-    private TestCaseMapper testCaseMapper;
+    private JudgeCaseMapper judgeCaseMapper;
     @Autowired
     private QuestionStatusMapper questionStatusMapper;
     @Autowired
@@ -64,7 +64,7 @@ class SubmissionServiceTest {
             submissionMapper.deleteById(submissionId);
         }
         if (questionId != null) {
-            testCaseMapper.delete(new QueryWrapper<TestCase>().eq("question_id", questionId));
+            judgeCaseMapper.delete(new QueryWrapper<JudgeCase>().eq("question_id", questionId));
             if (userId != null) {
                 questionStatusMapper.delete(new QueryWrapper<QuestionStatus>()
                         .eq("question_id", questionId).eq("user_id", userId));
@@ -88,7 +88,7 @@ class SubmissionServiceTest {
     void submitThenPollUntilAccepted() throws InterruptedException {
         userId = newUser();
         questionId = newQuestion("submit-slug");
-        insertTestCase(questionId, "1 2", "3");
+        insertJudgeCase(questionId, "1 2", "3");
 
         submissionId = submissionService.submit("submit-slug", AC_CODE, userId, "Java");
         assertThat(submissionId).isNotNull();
@@ -128,15 +128,15 @@ class SubmissionServiceTest {
         return q.getId();
     }
 
-    private void insertTestCase(Long questionId, String input, String expected) {
-        TestCase tc = new TestCase();
+    private void insertJudgeCase(Long questionId, String input, String expected) {
+        JudgeCase tc = new JudgeCase();
         tc.setQuestionId(questionId);
         tc.setInputText(input);
         tc.setExpectedOutput(expected);
         tc.setSource("official");
         tc.setConfidence("official");
         tc.setEnabled(1);
-        testCaseMapper.insert(tc);
+        judgeCaseMapper.insert(tc);
     }
 
     private Long newUser() {

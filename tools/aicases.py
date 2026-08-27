@@ -52,7 +52,7 @@ def generate_ai_cases(conn, qid: int, slug: str, types: list[str],
             continue
         norms = {k: normalize(o) for k, o in outs.items()}
         if len(set(norms.values())) == 1:
-            store.insert_testcase(conn, qid, inp, list(outs.values())[0], "ai", "consensus")
+            store.insert_judge_case(conn, qid, inp, list(outs.values())[0], "ai", "consensus")
             added += 1
         # 输出不一致 → 丢弃
     return added

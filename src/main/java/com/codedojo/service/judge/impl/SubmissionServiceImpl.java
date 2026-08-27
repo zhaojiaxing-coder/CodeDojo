@@ -13,7 +13,7 @@ import com.codedojo.service.judge.SubmissionService;
 import com.codedojo.mapper.QuestionMapper;
 import com.codedojo.mapper.SubmissionMapper;
 import com.codedojo.mapper.SubmissionResultMapper;
-import com.codedojo.mapper.TestCaseMapper;
+import com.codedojo.mapper.JudgeCaseMapper;
 import com.codedojo.model.dto.judge.CaseResult;
 import com.codedojo.model.dto.judge.RunCaseResult;
 import com.codedojo.model.dto.judge.RunResult;
@@ -22,7 +22,7 @@ import com.codedojo.model.dto.judge.SubmissionVO;
 import com.codedojo.model.entity.question.Question;
 import com.codedojo.model.entity.judge.Submission;
 import com.codedojo.model.entity.judge.SubmissionResult;
-import com.codedojo.model.entity.question.TestCase;
+import com.codedojo.model.entity.question.JudgeCase;
 import com.codedojo.model.enums.Verdict;
 import org.springframework.stereotype.Service;
 
@@ -38,18 +38,18 @@ public class SubmissionServiceImpl implements SubmissionService {
     private final QuestionMapper questionMapper;
     private final SubmissionMapper submissionMapper;
     private final SubmissionResultMapper submissionResultMapper;
-    private final TestCaseMapper testCaseMapper;
+    private final JudgeCaseMapper judgeCaseMapper;
     private final JudgeEngine judgeEngine;
     private final LanguageRegistry languageRegistry;
     private final JudgeManager judgeManager;
 
     public SubmissionServiceImpl(QuestionMapper questionMapper, SubmissionMapper submissionMapper,
-                                 SubmissionResultMapper submissionResultMapper, TestCaseMapper testCaseMapper,
+                                 SubmissionResultMapper submissionResultMapper, JudgeCaseMapper judgeCaseMapper,
                                  JudgeEngine judgeEngine, LanguageRegistry languageRegistry, JudgeManager judgeManager) {
         this.questionMapper = questionMapper;
         this.submissionMapper = submissionMapper;
         this.submissionResultMapper = submissionResultMapper;
-        this.testCaseMapper = testCaseMapper;
+        this.judgeCaseMapper = judgeCaseMapper;
         this.judgeEngine = judgeEngine;
         this.languageRegistry = languageRegistry;
         this.judgeManager = judgeManager;
@@ -69,7 +69,7 @@ public class SubmissionServiceImpl implements SubmissionService {
     @Override
     public RunResult runOfficial(String slug, String code, String language) {
         Question q = requireQuestion(slug);
-        List<TestCase> cases = testCaseMapper.selectList(new QueryWrapper<TestCase>()
+        List<JudgeCase> cases = judgeCaseMapper.selectList(new QueryWrapper<JudgeCase>()
                 .eq("question_id", q.getId()).eq("source", "official").eq("enabled", 1).orderByAsc("id"));
         if (cases.isEmpty()) {
             return run(slug, code, "", language, "single");
@@ -81,7 +81,7 @@ public class SubmissionServiceImpl implements SubmissionService {
         List<CaseResult> results = report.getCases();
         for (int i = 0; i < results.size() && i < cases.size(); i++) {
             CaseResult cr = results.get(i);
-            TestCase tc = cases.get(i);
+            JudgeCase tc = cases.get(i);
             caseResults.add(new RunCaseResult(tc.getInputText(), tc.getExpectedOutput(),
                     cr.getActualOutput(), cr.getVerdict().name()));
         }
@@ -169,19 +169,19 @@ public class SubmissionServiceImpl implements SubmissionService {
         if (results.isEmpty()) {
             return List.of();
         }
-        List<Long> testcaseIds = results.stream().map(SubmissionResult::getTestcaseId).distinct().toList();
-        Map<Long, TestCase> caseMap = testCaseMapper.selectList(
-                        new QueryWrapper<TestCase>().in("id", testcaseIds))
-                .stream().collect(Collectors.toMap(TestCase::getId, Function.identity()));
+        List<Long> judgeCaseIds = results.stream().map(SubmissionResult::getJudgeCaseId).distinct().toList();
+        Map<Long, JudgeCase> caseMap = judgeCaseMapper.selectList(
+                        new QueryWrapper<JudgeCase>().in("id", judgeCaseIds))
+                .stream().collect(Collectors.toMap(JudgeCase::getId, Function.identity()));
 
         List<SubmissionResultVO> vos = new ArrayList<>();
         for (SubmissionResult r : results) {
             SubmissionResultVO v = new SubmissionResultVO();
-            v.setTestcaseId(r.getTestcaseId());
+            v.setJudgeCaseId(r.getJudgeCaseId());
             v.setVerdict(r.getVerdict());
             v.setActualOutput(r.getActualOutput());
             v.setTimeMs(r.getTimeMs());
-            TestCase tc = caseMap.get(r.getTestcaseId());
+            JudgeCase tc = caseMap.get(r.getJudgeCaseId());
             if (tc != null) {
                 v.setInput(tc.getInputText());
                 v.setExpected(tc.getExpectedOutput());

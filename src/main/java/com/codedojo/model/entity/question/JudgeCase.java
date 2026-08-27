@@ -6,8 +6,8 @@ import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
 
 @Data
-@TableName("testcase")
-public class TestCase {
+@TableName("judge_case")
+public class JudgeCase {
     @TableId(type = IdType.AUTO)
     private Long id;
     private Long questionId;

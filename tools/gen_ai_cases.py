@@ -235,7 +235,7 @@ def main():
                     print(f"  {slug}: run error, skipped {inp[:40]!r}")
                     continue
                 if aicases.normalize(b) == aicases.normalize(o):
-                    store.insert_testcase(conn, qid, inp, o, "ai", "consensus")
+                    store.insert_judge_case(conn, qid, inp, o, "ai", "consensus")
                     added += 1
                 else:
                     print(f"  {slug}: disagree on {inp[:40]!r}, skipped")

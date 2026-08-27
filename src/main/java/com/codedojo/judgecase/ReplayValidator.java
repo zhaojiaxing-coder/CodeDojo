@@ -1,4 +1,4 @@
-package com.codedojo.testcase;
+package com.codedojo.judgecase;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.codedojo.judge.model.CaseInput;
@@ -6,9 +6,9 @@ import com.codedojo.judge.language.JavaLanguage;
 import com.codedojo.judge.engine.JudgeEngine;
 import com.codedojo.judge.model.JudgeReport;
 import com.codedojo.mapper.QuestionMapper;
-import com.codedojo.mapper.TestCaseMapper;
+import com.codedojo.mapper.JudgeCaseMapper;
 import com.codedojo.model.entity.question.Question;
-import com.codedojo.model.entity.question.TestCase;
+import com.codedojo.model.entity.question.JudgeCase;
 import com.codedojo.model.enums.Verdict;
 import org.springframework.stereotype.Component;
 
@@ -26,14 +26,14 @@ public class ReplayValidator {
     public static final String SOURCE_OFFICIAL = "official";
 
     private final QuestionMapper questionMapper;
-    private final TestCaseMapper testCaseMapper;
+    private final JudgeCaseMapper judgeCaseMapper;
     private final JudgeEngine judgeEngine;
     private final JavaLanguage javaLanguage;
 
-    public ReplayValidator(QuestionMapper questionMapper, TestCaseMapper testCaseMapper,
+    public ReplayValidator(QuestionMapper questionMapper, JudgeCaseMapper judgeCaseMapper,
                            JudgeEngine judgeEngine, JavaLanguage javaLanguage) {
         this.questionMapper = questionMapper;
-        this.testCaseMapper = testCaseMapper;
+        this.judgeCaseMapper = judgeCaseMapper;
         this.judgeEngine = judgeEngine;
         this.javaLanguage = javaLanguage;
     }
@@ -43,7 +43,7 @@ public class ReplayValidator {
         if (q == null) {
             return false;
         }
-        List<TestCase> officials = testCaseMapper.selectList(new QueryWrapper<TestCase>()
+        List<JudgeCase> officials = judgeCaseMapper.selectList(new QueryWrapper<JudgeCase>()
                 .eq("question_id", questionId).eq("source", SOURCE_OFFICIAL));
         if (officials.isEmpty()) {
             // 无官方示例，无法回放；不判定为转换失败

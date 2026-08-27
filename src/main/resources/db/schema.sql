@@ -33,7 +33,7 @@ CREATE TABLE IF NOT EXISTS question_tag (
     PRIMARY KEY (question_id, tag_id)
 );
 
-CREATE TABLE IF NOT EXISTS testcase (
+CREATE TABLE IF NOT EXISTS judge_case (
     id BIGINT PRIMARY KEY AUTO_INCREMENT,
     question_id BIGINT NOT NULL,
     input_text TEXT,
@@ -41,7 +41,7 @@ CREATE TABLE IF NOT EXISTS testcase (
     source VARCHAR(16) DEFAULT 'official',
     confidence VARCHAR(16) DEFAULT 'official',
     enabled TINYINT DEFAULT 1,
-    INDEX idx_testcase_question (question_id)
+    INDEX idx_judge_case_question (question_id)
 );
 
 CREATE TABLE IF NOT EXISTS reference_solution (
@@ -68,7 +68,7 @@ CREATE TABLE IF NOT EXISTS submission (
 CREATE TABLE IF NOT EXISTS submission_result (
     id BIGINT PRIMARY KEY AUTO_INCREMENT,
     submission_id BIGINT NOT NULL,
-    testcase_id BIGINT NOT NULL,
+    judge_case_id BIGINT NOT NULL,
     verdict VARCHAR(32),
     actual_output TEXT,
     time_ms BIGINT,
