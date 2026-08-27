@@ -119,3 +119,41 @@ export interface TagItem {
   name: string;
   slug: string;
 }
+
+export interface DailyCount {
+  date: string;
+  count: number;
+}
+
+export interface Stats {
+  totalQuestions: number;
+  solved: number;
+  tried: number;
+  todo: number;
+  totalSubmissions: number;
+  /** 难度(int) → 已解决数量 */
+  solvedByDifficulty: Record<string, number>;
+  recent14Days: DailyCount[];
+  streak: number;
+}
+
+export interface ProblemList {
+  id: number;
+  name: string;
+  description?: string;
+  targetDays?: number;
+  createdAt: string;
+  total: number;
+  solved: number;
+  daysElapsed: number;
+  daysRemaining: number;
+  donePct: number;
+}
+
+export interface ListItem {
+  questionId: number;
+  slug: string;
+  title: string;
+  difficulty: Difficulty;
+  status: QuestionStatus;
+}

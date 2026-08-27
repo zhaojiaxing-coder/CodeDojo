@@ -1,7 +1,13 @@
 import { useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
-import { listQuestions, listTags, toggleFavorite } from '../api/questions';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import {
+  getRandomQuestion,
+  listQuestions,
+  listTags,
+  toggleFavorite,
+} from '../api/questions';
 import type { QuestionStatus, QuestionSummary, TagItem } from '../api/types';
+import AddToListButton from '../components/AddToListButton';
 import DifficultyBadge from '../components/DifficultyBadge';
 import StatusBadge from '../components/StatusBadge';
 import StarButton from '../components/StarButton';
@@ -15,6 +21,7 @@ function isStatus(v: string): v is QuestionStatus {
 
 export default function ProblemListPage() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
   const { push } = useToast();
 
   const page = Math.max(1, Number(searchParams.get('page') ?? '1'));
@@ -34,6 +41,8 @@ export default function ProblemListPage() {
   const [tags, setTags] = useState<TagItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchInput, setSearchInput] = useState(search);
+  const [randomStatus, setRandomStatus] = useState('');
+  const [randomLoading, setRandomLoading] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -91,12 +100,47 @@ export default function ProblemListPage() {
     }
   }
 
+  async function handleRandom() {
+    setRandomLoading(true);
+    try {
+      const q = await getRandomQuestion({
+        status: isStatus(randomStatus) ? randomStatus : null,
+      });
+      navigate(`/questions/${q.slug}`);
+    } catch (err) {
+      push(err instanceof Error ? err.message : '抽取失败', 'error');
+    } finally {
+      setRandomLoading(false);
+    }
+  }
+
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   return (
     <div className="plist-page">
       <h1 className="plist-title">题库</h1>
       <p className="plist-sub">共 {total} 道题 · 按面试频次排序，先刷高频</p>
+
+      <div className="plist-actions">
+        <button
+          className="btn-random"
+          type="button"
+          disabled={randomLoading}
+          onClick={handleRandom}
+        >
+          {randomLoading ? '抽取中…' : '🎲 随机一题'}
+        </button>
+        <select
+          value={randomStatus}
+          aria-label="随机一题状态过滤"
+          onChange={(e) => setRandomStatus(e.target.value)}
+        >
+          <option value="">全部状态</option>
+          <option value="todo">未做</option>
+          <option value="tried">尝试过</option>
+          <option value="solved">已解决</option>
+        </select>
+      </div>
 
       <div className="plist-toolbar">
         <input
@@ -179,11 +223,14 @@ export default function ProblemListPage() {
                   </span>
                 ))}
               </span>
-              <StarButton
-                variant="icon"
-                favorited={q.favorite}
-                onToggle={() => void handleToggleFav(q)}
-              />
+              <span className="p-actions">
+                <StarButton
+                  variant="icon"
+                  favorited={q.favorite}
+                  onToggle={() => void handleToggleFav(q)}
+                />
+                <AddToListButton variant="icon" questionId={q.id} />
+              </span>
             </Link>
           ))
         )}

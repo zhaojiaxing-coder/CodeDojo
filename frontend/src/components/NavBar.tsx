@@ -20,9 +20,11 @@ export default function NavBar() {
       </Link>
       <div className="links">
         <NavLink to="/questions">题库</NavLink>
+        <NavLink to="/lists">题单</NavLink>
         <NavLink to="/submissions">提交记录</NavLink>
         <NavLink to="/favorites">收藏</NavLink>
         <NavLink to="/tags">标签</NavLink>
+        <NavLink to="/stats">统计</NavLink>
       </div>
       <div className="spacer" />
       <input

@@ -21,6 +21,7 @@ export default function StarButton({
         title={favorited ? '取消收藏' : '收藏'}
         disabled={disabled}
         onClick={(e) => {
+          e.preventDefault();
           e.stopPropagation();
           onToggle();
         }}

@@ -2,8 +2,9 @@ import { apiFetch } from './client';
 import type {
   Page,
   QuestionDetail,
-  QuestionSummary,
   QuestionStatus,
+  QuestionSummary,
+  Stats,
   TagItem,
 } from './types';
 
@@ -40,6 +41,42 @@ export function listQuestions(
 /** 题目详情：GET /api/questions/{slug} */
 export function getQuestion(slug: string): Promise<QuestionDetail> {
   return apiFetch<QuestionDetail>(`/questions/${encodeURIComponent(slug)}`);
+}
+
+export interface RandomQuestionParams {
+  difficulty?: number | null;
+  tag?: string | null;
+  status?: QuestionStatus | null;
+}
+
+/** 随机一题：GET /api/questions/random */
+export function getRandomQuestion(
+  params: RandomQuestionParams = {},
+): Promise<QuestionDetail> {
+  const qs = new URLSearchParams();
+  if (params.difficulty != null) qs.set('difficulty', String(params.difficulty));
+  if (params.tag) qs.set('tag', params.tag);
+  if (params.status) qs.set('status', params.status);
+  const query = qs.toString();
+  return apiFetch<QuestionDetail>(`/questions/random${query ? `?${query}` : ''}`);
+}
+
+/** 统计：GET /api/stats */
+export function getStats(): Promise<Stats> {
+  return apiFetch<Stats>('/stats');
+}
+
+/** 草稿：GET /api/questions/{slug}/draft（返回 code 字符串或 null） */
+export function getDraft(slug: string): Promise<string | null> {
+  return apiFetch<string | null>(`/questions/${encodeURIComponent(slug)}/draft`);
+}
+
+/** 草稿：PUT /api/questions/{slug}/draft body { code } */
+export async function saveDraft(slug: string, code: string): Promise<void> {
+  await apiFetch<unknown>(`/questions/${encodeURIComponent(slug)}/draft`, {
+    method: 'PUT',
+    body: JSON.stringify({ code }),
+  });
 }
 
 /** 标签列表：GET /api/tags */

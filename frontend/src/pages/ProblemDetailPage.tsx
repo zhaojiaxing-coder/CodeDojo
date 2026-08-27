@@ -1,6 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { getQuestion, listQuestions, toggleFavorite } from '../api/questions';
+import {
+  getDraft,
+  getQuestion,
+  listQuestions,
+  saveDraft,
+  toggleFavorite,
+} from '../api/questions';
 import { listSubmissions, runQuestion, submitQuestion } from '../api/submissions';
 import type {
   QuestionDetail,
@@ -8,6 +14,7 @@ import type {
   QuestionSummary,
   SubmissionSummary,
 } from '../api/types';
+import AddToListButton from '../components/AddToListButton';
 import CasePanel from '../components/CasePanel';
 import DifficultyBadge from '../components/DifficultyBadge';
 import MonacoEditor from '../components/MonacoEditor';
@@ -42,18 +49,32 @@ export default function ProblemDetailPage() {
   const [submitting, setSubmitting] = useState(false);
   const [neighbors, setNeighbors] = useState<Neighbors>({});
   const [subHistory, setSubHistory] = useState<SubmissionSummary[]>([]);
+  const [draftReady, setDraftReady] = useState(false);
+  const [savingDraft, setSavingDraft] = useState(false);
+  const lastSavedRef = useRef<string | null>(null);
   const { state: submitState, start: startPoll } = useSubmit();
 
-  // 加载题目详情
+  // 加载题目详情（含草稿回填）
   useEffect(() => {
     let cancelled = false;
     setResult(null);
     setSubmitting(false);
+    setDraftReady(false);
     getQuestion(slug)
-      .then((q) => {
+      .then(async (q) => {
+        if (cancelled) return;
+        let initialCode = q.mainTemplate ?? '';
+        try {
+          const draft = await getDraft(slug);
+          if (!cancelled && draft != null) initialCode = draft;
+        } catch {
+          /* 草稿读取失败则回退到模板 */
+        }
         if (cancelled) return;
         setQuestion(q);
-        setCode(q.mainTemplate ?? '');
+        setCode(initialCode);
+        lastSavedRef.current = initialCode;
+        setDraftReady(true);
         setFavorite(q.favorite);
         setStatus(q.status);
         setInput(q.examples?.[0]?.input ?? '');
@@ -67,6 +88,24 @@ export default function ProblemDetailPage() {
       cancelled = true;
     };
   }, [slug, push, navigate]);
+
+  // 草稿自动保存（防抖 1.5s）
+  useEffect(() => {
+    if (!draftReady || !question) return;
+    if (code === lastSavedRef.current) return;
+    const timer = window.setTimeout(async () => {
+      setSavingDraft(true);
+      try {
+        await saveDraft(slug, code);
+        lastSavedRef.current = code;
+      } catch {
+        /* 自动保存失败静默，下次编辑时重试 */
+      } finally {
+        setSavingDraft(false);
+      }
+    }, 1500);
+    return () => window.clearTimeout(timer);
+  }, [code, draftReady, slug, question]);
 
   // 加载该题提交历史
   useEffect(() => {
@@ -214,7 +253,10 @@ export default function ProblemDetailPage() {
             <h1>
               {question.frontendId}. {question.title}
             </h1>
-            <StarButton favorited={favorite} onToggle={handleToggleFav} />
+            <div className="title-actions">
+              <StarButton favorited={favorite} onToggle={handleToggleFav} />
+              <AddToListButton variant="pill" questionId={question.id} />
+            </div>
           </div>
 
           <div className="chips">
@@ -320,7 +362,7 @@ export default function ProblemDetailPage() {
         <div className="toolbar">
           <span className="lang">Java</span>
           <span className="spacer" />
-          <span className="hint">已自动保存</span>
+          <span className="hint">{savingDraft ? '保存中…' : '已自动保存'}</span>
         </div>
 
         <div className="editor-wrap">
