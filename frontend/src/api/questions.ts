@@ -87,8 +87,8 @@ export function listTags(): Promise<TagItem[]> {
 /** 收藏/取消收藏（幂等切换）：POST /api/favorites/{questionId} */
 export function toggleFavorite(
   questionId: number,
-): Promise<{ favorited: boolean }> {
-  return apiFetch<{ favorited: boolean }>(`/favorites/${questionId}`, {
+): Promise<boolean> {
+  return apiFetch<boolean>(`/favorites/${questionId}`, {
     method: 'POST',
   });
 }

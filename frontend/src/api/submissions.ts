@@ -31,8 +31,8 @@ export function submitQuestion(
   slug: string,
   code: string,
   language?: string,
-): Promise<{ id: number }> {
-  return apiFetch<{ id: number }>(
+): Promise<number> {
+  return apiFetch<number>(
     `/questions/${encodeURIComponent(slug)}/submit`,
     {
       method: 'POST',

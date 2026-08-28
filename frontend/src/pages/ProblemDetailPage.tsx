@@ -240,7 +240,7 @@ export default function ProblemDetailPage() {
     setSubmitting(true);
     setResult(null);
     try {
-      const { id } = await submitQuestion(slug, code, language);
+      const id = await submitQuestion(slug, code, language);
       startPoll(id);
     } catch (err) {
       setSubmitting(false);

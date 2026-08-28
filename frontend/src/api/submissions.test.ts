@@ -42,9 +42,10 @@ describe('submissions api', () => {
 
   it('submitQuestion 带 language、不带 mode', async () => {
     fetchMock.mockResolvedValue(
-      jsonResponse({ code: 0, data: { id: 1 }, message: 'ok' }),
+      jsonResponse({ code: 0, data: 1, message: 'ok' }),
     );
-    await submitQuestion('two-sum', 'class Main {}', 'go');
+    const id = await submitQuestion('two-sum', 'class Main {}', 'go');
+    expect(id).toBe(1);
     const [url, opts] = fetchMock.mock.calls[0];
     expect(url).toContain('/questions/two-sum/submit');
     expect(JSON.parse(opts?.body as string)).toEqual({
