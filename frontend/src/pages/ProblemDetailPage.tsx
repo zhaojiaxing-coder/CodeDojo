@@ -187,11 +187,15 @@ export default function ProblemDetailPage() {
 
   function handleLanguageChange(next: Language) {
     if (next === language) return;
-    // 仅当编辑器仍是模板（未改动）时换成该语言的通用模板
-    if (!modifiedRef.current) {
-      const tpl = templateFor(next, question?.mainTemplate ?? '', langTemplates);
-      setCode(tpl);
-      lastSavedRef.current = tpl;
+    const mainTemplate = question?.mainTemplate ?? '';
+    const currentTemplate = templateFor(language, mainTemplate, langTemplates);
+    const nextTemplate = templateFor(next, mainTemplate, langTemplates);
+    // 只要编辑器内容仍是当前语言的模板（即使曾经自动保存过），就换成新语言模板；
+    // 用户手动改过代码时保留当前内容，避免误丢编辑。
+    if (!modifiedRef.current || code === currentTemplate) {
+      setCode(nextTemplate);
+      lastSavedRef.current = nextTemplate;
+      modifiedRef.current = false;
     }
     setLanguage(next);
   }
