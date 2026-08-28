@@ -19,5 +19,8 @@ public class Submission {
     private String verdict;
     private Long timeMs;
     private Long memory;
+    private String compileError;
+    private Integer passedCount;
+    private Integer totalCount;
     private LocalDateTime createdAt;
 }

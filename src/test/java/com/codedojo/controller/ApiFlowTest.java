@@ -88,9 +88,10 @@ class ApiFlowTest {
         AppUser u = new AppUser();
         u.setUsername("flow_user");
         u.setPasswordHash("x");
+        u.setRole("ADMIN");
         appUserMapper.insert(u);
         userId = u.getId();
-        token = jwtUtil.generate(userId, u.getUsername());
+        token = jwtUtil.generate(userId, u.getUsername(), "ADMIN");
 
         Tag tag = new Tag();
         tag.setName("数组");
@@ -217,6 +218,63 @@ class ApiFlowTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.convertOk").value(true))
                 .andExpect(jsonPath("$.data.convertStatus").value("ok"));
+    }
+
+    @Test
+    void reAuditRejectedForNonAdmin() throws Exception {
+        AppUser normal = new AppUser();
+        normal.setUsername("flow_user_normal");
+        normal.setPasswordHash("x");
+        normal.setRole("USER");
+        appUserMapper.insert(normal);
+        String userToken = jwtUtil.generate(normal.getId(), normal.getUsername(), "USER");
+        try {
+            mockMvc.perform(post("/api/questions/" + SLUG + "/re-audit")
+                            .header("Authorization", "Bearer " + userToken))
+                    .andExpect(status().isForbidden());
+        } finally {
+            appUserMapper.deleteById(normal.getId());
+        }
+    }
+
+    @Test
+    void manualCaseStartsPendingAndApprovalEnablesIt() throws Exception {
+        // 任意登录用户提交用例 → 默认 pending、不参与正式判题
+        mockMvc.perform(post("/api/questions/" + SLUG + "/judge-cases")
+                        .header("Authorization", bearer())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "inputText", "7 8", "expectedOutput", "15"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.source").value("manual"))
+                .andExpect(jsonPath("$.data.confidence").value("pending"))
+                .andExpect(jsonPath("$.data.enabled").value(0));
+
+        Long caseId = judgeCaseMapper.selectList(
+                        new QueryWrapper<JudgeCase>().eq("question_id", questionId))
+                .stream().filter(c -> "manual".equals(c.getSource())).findFirst().orElseThrow().getId();
+
+        // 管理员审核通过 → 参与正式判题
+        mockMvc.perform(post("/api/judge-cases/" + caseId + "/approve")
+                        .header("Authorization", bearer()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.confidence").value("approved"))
+                .andExpect(jsonPath("$.data.enabled").value(1));
+
+        // 普通用户无权审核
+        AppUser normal = new AppUser();
+        normal.setUsername("flow_user_normal2");
+        normal.setPasswordHash("x");
+        normal.setRole("USER");
+        appUserMapper.insert(normal);
+        try {
+            mockMvc.perform(post("/api/judge-cases/" + caseId + "/approve")
+                            .header("Authorization",
+                                    "Bearer " + jwtUtil.generate(normal.getId(), normal.getUsername(), "USER")))
+                    .andExpect(status().isForbidden());
+        } finally {
+            appUserMapper.deleteById(normal.getId());
+        }
     }
 
     private String bearer() {

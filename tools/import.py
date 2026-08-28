@@ -99,6 +99,14 @@ def import_one(conn, item):
         store.insert_judge_case(conn, qid, stdin, expected, "official", "official")
         official_cases.append((stdin, expected))
 
+    # 转换回放校验（结构性）：官方示例已成功转成 ACM stdin 即视为转换通过；
+    # 无官方示例视为空转通过；模板为空且存在官方示例时标记待修复。
+    # 深度模板校验由 Java 侧 re-audit 兜底。
+    if official_cases and not (template or "").strip():
+        store.set_convert_status(conn, qid, "待修复")
+    else:
+        store.set_convert_status(conn, qid, "ok")
+
     # AI 补充用例（可选，需 LLM key；参考解验证 + 暴力/优化共识，宁可少不能多）
     try:
         import aicases

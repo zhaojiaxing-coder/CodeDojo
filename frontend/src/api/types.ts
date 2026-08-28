@@ -12,7 +12,9 @@ export type Verdict =
   | 'CE'
   | 'RE'
   | 'MLE'
-  | 'SYSTEM_ERROR';
+  | 'SYSTEM_ERROR'
+  | 'NO_TEST_CASE'
+  | 'CONVERT_BROKEN';
 
 /** 提交轮询阶段 */
 export type SubmissionPhase = 'queued' | 'running' | 'done';

@@ -11,7 +11,9 @@ import com.codedojo.mapper.QuestionMapper;
 import com.codedojo.mapper.JudgeCaseMapper;
 import com.codedojo.model.entity.question.Question;
 import com.codedojo.model.entity.question.JudgeCase;
+import com.codedojo.judgecase.ReplayValidator;
 import com.codedojo.service.judge.JudgeService;
+import com.codedojo.service.question.JudgeCaseService;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -35,8 +37,11 @@ public class JudgeServiceImpl implements JudgeService {
         if (q == null) {
             throw new BizException(ErrorCode.QUESTION_NOT_FOUND, "题目不存在");
         }
-        List<JudgeCase> cases = judgeCaseMapper.selectList(
-                new QueryWrapper<JudgeCase>().eq("question_id", q.getId()).eq("enabled", 1));
+        if (!ReplayValidator.CONVERT_OK.equals(q.getConvertStatus())) {
+            throw new BizException(ErrorCode.QUESTION_NOT_READY, "题目转换校验未通过，暂不可判题");
+        }
+        // 只允许可信用例（official/consensus/approved）参与判题
+        List<JudgeCase> cases = judgeCaseMapper.selectList(JudgeCaseService.trustedCases(q.getId()));
         List<CaseInput> inputs = cases.stream()
                 .map(c -> new CaseInput(c.getInputText(), c.getExpectedOutput()))
                 .toList();

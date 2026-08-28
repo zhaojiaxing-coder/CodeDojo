@@ -1,0 +1,152 @@
+# 🥋 CodeDojo · 力扣风格在线刷题平台
+
+一个从零搭建的 **ACM 格式在线判题（OJ）平台**：爬取高频算法题 → 自动转换 ACM 输入输出格式 → 在线编写/运行/提交代码 → 异步判题 → 用例可信度自愈。前后端分离，开箱即用的中间件编排，附带完整的可观测性。
+
+![Java](https://img.shields.io/badge/Java-17+-orange) ![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.5-green) ![React](https://img.shields.io/badge/React-19-61dafb) ![TypeScript](https://img.shields.io/badge/TypeScript-6-blue) ![MySQL](https://img.shields.io/badge/MySQL-8-4479a1) ![Kafka](https://img.shields.io/badge/Kafka-3.7-black) ![Redis](https://img.shields.io/badge/Redis-7-red) ![License](https://img.shields.io/badge/License-MIT-blue)
+
+---
+
+## ✨ 功能特性
+
+- **题库**：题目列表 / 详情 / 随机刷题，难度、标签、做题状态（todo/tried/solved）筛选，收藏与计划列表
+- **判题**：「运行」支持单输入调试与官方示例逐例运行；「提交」走 **Kafka 异步判题队列**，前端轮询结果
+- **多语言**：Java / Python / Go 三种判题引擎（编译 → 沙箱进程执行 → 输出比对）
+- **用例可信模型**：官方用例（official）+ AI 共识用例（consensus）+ 管理员审核用例（approved）才参与正式判题；用户提交的用例默认进入**待审核**队列，杜绝未经审核的用例影响判题结果
+- **AI 用例生成**：接入 LLM 生成边界输入与参考解，**暴力解 + 优化解输出一致才入库**（宁可少，不能多）
+- **自动导入**：从 Codetop 高频题榜 + LeetCode 详情抓取，自动转换 ACM 格式写入 MySQL，支持断点续导
+- **安全**：JWT 鉴权 + 轻量角色体系（USER / ADMIN）、Redis 限流、提交归属校验、参数白名单（防 SQL 注入）
+- **可观测性**：Actuator + Micrometer → Prometheus → Grafana 大盘，Kafka UI 可视化消费进度
+
+## 🧱 技术栈
+
+| 端 | 技术 |
+| --- | --- |
+| 后端 | Spring Boot 3.5 · MyBatis-Plus · Spring Security · JWT (jjwt) · Kafka · Redis · Actuator/Micrometer · Knife4j |
+| 前端 | React 19 · TypeScript · Vite · Tailwind CSS · Monaco Editor · React Router 7 |
+| 中间件 | MySQL 8 · Apache Kafka · Redis 7 · Prometheus · Grafana · Kafka UI |
+| 导入工具 | Python（requests / pymysql），可选 LLM 用例生成 |
+
+## 🏗️ 架构
+
+```mermaid
+flowchart LR
+  FE[React 前端] -->|REST /api| BE[Spring Boot 后端]
+  BE -->|submit| K[(Kafka judge-jobs)]
+  BE -->|run 同步判题| ENG[JudgeEngine]
+  JC[JudgeConsumer ×2] -->|拉取任务| K
+  JC -->|原子抢占 + 单事务落库| DB[(MySQL)]
+  JC --> ENG
+  ENG -->|编译/沙箱执行| LANG[Java / Python / Go]
+  DB -->|轮询结果| FE
+  TOOL[Python 导入/审计] -->|LLM 生成+双解验证| DB
+```
+
+**判题幂等设计**：消费者以 DB 为唯一真相——`queued → running` 采用条件更新（`WHERE verdict='queued'`）原子抢占，重复消息直接跳过；判题明细、提交终态、题目状态在**同一事务**内落库，`submission_result` 唯一索引兜底；应用重启时 `requeuePending` 先重置 running 再重投。
+
+## 🚀 快速开始
+
+### 0. 环境要求
+
+JDK 17+ · Node 20+ · Python 3.12+ · Docker（可选，用于中间件）
+
+### 1. 启动中间件（MySQL / Kafka / Redis / Grafana / Kafka UI）
+
+```bash
+docker compose up -d
+```
+
+### 2. 启动后端（端口 8080）
+
+```bash
+./mvnw spring-boot:run
+# 接口文档: http://localhost:8080/doc.html
+```
+
+### 3. 启动前端（端口 5173，/api 自动代理）
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+### 4. 导入题目（可选，需网络）
+
+```bash
+tools/.venv/bin/pip install -r tools/requirements.txt   # 首次
+tools/.venv/bin/python tools/import.py 100              # 导入 100 道高频题
+```
+
+### 5. 提升管理员（用例审核 / 重新校验需要）
+
+```sql
+UPDATE app_user SET role = 'ADMIN' WHERE username = '你的用户名';
+```
+
+## 🧪 用例可信模型（核心设计）
+
+| source | confidence | 是否参与正式判题 | 说明 |
+| --- | --- | --- | --- |
+| official | official | ✅ | 题目自带官方示例，导入时转换校验通过 |
+| ai | consensus | ✅ | LLM 生成，暴力解+优化解双解输出一致 |
+| ai | single | ❌ | 未验证的 AI 输入，等待共识审计转正 |
+| manual | pending | ❌ | 用户提交，等待管理员审核 |
+| manual | approved | ✅ | 管理员审核通过 |
+| manual | rejected | ❌ | 管理员驳回 |
+
+- 正式判题只加载 `enabled=1` 且 `source=official` 或 `confidence ∈ {consensus, approved}` 的用例
+- 没有可信用例的题目**永远不会被判为 AC**（返回 `NO_TEST_CASE`），可通过 `tools/gen_ai_cases.py --missing` 一键补齐
+- 共识审计（`re-audit`，仅管理员）开始时先禁用全部 AI 用例，只有通过双解共识的才重新启用
+
+## 📚 API 概览
+
+| 模块 | 端点 | 说明 |
+| --- | --- | --- |
+| 认证 | POST /api/auth/register · /api/auth/login | 注册 / 登录 |
+| 题目 | GET /api/questions | 列表（难度/标签/状态筛选） |
+| 题目 | GET /api/questions/{slug} · /api/questions/random | 详情 / 随机一题 |
+| 判题 | POST /api/questions/{slug}/run · /submit | 运行 / 提交 |
+| 提交 | GET /api/submissions/{id} · /api/submissions | 详情 / 历史 |
+| 用例 | POST /api/questions/{slug}/judge-cases | 提交候选用例（待审核） |
+| 用例 | POST /api/judge-cases/{id}/approve · /reject | 管理员审核 |
+| 用例 | POST /api/questions/{slug}/re-audit | 管理员：转换回放 + 共识审计 |
+| 语言 | GET /api/languages | 判题语言列表 |
+
+## 📁 目录结构
+
+```text
+.
+├── src/main/java/com/codedojo/   # Spring Boot 后端
+│   ├── controller/               # REST 接口
+│   ├── service/                  # 业务逻辑（判题/题目/计划/认证）
+│   ├── judge/                    # 判题引擎：engine/executor/language/kafka
+│   ├── judgecase/                # 用例共识审计 / 转换回放校验
+│   ├── security/                 # JWT / 角色 / 安全配置
+│   └── mapper/ model/ common/    # 持久层 / 实体 / 公共组件
+├── frontend/                     # React + Vite + Monaco 前端
+├── tools/                        # Python 导入管线 + LLM 用例生成
+├── deploy/                       # Prometheus / Grafana 配置
+└── docker-compose.yml            # 中间件编排
+```
+
+## ✅ 测试
+
+```bash
+./mvnw test                 # 后端 44 个测试（判题引擎/审计/权限/守卫）
+cd frontend && npx vitest   # 前端 18 个测试
+cd tools && .venv/bin/python -m pytest tests/   # 工具 14 个测试
+```
+
+## 🔑 可选环境变量（AI 用例生成）
+
+| 变量 | 说明 | 默认 |
+| --- | --- | --- |
+| LLM_API_KEY | LLM API Key（不配置则跳过 AI 生成） | - |
+| LLM_BASE_URL | OpenAI 兼容网关地址 | https://api.openai.com/v1 |
+| LLM_MODEL | 模型名 | gpt-4o-mini |
+
+> ⚠️ 请勿将 API Key 提交到仓库；通过环境变量或本地配置文件注入。
+
+## 📄 License
+
+[MIT](LICENSE)

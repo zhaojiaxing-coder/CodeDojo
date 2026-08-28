@@ -25,6 +25,8 @@ import com.codedojo.model.entity.judge.Submission;
 import com.codedojo.model.entity.judge.SubmissionResult;
 import com.codedojo.model.entity.question.JudgeCase;
 import com.codedojo.model.enums.Verdict;
+import com.codedojo.judgecase.ReplayValidator;
+import com.codedojo.service.question.JudgeCaseService;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -73,7 +75,8 @@ public class SubmissionServiceImpl implements SubmissionService {
         List<JudgeCase> cases = judgeCaseMapper.selectList(new QueryWrapper<JudgeCase>()
                 .eq("question_id", q.getId()).eq("source", "official").eq("enabled", 1).orderByAsc("id"));
         if (cases.isEmpty()) {
-            return run(slug, code, "", language, "single");
+            // 不再静默降级为单输入模式：明确返回「暂无官方示例」
+            return new RunResult(Verdict.NO_TEST_CASE.name(), "", "该题目暂无官方示例用例", 0, List.of());
         }
         List<CaseInput> inputs = cases.stream()
                 .map(c -> new CaseInput(c.getInputText(), c.getExpectedOutput())).toList();
@@ -96,6 +99,18 @@ public class SubmissionServiceImpl implements SubmissionService {
     @Override
     public Long submit(String slug, String code, Long userId, String language) {
         Question q = requireQuestion(slug);
+        // ① 转换未通过校验的题目禁止判题
+        if (!ReplayValidator.CONVERT_OK.equals(q.getConvertStatus())) {
+            throw new BizException(ErrorCode.QUESTION_NOT_READY,
+                    "题目转换校验未通过，暂不可提交（可在题目管理中对本题执行重新校验）");
+        }
+        // ② 语言在入口校验，避免坏任务进队列后在消费者里静默回退
+        languageRegistry.resolve(language);
+        // ③ 没有任何可信用例的题目禁止判题（避免空用例被误判为 AC）
+        Long trustedCount = judgeCaseMapper.selectCount(JudgeCaseService.trustedCases(q.getId()));
+        if (trustedCount == null || trustedCount == 0) {
+            throw new BizException(ErrorCode.QUESTION_NOT_READY, "题目暂无可用测试用例，等待补充后即可提交");
+        }
         Submission s = new Submission();
         s.setUserId(userId);
         s.setQuestionId(q.getId());
@@ -111,6 +126,10 @@ public class SubmissionServiceImpl implements SubmissionService {
     public SubmissionVO getSubmission(Long id, Long userId) {
         Submission s = submissionMapper.selectById(id);
         if (s == null) {
+            throw new BizException(ErrorCode.SUBMISSION_NOT_FOUND, "提交记录不存在");
+        }
+        // 归属校验：不是自己的提交，与不存在同等对待，避免暴露资源是否存在
+        if (userId == null || s.getUserId() == null || !userId.equals(s.getUserId())) {
             throw new BizException(ErrorCode.SUBMISSION_NOT_FOUND, "提交记录不存在");
         }
         Question q = questionMapper.selectById(s.getQuestionId());
@@ -159,8 +178,20 @@ public class SubmissionServiceImpl implements SubmissionService {
         vo.setTimeMs(s.getTimeMs());
         vo.setMemory(s.getMemory());
         vo.setCreatedAt(s.getCreatedAt());
-        vo.setCode(s.getCode());
-        vo.setResults(withResults ? resultsOf(s.getId()) : List.of());
+        vo.setCompileError(s.getCompileError());
+        if (withResults) {
+            // 详情：完整代码 + 逐用例结果 + 统计
+            vo.setCode(s.getCode());
+            List<SubmissionResultVO> results = resultsOf(s.getId());
+            vo.setResults(results);
+            int passed = (int) results.stream().filter(r -> "AC".equals(r.getVerdict())).count();
+            vo.setPassedCount(passed);
+            vo.setTotalCount(results.size());
+            vo.setFailedCase(results.stream().filter(r -> !"AC".equals(r.getVerdict())).findFirst().orElse(null));
+        } else {
+            // 列表：不返回代码与明细（避免泄露与流量浪费）
+            vo.setResults(List.of());
+        }
         return vo;
     }
 

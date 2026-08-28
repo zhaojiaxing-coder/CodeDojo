@@ -22,11 +22,12 @@ public class JwtUtil {
         this.expirationMs = expirationMs;
     }
 
-    public String generate(Long userId, String username) {
+    public String generate(Long userId, String username, String role) {
         Date now = new Date();
         return Jwts.builder()
                 .subject(username)
                 .claim("uid", userId)
+                .claim("role", role == null ? "USER" : role)
                 .issuedAt(now)
                 .expiration(new Date(now.getTime() + expirationMs))
                 .signWith(key)
@@ -45,5 +46,10 @@ public class JwtUtil {
             return n.longValue();
         }
         return null;
+    }
+
+    public String parseRole(Claims claims) {
+        Object role = claims.get("role");
+        return role == null ? "USER" : role.toString();
     }
 }

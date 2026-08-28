@@ -15,6 +15,10 @@ public enum ErrorCode {
     REFERENCE_NOT_FOUND(40406, HttpStatus.NOT_FOUND),
     LIST_NOT_FOUND(40407, HttpStatus.NOT_FOUND),
     INVALID_PARAM(40000, HttpStatus.BAD_REQUEST),
+    /** 题目不可判题：转换未通过校验，或暂无任何可信用例。 */
+    QUESTION_NOT_READY(40002, HttpStatus.BAD_REQUEST),
+    /** 不支持的语言。 */
+    INVALID_LANGUAGE(40003, HttpStatus.BAD_REQUEST),
     RATE_LIMITED(42901, HttpStatus.TOO_MANY_REQUESTS),
     SYSTEM_ERROR(50000, HttpStatus.INTERNAL_SERVER_ERROR);
 

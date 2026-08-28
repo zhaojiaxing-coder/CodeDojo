@@ -58,6 +58,12 @@ class JudgeEngineTest {
     }
 
     @Test
+    void emptyCasesNeverAc() {
+        var report = engine.judge(new JavaLanguage(), AC_CODE, List.of());
+        assertThat(report.getVerdict()).isEqualTo(Verdict.NO_TEST_CASE);
+    }
+
+    @Test
     void tleOnInfiniteLoop() {
         var report = engine.judge(new JavaLanguage(), """
                 public class Main {

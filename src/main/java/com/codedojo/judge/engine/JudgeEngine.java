@@ -61,6 +61,10 @@ public class JudgeEngine {
             }
 
             List<CaseResult> results = new ArrayList<>();
+            if (cases == null || cases.isEmpty()) {
+                // 空测试集不允许判为 AC：没有可信用例时给出独立状态，由上层决定拒绝或补用例。
+                return new JudgeReport(Verdict.NO_TEST_CASE, results, null);
+            }
             for (CaseInput c : cases) {
                 long t0 = System.currentTimeMillis();
                 ExecutionResult r = executor.execute(new ExecutionRequest(

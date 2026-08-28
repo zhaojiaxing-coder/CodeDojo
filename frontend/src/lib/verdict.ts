@@ -8,6 +8,8 @@ export const VERDICT_LABEL: Record<Verdict, string> = {
   RE: '运行错误',
   MLE: '内存超限',
   SYSTEM_ERROR: '系统错误',
+  NO_TEST_CASE: '暂无测试用例',
+  CONVERT_BROKEN: '题目转换异常',
 };
 
 export function isAccepted(v: Verdict): boolean {

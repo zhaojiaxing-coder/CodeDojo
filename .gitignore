@@ -34,3 +34,17 @@ build/
 
 # DB 备份（mysqldump 产物）
 backups/
+
+### Python ###
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+### 本地/内部文档（不推送） ###
+# 个人学习笔记
+/docs/learning/python-for-java-devs/
+# 内部功能审查报告
+/docs/functional-review-*.md
+

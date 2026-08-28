@@ -41,13 +41,17 @@ public class JudgeProducer {
     }
 
     /**
-     * 启动兜底：内存队列时代的重启丢提交缺陷由 Kafka 持久化 + 此重扫双保险解决。
-     * 重复投递无害——消费端按 DB 终态幂等跳过。
+     * 启动兜底：先把卡在 running 的提交重置为 queued（旧进程已死，running 必然是无主任务），
+     * 再统一重投 queued 消息。消费端用 queued→running 原子抢占保证同一提交只被认领一次。
      */
     @EventListener(ApplicationReadyEvent.class)
     public void requeuePending() {
+        Submission reset = new Submission();
+        reset.setVerdict(JudgeConstants.STATUS_QUEUED);
+        submissionMapper.update(reset, new QueryWrapper<Submission>()
+                .eq("verdict", JudgeConstants.STATUS_RUNNING));
         List<Submission> pending = submissionMapper.selectList(new QueryWrapper<Submission>()
-                .in("verdict", JudgeConstants.STATUS_QUEUED, JudgeConstants.STATUS_RUNNING));
+                .eq("verdict", JudgeConstants.STATUS_QUEUED));
         if (!pending.isEmpty()) {
             log.info("requeue pending submissions: {}", pending.size());
             pending.forEach(s -> send(s.getId()));

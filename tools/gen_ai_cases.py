@@ -244,5 +244,66 @@ def main():
         conn.close()
 
 
+def scan_missing(conn) -> list[tuple[int, str]]:
+    """扫描零可信用例的题目：enabled=1 且 (source=official 或 confidence in consensus/approved) 一条都没有。"""
+    cur = conn.cursor()
+    cur.execute("""
+        SELECT q.id, q.slug FROM question q
+        WHERE NOT EXISTS (
+            SELECT 1 FROM judge_case jc
+            WHERE jc.question_id = q.id AND jc.enabled = 1
+              AND (jc.source = 'official' OR jc.confidence IN ('consensus','approved'))
+        )
+        ORDER BY q.id
+    """)
+    return [(row[0], row[1]) for row in cur.fetchall()]
+
+
+def _official_cases(conn, qid) -> list[tuple[str, str]]:
+    cur = conn.cursor()
+    cur.execute("SELECT input_text, expected_output FROM judge_case "
+                "WHERE question_id=%s AND source='official'", (qid,))
+    return [(r[0] or "", r[1] or "") for r in cur.fetchall()]
+
+
+def fill_missing(conn) -> int:
+    """为所有零可信用例的题目补齐 AI 用例（LLM 生成 + 双解共识验证）。返回补齐的题目数。"""
+    rows = scan_missing(conn)
+    if not rows:
+        print("no questions missing trusted cases")
+        return 0
+    print(f"scan: {len(rows)} questions missing trusted cases")
+    filled = 0
+    for qid, slug in rows:
+        try:
+            types: list[str] = []
+            try:
+                import fetch, parse
+                lc = fetch.fetch_leetcode(slug)
+                meta = lc.get("metaData") or "{}"
+                types = parse.param_types(meta)
+            except Exception as e:
+                print(f"  {slug}: fetch meta failed ({e}), types=[]")
+            n = aicases.generate_ai_cases(conn, qid, slug, types, _official_cases(conn, qid))
+            print(f"{slug}: +{n} AI cases")
+            if n:
+                filled += 1
+        except Exception as e:
+            print(f"{slug}: failed - {e}", file=sys.stderr)
+    print(f"filled {filled}/{len(rows)} questions")
+    return filled
+
+
 if __name__ == "__main__":
-    main()
+    import argparse
+    ap = argparse.ArgumentParser(description="AI 用例生成：默认跑精选清单；--missing 扫描并补齐零可信用例的题目")
+    ap.add_argument("--missing", action="store_true", help="扫描题库中零可信用例的题目并生成 AI 用例")
+    args = ap.parse_args()
+    conn = store.connect()
+    try:
+        if args.missing:
+            fill_missing(conn)
+        else:
+            main()
+    finally:
+        conn.close()

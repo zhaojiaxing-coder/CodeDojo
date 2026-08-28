@@ -38,6 +38,12 @@ def insert_judge_case(conn, question_id, input_text, expected, source, confidenc
     conn.commit()
 
 
+def set_convert_status(conn, question_id, status):
+    cur = conn.cursor()
+    cur.execute("UPDATE question SET convert_status=%s WHERE id=%s", (status, question_id))
+    conn.commit()
+
+
 def insert_reference_solution(conn, question_id, kind, code):
     cur = conn.cursor()
     cur.execute(

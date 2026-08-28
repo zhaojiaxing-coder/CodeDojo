@@ -46,6 +46,17 @@ public class ConsensusAuditor {
     }
 
     public void audit(Long questionId) {
+        // 审计开始先把全部 AI 用例标记为不可判题；只有本次通过共识的才会被重新启用。
+        // 这样即使参考解不足导致早退，旧的启用状态也不会残留生效。
+        List<JudgeCase> allAi = judgeCaseMapper.selectList(new QueryWrapper<JudgeCase>()
+                .eq("question_id", questionId).eq("source", SOURCE_AI));
+        for (JudgeCase tc : allAi) {
+            if (tc.getEnabled() != null && tc.getEnabled() == 1) {
+                tc.setEnabled(0);
+                judgeCaseMapper.updateById(tc);
+            }
+        }
+
         List<ReferenceSolution> refs = referenceSolutionMapper.selectList(
                 new QueryWrapper<ReferenceSolution>().eq("question_id", questionId));
         if (refs.isEmpty()) {

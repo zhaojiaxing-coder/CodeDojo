@@ -23,6 +23,7 @@ import com.codedojo.model.entity.question.QuestionTag;
 import com.codedojo.model.entity.question.Tag;
 import com.codedojo.model.entity.question.JudgeCase;
 import com.codedojo.model.enums.QuestionStatusType;
+import com.codedojo.service.question.JudgeCaseService;
 import com.codedojo.service.question.QuestionService;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
@@ -88,11 +89,11 @@ public class QuestionServiceImpl implements QuestionService {
             if (tag == null) {
                 return new PageResult<>(List.of(), 0, page, size);
             }
-            qw.inSql("id", "SELECT question_id FROM question_tag WHERE tag_id = " + tag.getId());
+            qw.exists("SELECT 1 FROM question_tag qt WHERE qt.question_id = question.id AND qt.tag_id = {0}",
+                    tag.getId());
         }
         if (query.getStatus() != null && !query.getStatus().isBlank() && userId != null) {
-            qw.inSql("id", "SELECT question_id FROM question_status WHERE user_id = " + userId
-                    + " AND status = '" + query.getStatus().trim() + "'");
+            applyStatusFilter(qw, query.getStatus().trim(), userId);
         }
         qw.orderByDesc("frequency").orderByAsc("id");
 
@@ -120,8 +121,8 @@ public class QuestionServiceImpl implements QuestionService {
         d.setTags(tagsOf(q.getId()));
         d.setStatus(statusOf(q.getId(), userId));
         d.setFavorite(isFavorite(q.getId(), userId));
-        List<JudgeCase> cases = judgeCaseMapper.selectList(new QueryWrapper<JudgeCase>()
-                .eq("question_id", q.getId()).eq("enabled", 1).orderByAsc("id"));
+        List<JudgeCase> cases = judgeCaseMapper.selectList(
+                JudgeCaseService.trustedCases(q.getId()).orderByAsc("id"));
         d.setExamples(cases.stream().limit(5)
                 .map(c -> new QuestionExample(c.getInputText(), c.getExpectedOutput()))
                 .toList());
@@ -159,18 +160,31 @@ public class QuestionServiceImpl implements QuestionService {
             qw.inSql("id", "SELECT question_id FROM question_tag WHERE tag_id = " + t.getId());
         }
         if (status != null && !status.isBlank() && userId != null) {
-            String s = status.trim();
-            if (QuestionStatusType.TODO.value.equals(s)) {
-                qw.notInSql("id", "SELECT question_id FROM question_status WHERE user_id = " + userId
-                        + " AND status IN ('tried','solved')");
-            } else {
-                qw.inSql("id", "SELECT question_id FROM question_status WHERE user_id = " + userId
-                        + " AND status = '" + s + "'");
-            }
+            applyStatusFilter(qw, status.trim(), userId);
         }
         qw.last("ORDER BY RAND() LIMIT 1");
         Question q = questionMapper.selectOne(qw);
         return q == null ? null : detail(q.getSlug(), userId);
+    }
+
+    /**
+     * 状态筛选（列表与随机共用同一语义，杜绝注入）：
+     * todo = 没有任何状态记录或状态不是 tried/solved；tried/solved 走状态表精确匹配。
+     * 非法状态直接抛参数错误。
+     */
+    private void applyStatusFilter(QueryWrapper<Question> qw, String status, Long userId) {
+        if (QuestionStatusType.TODO.value.equals(status)) {
+            qw.notExists("SELECT 1 FROM question_status qs WHERE qs.user_id = {0}"
+                            + " AND qs.question_id = question.id AND qs.status IN ('tried','solved')",
+                    userId);
+        } else if (QuestionStatusType.TRIED.value.equals(status)
+                || QuestionStatusType.SOLVED.value.equals(status)) {
+            qw.exists("SELECT 1 FROM question_status qs WHERE qs.user_id = {0}"
+                            + " AND qs.question_id = question.id AND qs.status = {1}",
+                    userId, status);
+        } else {
+            throw new BizException(ErrorCode.INVALID_PARAM, "无效的题目状态: " + status);
+        }
     }
 
     private List<QuestionListItem> toListItems(List<Question> questions, Long userId) {

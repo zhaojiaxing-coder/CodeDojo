@@ -9,8 +9,23 @@ import lombok.NoArgsConstructor;
  */
 @Data
 @NoArgsConstructor
-@AllArgsConstructor
 public class LoginUser {
     private Long id;
     private String username;
+    /** USER / ADMIN */
+    private String role;
+
+    public LoginUser(Long id, String username) {
+        this(id, username, "USER");
+    }
+
+    public LoginUser(Long id, String username, String role) {
+        this.id = id;
+        this.username = username;
+        this.role = role == null ? "USER" : role;
+    }
+
+    public boolean isAdmin() {
+        return "ADMIN".equals(role);
+    }
 }

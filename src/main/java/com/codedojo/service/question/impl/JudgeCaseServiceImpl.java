@@ -27,7 +27,7 @@ public class JudgeCaseServiceImpl implements JudgeCaseService {
     private final ConsensusAuditor consensusAuditor;
 
     public JudgeCaseServiceImpl(QuestionMapper questionMapper, JudgeCaseMapper judgeCaseMapper,
-                               ReplayValidator replayValidator, ConsensusAuditor consensusAuditor) {
+                                ReplayValidator replayValidator, ConsensusAuditor consensusAuditor) {
         this.questionMapper = questionMapper;
         this.judgeCaseMapper = judgeCaseMapper;
         this.replayValidator = replayValidator;
@@ -54,9 +54,28 @@ public class JudgeCaseServiceImpl implements JudgeCaseService {
         tc.setInputText(req.getInputText());
         tc.setExpectedOutput(req.getExpectedOutput());
         tc.setSource(SOURCE_MANUAL);
-        tc.setConfidence(CONFIDENCE_SINGLE);
-        tc.setEnabled(1);
+        // 手动用例默认进入待审核（pending），不参与正式判题；管理员审核通过后才启用。
+        tc.setConfidence(CONFIDENCE_PENDING);
+        tc.setEnabled(0);
         judgeCaseMapper.insert(tc);
+        return toVO(tc);
+    }
+
+    @Override
+    public JudgeCaseVO approve(Long caseId) {
+        JudgeCase tc = requireCase(caseId);
+        tc.setConfidence(CONFIDENCE_APPROVED);
+        tc.setEnabled(1);
+        judgeCaseMapper.updateById(tc);
+        return toVO(tc);
+    }
+
+    @Override
+    public JudgeCaseVO reject(Long caseId) {
+        JudgeCase tc = requireCase(caseId);
+        tc.setConfidence(CONFIDENCE_REJECTED);
+        tc.setEnabled(0);
+        judgeCaseMapper.updateById(tc);
         return toVO(tc);
     }
 
@@ -80,6 +99,17 @@ public class JudgeCaseServiceImpl implements JudgeCaseService {
         Question after = questionMapper.selectById(q.getId());
         return new ReAuditResult(convertOk, after == null ? q.getConvertStatus() : after.getConvertStatus(),
                 consensus, suspect);
+    }
+
+    private JudgeCase requireCase(Long caseId) {
+        if (caseId == null) {
+            throw new BizException(ErrorCode.JUDGE_CASE_NOT_FOUND, "用例不存在");
+        }
+        JudgeCase tc = judgeCaseMapper.selectById(caseId);
+        if (tc == null) {
+            throw new BizException(ErrorCode.JUDGE_CASE_NOT_FOUND, "用例不存在");
+        }
+        return tc;
     }
 
     private Question requireQuestion(String slug) {

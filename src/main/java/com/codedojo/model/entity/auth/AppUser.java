@@ -15,5 +15,7 @@ public class AppUser {
     private String username;
     private String email;
     private String passwordHash;
+    /** USER / ADMIN */
+    private String role;
     private LocalDateTime createdAt;
 }

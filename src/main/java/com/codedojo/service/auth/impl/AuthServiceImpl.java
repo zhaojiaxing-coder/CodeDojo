@@ -37,6 +37,7 @@ public class AuthServiceImpl implements AuthService {
         user.setUsername(req.getUsername());
         user.setEmail(req.getEmail());
         user.setPasswordHash(passwordEncoder.encode(req.getPassword()));
+        user.setRole("USER");
         appUserMapper.insert(user);
         return buildResponse(user);
     }
@@ -52,7 +53,8 @@ public class AuthServiceImpl implements AuthService {
     }
 
     private AuthResponse buildResponse(AppUser user) {
-        String token = jwtUtil.generate(user.getId(), user.getUsername());
-        return new AuthResponse(token, user.getId(), user.getUsername(), user.getEmail());
+        String role = user.getRole() == null ? "USER" : user.getRole();
+        String token = jwtUtil.generate(user.getId(), user.getUsername(), role);
+        return new AuthResponse(token, user.getId(), user.getUsername(), user.getEmail(), role);
     }
 }

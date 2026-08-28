@@ -3,6 +3,7 @@ CREATE TABLE IF NOT EXISTS app_user (
     username VARCHAR(64) NOT NULL UNIQUE,
     email VARCHAR(128),
     password_hash VARCHAR(255) NOT NULL,
+    role VARCHAR(16) NOT NULL DEFAULT 'USER',
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -61,6 +62,9 @@ CREATE TABLE IF NOT EXISTS submission (
     verdict VARCHAR(32),
     time_ms BIGINT,
     memory BIGINT,
+    compile_error TEXT,
+    passed_count INT,
+    total_count INT,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     INDEX idx_submission_question (question_id)
 );
@@ -72,7 +76,8 @@ CREATE TABLE IF NOT EXISTS submission_result (
     verdict VARCHAR(32),
     actual_output TEXT,
     time_ms BIGINT,
-    INDEX idx_sr_submission (submission_id)
+    INDEX idx_sr_submission (submission_id),
+    UNIQUE KEY uk_submission_case (submission_id, judge_case_id)
 );
 
 CREATE TABLE IF NOT EXISTS question_status (
@@ -117,3 +122,43 @@ CREATE TABLE IF NOT EXISTS question_draft (
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     UNIQUE KEY uk_draft (user_id, question_id)
 );
+
+-- ============ 幂等迁移（sql.init.mode=always 会每次启动重跑 schema.sql） ============
+
+-- 1) app_user.role：老库补列
+SET @has_role := (SELECT COUNT(*) FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'app_user' AND COLUMN_NAME = 'role');
+SET @sql := IF(@has_role = 0,
+    'ALTER TABLE app_user ADD COLUMN role VARCHAR(16) NOT NULL DEFAULT ''USER'' AFTER password_hash',
+    'SELECT 1');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+-- 2) submission 判题明细列：老库补列
+SET @has_ce := (SELECT COUNT(*) FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'submission' AND COLUMN_NAME = 'compile_error');
+SET @sql := IF(@has_ce = 0,
+    'ALTER TABLE submission ADD COLUMN compile_error TEXT AFTER memory',
+    'SELECT 1');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @has_pc := (SELECT COUNT(*) FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'submission' AND COLUMN_NAME = 'passed_count');
+SET @sql := IF(@has_pc = 0,
+    'ALTER TABLE submission ADD COLUMN passed_count INT AFTER compile_error',
+    'SELECT 1');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @has_tc := (SELECT COUNT(*) FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'submission' AND COLUMN_NAME = 'total_count');
+SET @sql := IF(@has_tc = 0,
+    'ALTER TABLE submission ADD COLUMN total_count INT AFTER passed_count',
+    'SELECT 1');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+-- 3) submission_result 判题幂等唯一索引（重复消费不产生重复明细）：老库补索引
+SET @has_uk := (SELECT COUNT(*) FROM information_schema.STATISTICS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'submission_result' AND INDEX_NAME = 'uk_submission_case');
+SET @sql := IF(@has_uk = 0,
+    'ALTER TABLE submission_result ADD UNIQUE KEY uk_submission_case (submission_id, judge_case_id)',
+    'SELECT 1');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
