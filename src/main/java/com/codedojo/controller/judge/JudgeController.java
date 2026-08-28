@@ -21,6 +21,6 @@ public class JudgeController {
 
     @PostMapping("/judge")
     public Result<JudgeReport> judge(@RequestBody SubmitRequest req) {
-        return Result.ok(judgeService.judge(req.getQuestionSlug(), req.getCode()));
+        return Result.ok(judgeService.judge(req.getQuestionSlug(), req.getCode(), req.getLanguage()));
     }
 }

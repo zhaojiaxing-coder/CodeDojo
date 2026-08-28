@@ -130,8 +130,8 @@ public class QuestionServiceImpl implements QuestionService {
     }
 
     @Override
-    @Cacheable("questionTags")
-    public List<TagVO> listTags() {
+    @Cacheable("questionTagsV2")
+    public TagVO[] listTags() {
         List<Tag> tags = tagMapper.selectList(new QueryWrapper<Tag>().orderByAsc("id"));
         List<QuestionTag> links = questionTagMapper.selectList(new QueryWrapper<QuestionTag>());
         Map<Long, Long> countByTag = links.stream()
@@ -143,7 +143,7 @@ public class QuestionServiceImpl implements QuestionService {
             vo.setSlug(t.getSlug());
             vo.setCount(countByTag.getOrDefault(t.getId(), 0L));
             return vo;
-        }).toList();
+        }).toArray(TagVO[]::new);
     }
 
     @Override
@@ -284,7 +284,7 @@ public class QuestionServiceImpl implements QuestionService {
     }
 
     @Override
-    @CacheEvict(cacheNames = {"questionDetail", "questionList", "questionTags"}, allEntries = true)
+    @CacheEvict(cacheNames = {"questionDetail", "questionList", "questionTagsV2"}, allEntries = true)
     public void evictAll() {
         // 判题完成 / 收藏切换后由调用方触发：单用户平台全清成本可忽略
     }

@@ -10,7 +10,7 @@
 
 - **题库**：题目列表 / 详情 / 随机刷题，难度、标签、做题状态（todo/tried/solved）筛选，收藏与计划列表
 - **判题**：「运行」支持单输入调试与官方示例逐例运行；「提交」走 **Kafka 异步判题队列**，前端轮询结果
-- **多语言**：Java / Python / Go 三种判题引擎（编译 → 沙箱进程执行 → 输出比对）
+- **多语言**：Java / Python / Go / JavaScript 四种判题引擎（编译 → 沙箱进程执行 → 输出比对）
 - **用例可信模型**：官方用例（official）+ AI 共识用例（consensus）+ 管理员审核用例（approved）才参与正式判题；用户提交的用例默认进入**待审核**队列，杜绝未经审核的用例影响判题结果
 - **AI 用例生成**：接入 LLM 生成边界输入与参考解，**暴力解 + 优化解输出一致才入库**（宁可少，不能多）
 - **自动导入**：从 Codetop 高频题榜 + LeetCode 详情抓取，自动转换 ACM 格式写入 MySQL，支持断点续导
@@ -36,7 +36,7 @@ flowchart LR
   JC[JudgeConsumer ×2] -->|拉取任务| K
   JC -->|原子抢占 + 单事务落库| DB[(MySQL)]
   JC --> ENG
-  ENG -->|编译/沙箱执行| LANG[Java / Python / Go]
+  ENG -->|编译/沙箱执行| LANG[Java / Python / Go / JavaScript]
   DB -->|轮询结果| FE
   TOOL[Python 导入/审计] -->|LLM 生成+双解验证| DB
 ```
@@ -47,7 +47,7 @@ flowchart LR
 
 ### 0. 环境要求
 
-JDK 17+ · Node 20+ · Python 3.12+ · Docker（可选，用于中间件）
+JDK 17+ · Node 20+（前端构建 + JavaScript 判题运行环境）· Python 3.12+ · Docker（可选，用于中间件）
 
 ### 1. 启动中间件（MySQL / Kafka / Redis / Grafana / Kafka UI）
 

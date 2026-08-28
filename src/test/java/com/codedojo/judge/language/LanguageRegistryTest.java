@@ -11,7 +11,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class LanguageRegistryTest {
 
     private final LanguageRegistry registry =
-            new LanguageRegistry(List.of(new JavaLanguage(), new PythonLanguage(), new GoLanguage()));
+            new LanguageRegistry(List.of(new JavaLanguage(), new PythonLanguage(), new GoLanguage(), new JavaScriptLanguage()));
 
     @Test
     void blankDefaultsToJava() {
@@ -22,6 +22,9 @@ class LanguageRegistryTest {
     @Test
     void knownLanguageResolves() {
         assertThat(registry.resolve("Python").name()).isEqualTo("Python");
+        assertThat(registry.resolve("JavaScript").name()).isEqualTo("JavaScript");
+        assertThat(registry.resolve("javascript").name()).isEqualTo("JavaScript");
+        assertThat(registry.resolve("java").name()).isEqualTo("Java");
     }
 
     @Test

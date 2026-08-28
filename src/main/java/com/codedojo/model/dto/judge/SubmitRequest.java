@@ -10,4 +10,5 @@ import lombok.NoArgsConstructor;
 public class SubmitRequest {
     private String questionSlug;
     private String code;
+    private String language;
 }

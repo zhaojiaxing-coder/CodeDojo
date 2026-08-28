@@ -4,8 +4,8 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.codedojo.common.BizException;
 import com.codedojo.common.ErrorCode;
 import com.codedojo.judge.model.CaseInput;
-import com.codedojo.judge.language.JavaLanguage;
 import com.codedojo.judge.engine.JudgeEngine;
+import com.codedojo.judge.language.LanguageRegistry;
 import com.codedojo.judge.model.JudgeReport;
 import com.codedojo.mapper.QuestionMapper;
 import com.codedojo.mapper.JudgeCaseMapper;
@@ -24,15 +24,18 @@ public class JudgeServiceImpl implements JudgeService {
     private final QuestionMapper questionMapper;
     private final JudgeCaseMapper judgeCaseMapper;
     private final JudgeEngine judgeEngine;
+    private final LanguageRegistry languageRegistry;
 
-    public JudgeServiceImpl(QuestionMapper questionMapper, JudgeCaseMapper judgeCaseMapper, JudgeEngine judgeEngine) {
+    public JudgeServiceImpl(QuestionMapper questionMapper, JudgeCaseMapper judgeCaseMapper,
+                            JudgeEngine judgeEngine, LanguageRegistry languageRegistry) {
         this.questionMapper = questionMapper;
         this.judgeCaseMapper = judgeCaseMapper;
         this.judgeEngine = judgeEngine;
+        this.languageRegistry = languageRegistry;
     }
 
     @Override
-    public JudgeReport judge(String slug, String code) {
+    public JudgeReport judge(String slug, String code, String language) {
         Question q = questionMapper.selectOne(new QueryWrapper<Question>().eq("slug", slug));
         if (q == null) {
             throw new BizException(ErrorCode.QUESTION_NOT_FOUND, "题目不存在");
@@ -45,6 +48,6 @@ public class JudgeServiceImpl implements JudgeService {
         List<CaseInput> inputs = cases.stream()
                 .map(c -> new CaseInput(c.getInputText(), c.getExpectedOutput()))
                 .toList();
-        return judgeEngine.judge(new JavaLanguage(), code, inputs);
+        return judgeEngine.judge(languageRegistry.resolve(language), code, inputs);
     }
 }

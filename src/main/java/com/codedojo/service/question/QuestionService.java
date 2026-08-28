@@ -17,7 +17,7 @@ public interface QuestionService {
 
     QuestionDetail detail(String slug, Long userId);
 
-    List<TagVO> listTags();
+    TagVO[] listTags();
 
     QuestionDetail random(Integer difficulty, String tag, String status, Long userId);
 

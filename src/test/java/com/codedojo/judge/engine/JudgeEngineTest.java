@@ -72,4 +72,16 @@ class JudgeEngineTest {
                 """, List.of(new CaseInput("1 2", "3")));
         assertThat(report.getVerdict()).isEqualTo(Verdict.TLE);
     }
+
+    @Test
+    void javaScriptAcWhenAllCasesMatch() {
+        var code = """
+                const fs = require('fs');
+                const data = fs.readFileSync(0, 'utf8').trim().split(/\s+/);
+                console.log(Number(data[0]) + Number(data[1]));
+                """;
+        var report = engine.judge(new com.codedojo.judge.language.JavaScriptLanguage(), code,
+                List.of(new CaseInput("1 2", "3"), new CaseInput("10 20", "30")));
+        assertThat(report.getVerdict()).isEqualTo(Verdict.AC);
+    }
 }

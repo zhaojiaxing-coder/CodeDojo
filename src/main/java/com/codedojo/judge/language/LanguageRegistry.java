@@ -5,6 +5,7 @@ import com.codedojo.common.ErrorCode;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -20,14 +21,14 @@ public class LanguageRegistry {
 
     public LanguageRegistry(List<Language> languages) {
         this.byName = languages.stream()
-                .collect(Collectors.toMap(Language::name, Function.identity()));
+                .collect(Collectors.toMap(l -> l.name().toLowerCase(Locale.ROOT), Function.identity()));
     }
 
     public Language resolve(String name) {
         if (name == null || name.isBlank()) {
-            return byName.get("Java");
+            return byName.get("java");
         }
-        Language lang = byName.get(name);
+        Language lang = byName.get(name.toLowerCase(Locale.ROOT));
         if (lang == null) {
             throw new BizException(ErrorCode.INVALID_LANGUAGE, "不支持的语言: " + name);
         }

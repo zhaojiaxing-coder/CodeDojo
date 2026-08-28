@@ -1,16 +1,17 @@
 import { apiFetch } from '../api/client';
 
-export type Language = 'java' | 'python' | 'go';
+export type Language = 'java' | 'python' | 'go' | 'javascript';
 
-export const LANGUAGES: Language[] = ['java', 'python', 'go'];
+export const LANGUAGES: Language[] = ['java', 'python', 'go', 'javascript'];
 
 export const LANGUAGE_LABELS: Record<Language, string> = {
   java: 'Java',
   python: 'Python',
   go: 'Go',
+  javascript: 'JavaScript',
 };
 
-/** 模板从后端拿（GET /api/languages），加语言只改后端，前端零改动 */
+/** 模板从后端拿（GET /api/languages），新增语言时同步扩展前端枚举/列表 */
 export async function fetchLanguageTemplates(): Promise<Record<string, string>> {
   const list = await apiFetch<{ name: string; template: string }[]>('/languages');
   return Object.fromEntries(list.map((l) => [l.name, l.template]));
