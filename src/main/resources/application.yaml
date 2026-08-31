@@ -1,6 +1,8 @@
 spring:
   application:
     name: CodeDojo
+  profiles:
+    default: local
   datasource:
     url: jdbc:mysql://localhost:3306/codedojo?useSSL=false&serverTimezone=Asia/Shanghai&characterEncoding=utf8&allowPublicKeyRetrieval=true
     username: root
@@ -9,25 +11,6 @@ spring:
     init:
       mode: always
       schema-locations: classpath:db/schema.sql
-  kafka:
-    bootstrap-servers: 127.0.0.1:9092
-    producer:
-      key-serializer: org.apache.kafka.common.serialization.StringSerializer
-      value-serializer: org.apache.kafka.common.serialization.StringSerializer
-      acks: all
-    consumer:
-      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
-      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
-      group-id: judge-workers
-      enable-auto-commit: false
-      auto-offset-reset: earliest
-  data:
-    redis:
-      host: 127.0.0.1
-      port: 6379
-  cache:
-    type: redis
-
 mybatis-plus:
   configuration:
     map-underscore-to-camel-case: true

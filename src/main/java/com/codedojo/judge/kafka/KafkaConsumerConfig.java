@@ -3,6 +3,7 @@ package com.codedojo.judge.kafka;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Profile;
 import org.springframework.kafka.config.ConcurrentKafkaListenerContainerFactory;
 import org.springframework.kafka.core.ConsumerFactory;
 import org.springframework.kafka.listener.ContainerProperties;
@@ -17,6 +18,7 @@ import org.springframework.util.backoff.FixedBackOff;
  */
 @Slf4j
 @Configuration
+@Profile("deploy")
 public class KafkaConsumerConfig {
 
     @Bean

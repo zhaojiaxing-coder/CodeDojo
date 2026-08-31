@@ -8,8 +8,8 @@ import com.codedojo.judge.engine.JudgeEngine;
 import com.codedojo.judge.model.JudgeReport;
 import com.codedojo.judge.language.LanguageRegistry;
 import com.codedojo.judge.model.RunReport;
+import com.codedojo.judge.JudgeTaskDispatcher;
 import com.codedojo.judge.kafka.JudgeConstants;
-import com.codedojo.judge.kafka.JudgeProducer;
 import com.codedojo.service.judge.SubmissionService;
 import com.codedojo.mapper.QuestionMapper;
 import com.codedojo.mapper.SubmissionMapper;
@@ -45,18 +45,19 @@ public class SubmissionServiceImpl implements SubmissionService {
     private final JudgeCaseMapper judgeCaseMapper;
     private final JudgeEngine judgeEngine;
     private final LanguageRegistry languageRegistry;
-    private final JudgeProducer judgeProducer;
+    private final JudgeTaskDispatcher judgeTaskDispatcher;
 
     public SubmissionServiceImpl(QuestionMapper questionMapper, SubmissionMapper submissionMapper,
                                  SubmissionResultMapper submissionResultMapper, JudgeCaseMapper judgeCaseMapper,
-                                 JudgeEngine judgeEngine, LanguageRegistry languageRegistry, JudgeProducer judgeProducer) {
+                                 JudgeEngine judgeEngine, LanguageRegistry languageRegistry,
+                                 JudgeTaskDispatcher judgeTaskDispatcher) {
         this.questionMapper = questionMapper;
         this.submissionMapper = submissionMapper;
         this.submissionResultMapper = submissionResultMapper;
         this.judgeCaseMapper = judgeCaseMapper;
         this.judgeEngine = judgeEngine;
         this.languageRegistry = languageRegistry;
-        this.judgeProducer = judgeProducer;
+        this.judgeTaskDispatcher = judgeTaskDispatcher;
     }
 
     @Override
@@ -123,7 +124,7 @@ public class SubmissionServiceImpl implements SubmissionService {
         s.setStatus(JudgeConstants.STATUS_QUEUED);
         s.setVerdict(null);
         submissionMapper.insert(s);
-        judgeProducer.send(s.getId());
+        judgeTaskDispatcher.dispatch(s.getId());
         return s.getId();
     }
 

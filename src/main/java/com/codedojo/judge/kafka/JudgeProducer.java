@@ -9,6 +9,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.event.EventListener;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -18,7 +19,8 @@ import java.util.List;
  */
 @Slf4j
 @Component
-public class JudgeProducer {
+@Profile("deploy")
+public class JudgeProducer implements com.codedojo.judge.JudgeTaskDispatcher {
 
     private final KafkaTemplate<String, String> kafkaTemplate;
     private final ObjectMapper objectMapper;
@@ -31,13 +33,18 @@ public class JudgeProducer {
         this.submissionMapper = submissionMapper;
     }
 
-    public void send(Long submissionId) {
+    @Override
+    public void dispatch(Long submissionId) {
         try {
             String json = objectMapper.writeValueAsString(new JudgeJobMessage(submissionId));
             kafkaTemplate.send(JudgeConstants.TOPIC_JUDGE_JOBS, json);
         } catch (JsonProcessingException e) {
             throw new IllegalStateException("serialize judge job failed: " + submissionId, e);
         }
+    }
+
+    public void send(Long submissionId) {
+        dispatch(submissionId);
     }
 
     /**

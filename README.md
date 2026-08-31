@@ -49,20 +49,31 @@ flowchart LR
 
 JDK 17+ · Node 20+（前端构建 + JavaScript 判题运行环境）· Python 3.12+ · Docker（可选，用于中间件）
 
-### 1. 启动中间件（MySQL / Kafka / Redis / Grafana / Kafka UI）
+### 1. 本地启动依赖（仅 MySQL）
 
 ```bash
-docker compose up -d
+docker compose -f docker-compose.local.yml up -d
 ```
 
-### 2. 启动后端（端口 8080）
+这会启动 MySQL 8，默认创建 `codedojo` 数据库，账号密码为 `root/root`。后端首次连接时会通过 `src/main/resources/db/schema.sql` 自动创建和幂等迁移数据表。
+
+后端默认使用 `local` profile，不需要 Redis 或 Kafka；提交会由本地 2 线程判题池异步处理。
+
+### 2. 部署环境启动依赖（MySQL / Kafka / Redis / Grafana / Kafka UI）
+
+```bash
+docker compose -f docker-compose.deploy.yml up -d
+SPRING_PROFILES_ACTIVE=deploy ./mvnw spring-boot:run
+```
+
+### 3. 启动后端（端口 8080）
 
 ```bash
 ./mvnw spring-boot:run
 # 接口文档: http://localhost:8080/doc.html
 ```
 
-### 3. 启动前端（端口 5173，/api 自动代理）
+### 4. 启动前端（端口 5173，/api 自动代理）
 
 ```bash
 cd frontend
@@ -70,14 +81,16 @@ npm install
 npm run dev
 ```
 
-### 4. 导入题目（可选，需网络）
+### 5. 导入题目（可选，需网络）
 
 ```bash
 tools/.venv/bin/pip install -r tools/requirements.txt   # 首次
 tools/.venv/bin/python tools/import.py 100              # 导入 100 道高频题
 ```
 
-### 5. 提升管理员（用例审核 / 重新校验需要）
+MySQL 只有空表结构时不会自动带有题目、标签和判题用例；需要执行上面的导入命令，或连接已有的 CodeDojo 数据库卷。首次导入前请确认后端使用的数据库就是 `codedojo`。
+
+### 6. 提升管理员（用例审核 / 重新校验需要）
 
 ```sql
 UPDATE app_user SET role = 'ADMIN' WHERE username = '你的用户名';

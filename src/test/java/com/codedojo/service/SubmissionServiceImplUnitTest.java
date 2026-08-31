@@ -3,7 +3,7 @@ package com.codedojo.service;
 import com.codedojo.common.BizException;
 import com.codedojo.common.ErrorCode;
 import com.codedojo.judge.engine.JudgeEngine;
-import com.codedojo.judge.kafka.JudgeProducer;
+import com.codedojo.judge.JudgeTaskDispatcher;
 import com.codedojo.judge.language.JavaLanguage;
 import com.codedojo.judge.language.LanguageRegistry;
 import com.codedojo.mapper.JudgeCaseMapper;
@@ -37,7 +37,7 @@ class SubmissionServiceImplUnitTest {
     private SubmissionMapper submissionMapper;
     private SubmissionResultMapper submissionResultMapper;
     private JudgeCaseMapper judgeCaseMapper;
-    private JudgeProducer judgeProducer;
+    private JudgeTaskDispatcher judgeTaskDispatcher;
     private SubmissionServiceImpl service;
 
     @BeforeEach
@@ -47,10 +47,10 @@ class SubmissionServiceImplUnitTest {
         submissionResultMapper = mock(SubmissionResultMapper.class);
         judgeCaseMapper = mock(JudgeCaseMapper.class);
         JudgeEngine judgeEngine = mock(JudgeEngine.class);
-        judgeProducer = mock(JudgeProducer.class);
+        judgeTaskDispatcher = mock(JudgeTaskDispatcher.class);
         LanguageRegistry registry = new LanguageRegistry(List.of(new JavaLanguage()));
         service = new SubmissionServiceImpl(questionMapper, submissionMapper, submissionResultMapper,
-                judgeCaseMapper, judgeEngine, registry, judgeProducer);
+                judgeCaseMapper, judgeEngine, registry, judgeTaskDispatcher);
     }
 
     private void stubQuestion(String convertStatus) {
@@ -69,7 +69,7 @@ class SubmissionServiceImplUnitTest {
                 .isInstanceOf(BizException.class)
                 .satisfies(e -> assertThat(((BizException) e).code).isEqualTo(ErrorCode.QUESTION_NOT_READY.code));
         verify(submissionMapper, never()).insert((Submission) any());
-        verify(judgeProducer, never()).send(any());
+        verify(judgeTaskDispatcher, never()).dispatch(any());
     }
 
     @Test
@@ -102,7 +102,7 @@ class SubmissionServiceImplUnitTest {
         service.submit("two-sum", "code", 1L, "Java");
 
         verify(submissionMapper).insert((Submission) any());
-        verify(judgeProducer).send(any());
+        verify(judgeTaskDispatcher).dispatch(any());
     }
 
     @Test
