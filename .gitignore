@@ -50,3 +50,9 @@ venv/
 # 内部功能审查报告
 /docs/functional-review-*.md
 
+
+# 秋招表每日同步：本地状态与生成物不入库
+sync/state.json
+sync/reports/
+sync/logs/
+sync/_tmp/

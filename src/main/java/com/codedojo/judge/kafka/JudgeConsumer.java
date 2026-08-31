@@ -13,6 +13,7 @@ import com.codedojo.mapper.SubmissionMapper;
 import com.codedojo.model.entity.judge.Submission;
 import com.codedojo.model.entity.question.JudgeCase;
 import com.codedojo.model.entity.question.Question;
+import com.codedojo.model.enums.SubmissionStatus;
 import com.codedojo.model.enums.Verdict;
 import com.codedojo.service.judge.impl.JudgeResultWriter;
 import com.codedojo.service.question.JudgeCaseService;
@@ -30,8 +31,8 @@ import java.util.List;
  *
  * 幂等消费（以 DB 为唯一真相）：
  * 1. 按 submissionId 重查 DB；
- * 2. 已是终态（非 queued/running）则直接跳过；
- * 3. 原子抢占：UPDATE submission SET verdict='running' WHERE id=? AND verdict='queued'，
+ * 2. 已是终态（status 非 queued/running）则直接跳过；
+ * 3. 原子抢占：UPDATE submission SET status='running' WHERE id=? AND status='queued'，
  *    0 行说明已被认领或已终态 → 跳过（重复消息只判一次）；
  * 4. 判题结果（明细 + 终态 + 题目状态）单事务写库成功后再手动提交 offset。
  */
@@ -82,25 +83,25 @@ public class JudgeConsumer {
             return;
         }
         // 终态跳过（重复消息只判一次）
-        if (isTerminal(s.getVerdict())) {
-            log.debug("submission already terminal ({}), skip: {}", s.getVerdict(), submissionId);
+        if (isTerminal(s)) {
+            log.debug("submission already terminal ({}), skip: {}", s.getStatus(), submissionId);
             return;
         }
         // 原子抢占：queued → running；0 行 = 已被其他消费者认领或已终态
         int claimed = submissionMapper.update(null, new LambdaUpdateWrapper<Submission>()
                 .eq(Submission::getId, submissionId)
-                .eq(Submission::getVerdict, JudgeConstants.STATUS_QUEUED)
-                .set(Submission::getVerdict, JudgeConstants.STATUS_RUNNING));
+                .eq(Submission::getStatus, JudgeConstants.STATUS_QUEUED)
+                .set(Submission::getStatus, JudgeConstants.STATUS_RUNNING));
         if (claimed == 0) {
             log.debug("claim failed (already claimed or terminal), skip: {}", submissionId);
             return;
         }
-
         boolean persisted = false;
         try {
             // 题目转换状态兜底（正常入口已拦截，这里防旧队列/重扫消息）
             Question q = questionMapper.selectById(s.getQuestionId());
             if (q == null || !ReplayValidator.CONVERT_OK.equals(q.getConvertStatus())) {
+                s.setStatus(JudgeConstants.STATUS_DONE);
                 s.setVerdict(Verdict.CONVERT_BROKEN.name());
                 submissionMapper.updateById(s);
                 return;
@@ -108,6 +109,7 @@ public class JudgeConsumer {
             // 只允许可信用例参与判题（official / consensus / approved）
             List<JudgeCase> cases = judgeCaseMapper.selectList(JudgeCaseService.trustedCases(s.getQuestionId()));
             if (cases.isEmpty()) {
+                s.setStatus(JudgeConstants.STATUS_DONE);
                 s.setVerdict(Verdict.NO_TEST_CASE.name());
                 submissionMapper.updateById(s);
                 return;
@@ -126,6 +128,7 @@ public class JudgeConsumer {
         } catch (Exception e) {
             if (!persisted) {
                 log.error("judge failed: submissionId={}", submissionId, e);
+                s.setStatus(JudgeConstants.STATUS_DONE);
                 s.setVerdict(Verdict.SYSTEM_ERROR.name());
                 submissionMapper.updateById(s);
             } else {
@@ -135,7 +138,13 @@ public class JudgeConsumer {
         }
     }
 
-    private boolean isTerminal(String verdict) {
+    private boolean isTerminal(Submission s) {
+        if (SubmissionStatus.isValid(s.getStatus())) {
+            return !JudgeConstants.STATUS_QUEUED.equals(s.getStatus())
+                    && !JudgeConstants.STATUS_RUNNING.equals(s.getStatus());
+        }
+        // 兼容老数据：status 未拆分前，queued/running 曾经写在 verdict 里
+        String verdict = s.getVerdict();
         return verdict != null
                 && !JudgeConstants.STATUS_QUEUED.equals(verdict)
                 && !JudgeConstants.STATUS_RUNNING.equals(verdict);

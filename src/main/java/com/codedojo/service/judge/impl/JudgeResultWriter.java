@@ -1,6 +1,7 @@
 package com.codedojo.service.judge.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.codedojo.judge.kafka.JudgeConstants;
 import com.codedojo.judge.model.JudgeReport;
 import com.codedojo.mapper.QuestionStatusMapper;
 import com.codedojo.mapper.SubmissionMapper;
@@ -47,6 +48,8 @@ public class JudgeResultWriter {
                 new QueryWrapper<SubmissionResult>().eq("submission_id", s.getId()));
         if (existing != null && existing > 0) {
             log.warn("submission results already exist, skip: {}", s.getId());
+            s.setStatus(JudgeConstants.STATUS_DONE);
+            submissionMapper.updateById(s);
             return;
         }
 
@@ -66,6 +69,9 @@ public class JudgeResultWriter {
                 // 唯一索引兜底：并发下另一消费者已写入同一明细，放弃本次写入
                 log.warn("duplicate submission_result ignored: submission={} case={}",
                         s.getId(), cases.get(i).getId());
+                s.setStatus(JudgeConstants.STATUS_DONE);
+                s.setVerdict(report.getVerdict().name());
+                submissionMapper.updateById(s);
                 return;
             }
             if (cr.getVerdict() == Verdict.AC) {
@@ -74,6 +80,7 @@ public class JudgeResultWriter {
         }
 
         long maxMs = caseResults.stream().mapToLong(CaseResult::getTimeMs).max().orElse(0);
+        s.setStatus(JudgeConstants.STATUS_DONE);
         s.setVerdict(report.getVerdict().name());
         s.setTimeMs(maxMs);
         s.setCompileError(report.getCompileError());

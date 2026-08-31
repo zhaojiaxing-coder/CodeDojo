@@ -57,11 +57,16 @@ public class FavoriteServiceImpl implements FavoriteService {
                 continue;
             }
             FavoriteVO vo = new FavoriteVO();
+            vo.setId(q.getId());
             vo.setQuestionId(q.getId());
+            vo.setFrontendId(q.getFrontendId());
             vo.setSlug(q.getSlug());
             vo.setTitle(q.getTitle());
             vo.setDifficulty(q.getDifficulty());
             vo.setFrequency(q.getFrequency());
+            vo.setStatus("todo");
+            vo.setTags(List.of());
+            vo.setFavorite(true);
             vo.setCreatedAt(f.getCreatedAt());
             vos.add(vo);
         }

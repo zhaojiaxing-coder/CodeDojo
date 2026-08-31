@@ -14,6 +14,7 @@ public class QuestionDraft {
     private Long id;
     private Long userId;
     private Long questionId;
+    private String language;
     private String code;
     private LocalDateTime updatedAt;
 }

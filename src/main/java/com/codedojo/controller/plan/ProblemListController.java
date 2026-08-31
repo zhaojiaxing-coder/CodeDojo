@@ -7,6 +7,7 @@ import com.codedojo.model.dto.plan.ProblemListRequest;
 import com.codedojo.model.dto.plan.ProblemListVO;
 import com.codedojo.security.LoginUser;
 import com.codedojo.service.plan.ProblemListService;
+import jakarta.validation.Valid;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -29,7 +30,7 @@ public class ProblemListController {
     }
 
     @PostMapping
-    public Result<ProblemListVO> create(@RequestBody ProblemListRequest req,
+    public Result<ProblemListVO> create(@Valid @RequestBody ProblemListRequest req,
                                         @AuthenticationPrincipal LoginUser user) {
         return Result.ok(problemListService.create(user.getId(), req));
     }
@@ -47,7 +48,7 @@ public class ProblemListController {
 
     @PostMapping("/{id}/items")
     public Result<Void> addItem(@PathVariable Long id,
-                                @RequestBody AddItemRequest req,
+                                @Valid @RequestBody AddItemRequest req,
                                 @AuthenticationPrincipal LoginUser user) {
         problemListService.addItem(id, user.getId(), req.getQuestionId());
         return Result.ok(null);

@@ -10,6 +10,7 @@ public class SubmissionVO {
     private Long id;
     private Long questionId;
     private String slug;
+    private String questionTitle;
     private String verdict;
     /** queued / running / done */
     private String status;

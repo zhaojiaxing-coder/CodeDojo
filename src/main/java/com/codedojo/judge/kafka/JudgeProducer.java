@@ -47,11 +47,11 @@ public class JudgeProducer {
     @EventListener(ApplicationReadyEvent.class)
     public void requeuePending() {
         Submission reset = new Submission();
-        reset.setVerdict(JudgeConstants.STATUS_QUEUED);
+        reset.setStatus(JudgeConstants.STATUS_QUEUED);
         submissionMapper.update(reset, new QueryWrapper<Submission>()
-                .eq("verdict", JudgeConstants.STATUS_RUNNING));
+                .eq("status", JudgeConstants.STATUS_RUNNING));
         List<Submission> pending = submissionMapper.selectList(new QueryWrapper<Submission>()
-                .eq("verdict", JudgeConstants.STATUS_QUEUED));
+                .eq("status", JudgeConstants.STATUS_QUEUED));
         if (!pending.isEmpty()) {
             log.info("requeue pending submissions: {}", pending.size());
             pending.forEach(s -> send(s.getId()));

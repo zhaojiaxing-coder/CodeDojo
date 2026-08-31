@@ -31,17 +31,18 @@ CREATE TABLE IF NOT EXISTS tag (
 CREATE TABLE IF NOT EXISTS question_tag (
     question_id BIGINT NOT NULL,
     tag_id BIGINT NOT NULL,
-    PRIMARY KEY (question_id, tag_id)
+    PRIMARY KEY (question_id, tag_id),
+    INDEX idx_question_tag_tag (tag_id)
 );
 
 CREATE TABLE IF NOT EXISTS judge_case (
     id BIGINT PRIMARY KEY AUTO_INCREMENT,
     question_id BIGINT NOT NULL,
-    input_text TEXT,
+    input_text TEXT NOT NULL,
     expected_output TEXT,
-    source VARCHAR(16) DEFAULT 'official',
+    source VARCHAR(16) NOT NULL DEFAULT 'official',
     confidence VARCHAR(16) DEFAULT 'official',
-    enabled TINYINT DEFAULT 1,
+    enabled TINYINT NOT NULL DEFAULT 1,
     INDEX idx_judge_case_question (question_id)
 );
 
@@ -55,10 +56,11 @@ CREATE TABLE IF NOT EXISTS reference_solution (
 
 CREATE TABLE IF NOT EXISTS submission (
     id BIGINT PRIMARY KEY AUTO_INCREMENT,
-    user_id BIGINT,
+    user_id BIGINT NOT NULL,
     question_id BIGINT NOT NULL,
     code TEXT,
-    language VARCHAR(16) DEFAULT 'Java',
+    language VARCHAR(16) NOT NULL DEFAULT 'Java',
+    status VARCHAR(16) NOT NULL DEFAULT 'queued',
     verdict VARCHAR(32),
     time_ms BIGINT,
     memory BIGINT,
@@ -66,7 +68,11 @@ CREATE TABLE IF NOT EXISTS submission (
     passed_count INT,
     total_count INT,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    INDEX idx_submission_question (question_id)
+    INDEX idx_submission_question (question_id),
+    INDEX idx_submission_user (user_id),
+    INDEX idx_submission_user_question (user_id, question_id),
+    INDEX idx_submission_status (status),
+    INDEX idx_submission_verdict (verdict)
 );
 
 CREATE TABLE IF NOT EXISTS submission_result (
@@ -118,9 +124,10 @@ CREATE TABLE IF NOT EXISTS question_draft (
     id BIGINT PRIMARY KEY AUTO_INCREMENT,
     user_id BIGINT NOT NULL,
     question_id BIGINT NOT NULL,
+    language VARCHAR(16) NOT NULL DEFAULT 'java',
     code TEXT,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    UNIQUE KEY uk_draft (user_id, question_id)
+    UNIQUE KEY uk_draft_language (user_id, question_id, language)
 );
 
 -- ============ 幂等迁移（sql.init.mode=always 会每次启动重跑 schema.sql） ============
@@ -160,5 +167,85 @@ SET @has_uk := (SELECT COUNT(*) FROM information_schema.STATISTICS
     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'submission_result' AND INDEX_NAME = 'uk_submission_case');
 SET @sql := IF(@has_uk = 0,
     'ALTER TABLE submission_result ADD UNIQUE KEY uk_submission_case (submission_id, judge_case_id)',
+    'SELECT 1');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+-- 4) submission.status：老库从 verdict 拆分出流程状态
+SET @has_status := (SELECT COUNT(*) FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'submission' AND COLUMN_NAME = 'status');
+SET @sql := IF(@has_status = 0,
+    'ALTER TABLE submission ADD COLUMN status VARCHAR(16) NOT NULL DEFAULT ''queued'' AFTER language',
+    'SELECT 1');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+-- 老数据回填：queued/running 保留为 status，其余按终态 done 处理，并清空 verdict 里的流程状态
+UPDATE submission
+SET status = CASE
+        WHEN verdict IN ('queued', 'running') THEN verdict
+        ELSE 'done'
+    END
+WHERE verdict IS NOT NULL AND status = 'queued';
+
+UPDATE submission
+SET verdict = NULL
+WHERE verdict IN ('queued', 'running');
+
+-- 5) 常用索引：老库补索引
+SET @has_idx := (SELECT COUNT(*) FROM information_schema.STATISTICS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'submission' AND INDEX_NAME = 'idx_submission_user');
+SET @sql := IF(@has_idx = 0,
+    'ALTER TABLE submission ADD INDEX idx_submission_user (user_id)',
+    'SELECT 1');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+-- 6) question_draft.language：按用户、题目、语言分别保存草稿
+SET @has_language := (SELECT COUNT(*) FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'question_draft' AND COLUMN_NAME = 'language');
+SET @sql := IF(@has_language = 0,
+    'ALTER TABLE question_draft ADD COLUMN language VARCHAR(16) NOT NULL DEFAULT ''java'' AFTER question_id',
+    'SELECT 1');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+UPDATE question_draft SET language = LOWER(language) WHERE language IS NOT NULL;
+
+SET @has_old_draft_idx := (SELECT COUNT(*) FROM information_schema.STATISTICS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'question_draft' AND INDEX_NAME = 'uk_draft');
+SET @sql := IF(@has_old_draft_idx > 0,
+    'ALTER TABLE question_draft DROP INDEX uk_draft',
+    'SELECT 1');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @has_draft_language_idx := (SELECT COUNT(*) FROM information_schema.STATISTICS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'question_draft' AND INDEX_NAME = 'uk_draft_language');
+SET @sql := IF(@has_draft_language_idx = 0,
+    'ALTER TABLE question_draft ADD UNIQUE KEY uk_draft_language (user_id, question_id, language)',
+    'SELECT 1');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @has_idx := (SELECT COUNT(*) FROM information_schema.STATISTICS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'submission' AND INDEX_NAME = 'idx_submission_user_question');
+SET @sql := IF(@has_idx = 0,
+    'ALTER TABLE submission ADD INDEX idx_submission_user_question (user_id, question_id)',
+    'SELECT 1');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @has_idx := (SELECT COUNT(*) FROM information_schema.STATISTICS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'submission' AND INDEX_NAME = 'idx_submission_status');
+SET @sql := IF(@has_idx = 0,
+    'ALTER TABLE submission ADD INDEX idx_submission_status (status)',
+    'SELECT 1');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @has_idx := (SELECT COUNT(*) FROM information_schema.STATISTICS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'submission' AND INDEX_NAME = 'idx_submission_verdict');
+SET @sql := IF(@has_idx = 0,
+    'ALTER TABLE submission ADD INDEX idx_submission_verdict (verdict)',
+    'SELECT 1');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @has_idx := (SELECT COUNT(*) FROM information_schema.STATISTICS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'question_tag' AND INDEX_NAME = 'idx_question_tag_tag');
+SET @sql := IF(@has_idx = 0,
+    'ALTER TABLE question_tag ADD INDEX idx_question_tag_tag (tag_id)',
     'SELECT 1');
 PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;

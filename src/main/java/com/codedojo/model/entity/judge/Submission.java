@@ -16,6 +16,8 @@ public class Submission {
     private Long questionId;
     private String code;
     private String language;
+    /** queued / running / done */
+    private String status;
     private String verdict;
     private Long timeMs;
     private Long memory;

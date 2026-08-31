@@ -1,6 +1,7 @@
 import { apiFetch } from './client';
 import type {
   Page,
+  FavoriteSummary,
   QuestionDetail,
   QuestionStatus,
   QuestionSummary,
@@ -67,15 +68,17 @@ export function getStats(): Promise<Stats> {
 }
 
 /** 草稿：GET /api/questions/{slug}/draft（返回 code 字符串或 null） */
-export function getDraft(slug: string): Promise<string | null> {
-  return apiFetch<string | null>(`/questions/${encodeURIComponent(slug)}/draft`);
+export function getDraft(slug: string, language = 'java'): Promise<string | null> {
+  return apiFetch<string | null>(
+    `/questions/${encodeURIComponent(slug)}/draft?language=${encodeURIComponent(language)}`,
+  );
 }
 
 /** 草稿：PUT /api/questions/{slug}/draft body { code } */
-export async function saveDraft(slug: string, code: string): Promise<void> {
+export async function saveDraft(slug: string, code: string, language = 'java'): Promise<void> {
   await apiFetch<unknown>(`/questions/${encodeURIComponent(slug)}/draft`, {
     method: 'PUT',
-    body: JSON.stringify({ code }),
+    body: JSON.stringify({ code, language }),
   });
 }
 
@@ -94,6 +97,6 @@ export function toggleFavorite(
 }
 
 /** 收藏列表：GET /api/favorites */
-export function listFavorites(): Promise<QuestionSummary[]> {
-  return apiFetch<QuestionSummary[]>('/favorites');
+export function listFavorites(): Promise<FavoriteSummary[]> {
+  return apiFetch<FavoriteSummary[]>('/favorites');
 }

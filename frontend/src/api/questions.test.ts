@@ -40,7 +40,7 @@ describe('questions api', () => {
     expect(url).toContain('/stats');
   });
 
-  it('saveDraft 用 PUT 发送 {code}', async () => {
+  it('saveDraft 用 PUT 发送代码和语言', async () => {
     fetchMock.mockResolvedValue(
       jsonResponse({ code: 0, data: null, message: 'ok' }),
     );
@@ -48,7 +48,7 @@ describe('questions api', () => {
     const [url, opts] = fetchMock.mock.calls[0];
     expect(url).toContain('/questions/two-sum/draft');
     expect(opts?.method).toBe('PUT');
-    expect(opts?.body).toBe(JSON.stringify({ code: 'class Main {}' }));
+    expect(opts?.body).toBe(JSON.stringify({ code: 'class Main {}', language: 'java' }));
   });
 
   it('getDraft 返回 code 字符串', async () => {

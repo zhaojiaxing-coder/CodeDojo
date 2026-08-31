@@ -10,4 +10,5 @@ public class QuestionQuery {
     private String tag;
     private String search;
     private String status;
+    private String sort = "frequency";
 }

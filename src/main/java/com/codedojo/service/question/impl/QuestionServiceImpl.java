@@ -73,8 +73,8 @@ public class QuestionServiceImpl implements QuestionService {
     public PageResult<QuestionListItem> page(QuestionQuery query, Long userId) {
         int page = query.getPage() == null || query.getPage() < 1 ? 1 : query.getPage();
         int size = query.getSize() == null || query.getSize() < 1 ? 20 : query.getSize();
-        if (size > 100) {
-            size = 100;
+        if (size > 500) {
+            size = 500;
         }
 
         QueryWrapper<Question> qw = new QueryWrapper<>();
@@ -95,7 +95,11 @@ public class QuestionServiceImpl implements QuestionService {
         if (query.getStatus() != null && !query.getStatus().isBlank() && userId != null) {
             applyStatusFilter(qw, query.getStatus().trim(), userId);
         }
-        qw.orderByDesc("frequency").orderByAsc("id");
+        if ("frontendId".equals(query.getSort())) {
+            qw.last("ORDER BY (frontend_id IS NULL), CAST(frontend_id AS UNSIGNED), id");
+        } else {
+            qw.orderByDesc("frequency").orderByAsc("id");
+        }
 
         Page<Question> result = questionMapper.selectPage(new Page<>(page, size), qw);
         List<QuestionListItem> items = toListItems(result.getRecords(), userId);

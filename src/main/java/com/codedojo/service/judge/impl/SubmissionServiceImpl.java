@@ -24,6 +24,7 @@ import com.codedojo.model.entity.question.Question;
 import com.codedojo.model.entity.judge.Submission;
 import com.codedojo.model.entity.judge.SubmissionResult;
 import com.codedojo.model.entity.question.JudgeCase;
+import com.codedojo.model.enums.SubmissionStatus;
 import com.codedojo.model.enums.Verdict;
 import com.codedojo.judgecase.ReplayValidator;
 import com.codedojo.service.question.JudgeCaseService;
@@ -98,14 +99,17 @@ public class SubmissionServiceImpl implements SubmissionService {
 
     @Override
     public Long submit(String slug, String code, Long userId, String language) {
+        if (userId == null) {
+            throw new BizException(ErrorCode.UNAUTHORIZED, "请先登录");
+        }
         Question q = requireQuestion(slug);
         // ① 转换未通过校验的题目禁止判题
         if (!ReplayValidator.CONVERT_OK.equals(q.getConvertStatus())) {
             throw new BizException(ErrorCode.QUESTION_NOT_READY,
                     "题目转换校验未通过，暂不可提交（可在题目管理中对本题执行重新校验）");
         }
-        // ② 语言在入口校验，避免坏任务进队列后在消费者里静默回退
-        languageRegistry.resolve(language);
+        // ② 语言在入口校验，避免坏任务进队列后在消费者里静默回退；统一存标准语言名
+        var resolvedLanguage = languageRegistry.resolve(language);
         // ③ 没有任何可信用例的题目禁止判题（避免空用例被误判为 AC）
         Long trustedCount = judgeCaseMapper.selectCount(JudgeCaseService.trustedCases(q.getId()));
         if (trustedCount == null || trustedCount == 0) {
@@ -115,8 +119,9 @@ public class SubmissionServiceImpl implements SubmissionService {
         s.setUserId(userId);
         s.setQuestionId(q.getId());
         s.setCode(code);
-        s.setLanguage(language);
-        s.setVerdict(JudgeConstants.STATUS_QUEUED);
+        s.setLanguage(resolvedLanguage.name());
+        s.setStatus(JudgeConstants.STATUS_QUEUED);
+        s.setVerdict(null);
         submissionMapper.insert(s);
         judgeProducer.send(s.getId());
         return s.getId();
@@ -138,6 +143,7 @@ public class SubmissionServiceImpl implements SubmissionService {
 
     @Override
     public List<SubmissionVO> listSubmissions(String slug, Long userId) {
+        requireLogin(userId);
         Question q = requireQuestion(slug);
         List<Submission> subs = submissionMapper.selectList(new QueryWrapper<Submission>()
                 .eq("user_id", userId).eq("question_id", q.getId()).orderByDesc("id"));
@@ -150,6 +156,7 @@ public class SubmissionServiceImpl implements SubmissionService {
 
     @Override
     public List<SubmissionVO> listAllSubmissions(Long userId) {
+        requireLogin(userId);
         List<Submission> subs = submissionMapper.selectList(new QueryWrapper<Submission>()
                 .eq("user_id", userId).orderByDesc("id").last("limit 100"));
         List<SubmissionVO> vos = new ArrayList<>();
@@ -158,6 +165,22 @@ public class SubmissionServiceImpl implements SubmissionService {
             vos.add(toVO(s, q == null ? null : q.getSlug(), false));
         }
         return vos;
+    }
+
+    private String resolveStatus(String status, String verdict) {
+        if (SubmissionStatus.isValid(status)) {
+            return status;
+        }
+        if (JudgeConstants.STATUS_QUEUED.equals(verdict) || JudgeConstants.STATUS_RUNNING.equals(verdict)) {
+            return verdict;
+        }
+        return JudgeConstants.STATUS_DONE;
+    }
+
+    private void requireLogin(Long userId) {
+        if (userId == null) {
+            throw new BizException(ErrorCode.UNAUTHORIZED, "请先登录");
+        }
     }
 
     private Question requireQuestion(String slug) {
@@ -173,8 +196,11 @@ public class SubmissionServiceImpl implements SubmissionService {
         vo.setId(s.getId());
         vo.setQuestionId(s.getQuestionId());
         vo.setSlug(slug);
+        // 列表页需要显示题目名称；详情和列表使用同一份题目快照。
+        Question q = questionMapper.selectById(s.getQuestionId());
+        vo.setQuestionTitle(q == null ? null : q.getTitle());
         vo.setVerdict(s.getVerdict());
-        vo.setStatus(SubmissionService.statusOf(s.getVerdict()));
+        vo.setStatus(resolveStatus(s.getStatus(), s.getVerdict()));
         vo.setTimeMs(s.getTimeMs());
         vo.setMemory(s.getMemory());
         vo.setCreatedAt(s.getCreatedAt());

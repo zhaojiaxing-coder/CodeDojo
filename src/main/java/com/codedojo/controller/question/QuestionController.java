@@ -9,6 +9,7 @@ import com.codedojo.model.dto.question.QuestionQuery;
 import com.codedojo.security.LoginUser;
 import com.codedojo.service.question.QuestionDraftService;
 import com.codedojo.service.question.QuestionService;
+import jakarta.validation.Valid;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -53,15 +54,16 @@ public class QuestionController {
 
     @GetMapping("/{slug}/draft")
     public Result<String> getDraft(@PathVariable String slug,
+                                   @RequestParam(required = false) String language,
                                    @AuthenticationPrincipal LoginUser user) {
-        return Result.ok(questionDraftService.getDraft(slug, user == null ? null : user.getId()));
+        return Result.ok(questionDraftService.getDraft(slug, user == null ? null : user.getId(), language));
     }
 
     @PutMapping("/{slug}/draft")
     public Result<Void> saveDraft(@PathVariable String slug,
-                                  @RequestBody DraftRequest req,
+                                  @Valid @RequestBody DraftRequest req,
                                   @AuthenticationPrincipal LoginUser user) {
-        questionDraftService.saveDraft(slug, user == null ? null : user.getId(), req.getCode());
+        questionDraftService.saveDraft(slug, user == null ? null : user.getId(), req.getCode(), req.getLanguage());
         return Result.ok(null);
     }
 }

@@ -31,6 +31,19 @@ export interface QuestionSummary {
   tags: string[];
 }
 
+export interface FavoriteSummary {
+  id: number;
+  questionId: number;
+  frontendId?: string;
+  slug: string;
+  title: string;
+  difficulty: Difficulty;
+  frequency: number;
+  status: QuestionStatus;
+  favorite: boolean;
+  tags: string[];
+}
+
 export interface Page<T> {
   records: T[];
   total: number;

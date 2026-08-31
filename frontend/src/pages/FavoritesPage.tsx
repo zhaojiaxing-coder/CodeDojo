@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { listFavorites, toggleFavorite } from '../api/questions';
-import type { QuestionSummary } from '../api/types';
+import type { FavoriteSummary } from '../api/types';
 import DifficultyBadge from '../components/DifficultyBadge';
 import StatusBadge from '../components/StatusBadge';
 import StarButton from '../components/StarButton';
@@ -9,7 +9,7 @@ import { useToast } from '../components/Toast';
 
 export default function FavoritesPage() {
   const { push } = useToast();
-  const [rows, setRows] = useState<QuestionSummary[]>([]);
+  const [rows, setRows] = useState<FavoriteSummary[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -29,10 +29,10 @@ export default function FavoritesPage() {
     };
   }, [push]);
 
-  async function handleToggleFav(q: QuestionSummary) {
+  async function handleToggleFav(q: FavoriteSummary) {
     try {
-      await toggleFavorite(q.id);
-      setRows((prev) => prev.filter((x) => x.id !== q.id));
+      await toggleFavorite(q.questionId);
+      setRows((prev) => prev.filter((x) => x.questionId !== q.questionId));
     } catch (err) {
       push(err instanceof Error ? err.message : '操作失败', 'error');
     }

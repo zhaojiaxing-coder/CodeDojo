@@ -79,7 +79,7 @@ export default function ProblemDetailPage() {
         let initialCode = q.mainTemplate ?? '';
         let hasDraft = false;
         try {
-          const draft = await getDraft(slug);
+          const draft = await getDraft(slug, 'java');
           if (!cancelled && draft != null) {
             initialCode = draft;
             hasDraft = true;
@@ -131,7 +131,7 @@ export default function ProblemDetailPage() {
     const timer = window.setTimeout(async () => {
       setSavingDraft(true);
       try {
-        await saveDraft(slug, code);
+        await saveDraft(slug, code, language);
         lastSavedRef.current = code;
       } catch {
         /* 自动保存失败静默，下次编辑时重试 */
@@ -140,7 +140,7 @@ export default function ProblemDetailPage() {
       }
     }, 1500);
     return () => window.clearTimeout(timer);
-  }, [code, draftReady, slug, question]);
+  }, [code, draftReady, slug, question, language]);
 
   // 加载该题提交历史
   useEffect(() => {
@@ -188,12 +188,19 @@ export default function ProblemDetailPage() {
   function handleLanguageChange(next: Language) {
     if (next === language) return;
     const mainTemplate = question?.mainTemplate ?? '';
+    let cancelled = false;
     const nextTemplate = templateFor(next, mainTemplate, langTemplates);
-    // 切换语言时直接加载对应语言模板，避免编辑器还停留在上一份代码
+    setLanguage(next);
     setCode(nextTemplate);
     lastSavedRef.current = nextTemplate;
     modifiedRef.current = false;
-    setLanguage(next);
+    void getDraft(slug, next).then((draft) => {
+      if (!cancelled && draft != null) {
+        setCode(draft);
+        lastSavedRef.current = draft;
+        modifiedRef.current = true;
+      }
+    }).catch(() => undefined);
   }
 
   async function handleRun() {
