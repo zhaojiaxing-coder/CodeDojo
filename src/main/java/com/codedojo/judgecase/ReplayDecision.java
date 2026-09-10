@@ -38,7 +38,7 @@ public record ReplayDecision(boolean converted, String convertStatus, String rea
 
     public static ReplayDecision failed(Verdict verdict) {
         return new ReplayDecision(false, CONVERT_BROKEN,
-                "起步模板未能通过全部官方用例（" + verdict + "）");
+                "起步模板未能通过全部官方用例（" + (verdict == null ? "判题未产出结果" : verdict.name()) + "）");
     }
 
     /** 把三件事实折叠成判定；未知/缺省的组合一律按「不能判为通过」处理。 */

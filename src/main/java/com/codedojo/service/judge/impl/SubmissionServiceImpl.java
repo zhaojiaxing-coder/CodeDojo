@@ -24,6 +24,7 @@ import com.codedojo.model.entity.question.Question;
 import com.codedojo.model.entity.judge.Submission;
 import com.codedojo.model.entity.judge.SubmissionResult;
 import com.codedojo.model.entity.question.JudgeCase;
+import com.codedojo.model.enums.FailureReason;
 import com.codedojo.model.enums.SubmissionStatus;
 import com.codedojo.model.enums.Verdict;
 import com.codedojo.judgecase.ReplayDecision;
@@ -69,8 +70,7 @@ public class SubmissionServiceImpl implements SubmissionService {
         RunReport report = judgeEngine.run(languageRegistry.resolve(language), code, input == null ? "" : input);
         // 单输入调试没有期望输出可比对，跑通只能说明「跑通了」，因此是 "OK" 而非 Verdict.AC。
         // 前端对应类型 RunVerdict = 'OK' | Verdict（frontend/src/api/types.ts）。
-        String verdict = report.getVerdict() == Verdict.AC ? "OK" : report.getVerdict().name();
-        return new RunResult(verdict, report.getStdout(), report.getStderr(), report.getTimeMs(), List.of());
+        return new RunResult(report.displayVerdict(), report.stdout(), report.stderr(), report.timeMs(), List.of());
     }
 
     @Override
@@ -80,7 +80,7 @@ public class SubmissionServiceImpl implements SubmissionService {
                 .eq("question_id", q.getId()).eq("source", "official").eq("enabled", 1).orderByAsc("id"));
         if (cases.isEmpty()) {
             // 不再静默降级为单输入模式：明确返回「暂无官方示例」
-            return new RunResult(Verdict.NO_TEST_CASE.name(), "", "该题目暂无官方示例用例", 0, List.of());
+            return new RunResult(FailureReason.NO_TEST_CASE.name(), "", "该题目暂无官方示例用例", 0, List.of());
         }
         List<CaseInput> inputs = cases.stream()
                 .map(c -> new CaseInput(c.getId(), c.getInputText(), c.getExpectedOutput())).toList();
@@ -88,7 +88,7 @@ public class SubmissionServiceImpl implements SubmissionService {
         Map<Long, JudgeCase> caseById = cases.stream()
                 .collect(Collectors.toMap(JudgeCase::getId, Function.identity()));
         List<RunCaseResult> caseResults = new ArrayList<>();
-        List<CaseResult> results = report.getCases();
+        List<CaseResult> results = report.cases();
         for (CaseResult cr : results) {
             JudgeCase tc = caseById.get(cr.getJudgeCaseId());
             if (tc == null) {
@@ -99,12 +99,12 @@ public class SubmissionServiceImpl implements SubmissionService {
                     cr.getActualOutput(), cr.getVerdict().name()));
         }
         RunResult rr = new RunResult();
-        rr.setVerdict(report.getVerdict().name());
+        rr.setVerdict(report.verdict() == null ? report.failureReason().name() : report.verdict().name());
         rr.setTimeMs(results.stream().mapToLong(CaseResult::getTimeMs).max().orElse(0));
         rr.setCases(caseResults);
         // 编译错误文本必须随 official 模式一起下发：原先这里不 setStderr，
         // 前端只拿到 verdict=CE 而拿不到任何编译信息，用户只看到一句红色「编译错误」。
-        rr.setStderr(report.getCompileError());
+        rr.setStderr(report.compileError());
         return rr;
     }
 
@@ -178,14 +178,12 @@ public class SubmissionServiceImpl implements SubmissionService {
         return vos;
     }
 
-    private String resolveStatus(String status, String verdict) {
-        if (SubmissionStatus.isValid(status)) {
-            return status;
-        }
-        if (JudgeConstants.STATUS_QUEUED.equals(verdict) || JudgeConstants.STATUS_RUNNING.equals(verdict)) {
-            return verdict;
-        }
-        return JudgeConstants.STATUS_DONE;
+    /**
+     * 状态只由 status 列决定。改造前这里会在 status 不合法时回落到 verdict 去猜
+     * 「是不是还在排队」，那是把状态与结果塞进同一个字段的后果；现在不再猜。
+     */
+    private String resolveStatus(String status) {
+        return SubmissionStatus.isValid(status) ? status : JudgeConstants.STATUS_DONE;
     }
 
     private void requireLogin(Long userId) {
@@ -210,10 +208,13 @@ public class SubmissionServiceImpl implements SubmissionService {
         // 列表页需要显示题目名称；详情和列表使用同一份题目快照。
         Question q = questionMapper.selectById(s.getQuestionId());
         vo.setQuestionTitle(q == null ? null : q.getTitle());
-        vo.setVerdict(s.getVerdict());
-        vo.setStatus(resolveStatus(s.getStatus(), s.getVerdict()));
+        // wire 兼容：平台侧失败时 verdict 回落到 failureReason，现有前端（把这两种取值
+        // 都认识成 Verdict 的显示逻辑）不用改就能继续显示；新代码请读 failureReason。
+        vo.setVerdict(s.getVerdict() != null ? s.getVerdict()
+                : (s.getFailureReason() == null ? null : s.getFailureReason()));
+        vo.setFailureReason(s.getFailureReason());
+        vo.setStatus(resolveStatus(s.getStatus()));
         vo.setTimeMs(s.getTimeMs());
-        vo.setMemory(s.getMemory());
         vo.setCreatedAt(s.getCreatedAt());
         vo.setCompileError(s.getCompileError());
         if (withResults) {

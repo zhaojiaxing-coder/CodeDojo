@@ -18,9 +18,11 @@ public class Submission {
     private String language;
     /** queued / running / done */
     private String status;
+    /** 用户代码的结果（平台侧失败时为 null），与 failureReason 互斥 */
     private String verdict;
+    /** 平台侧没能产出结果的原因（正常判题时为 null） */
+    private String failureReason;
     private Long timeMs;
-    private Long memory;
     private String compileError;
     private Integer passedCount;
     private Integer totalCount;

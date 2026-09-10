@@ -56,13 +56,12 @@ class ReplayDecisionTest {
     }
 
     @Test
-    @DisplayName("平台侧错误（NO_TEST_CASE / SYSTEM_ERROR）绝不能被当成通过")
-    void platformErrorsAreNeverOk() {
-        for (Verdict v : new Verdict[]{Verdict.NO_TEST_CASE, Verdict.SYSTEM_ERROR, Verdict.CONVERT_BROKEN}) {
-            ReplayDecision d = ReplayDecision.of(true, true, v);
+    @DisplayName("判题没产出结果（verdict 为 null）绝不能被当成通过")
+    void missingVerdictIsNeverOk() {
+        ReplayDecision d = ReplayDecision.of(true, true, null);
 
-            assertThat(d.converted()).as("verdict=%s", v).isFalse();
-            assertThat(d.convertStatus()).as("verdict=%s", v).isEqualTo(ReplayDecision.CONVERT_BROKEN);
-        }
+        assertThat(d.converted()).isFalse();
+        assertThat(d.convertStatus()).isEqualTo(ReplayDecision.CONVERT_BROKEN);
+        assertThat(d.reason()).contains("未产出结果");
     }
 }

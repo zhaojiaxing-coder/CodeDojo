@@ -56,7 +56,7 @@ public class JudgeResultWriter {
             return;
         }
 
-        List<CaseResult> caseResults = report.getCases();
+        List<CaseResult> caseResults = report.cases();
         Map<Long, JudgeCase> caseById = cases.stream()
                 .collect(Collectors.toMap(JudgeCase::getId, Function.identity()));
         int passed = 0;
@@ -80,7 +80,8 @@ public class JudgeResultWriter {
                 // 唯一索引兜底：并发下另一消费者已写入同一明细，放弃本次写入
                 log.warn("duplicate submission_result ignored: submission={} case={}", s.getId(), caseId);
                 s.setStatus(JudgeConstants.STATUS_DONE);
-                s.setVerdict(report.getVerdict().name());
+                s.setVerdict(report.verdict() == null ? null : report.verdict().name());
+                s.setFailureReason(report.failureReason() == null ? null : report.failureReason().name());
                 submissionMapper.updateById(s);
                 return;
             }
@@ -91,13 +92,17 @@ public class JudgeResultWriter {
 
         long maxMs = caseResults.stream().mapToLong(CaseResult::getTimeMs).max().orElse(0);
         s.setStatus(JudgeConstants.STATUS_DONE);
-        s.setVerdict(report.getVerdict().name());
+        s.setVerdict(report.verdict() == null ? null : report.verdict().name());
+        s.setFailureReason(report.failureReason() == null ? null : report.failureReason().name());
         s.setTimeMs(maxMs);
-        s.setCompileError(report.getCompileError());
+        s.setCompileError(report.compileError());
         s.setPassedCount(passed);
         s.setTotalCount(cases.size());
         submissionMapper.updateById(s);
-        updateQuestionStatus(s.getUserId(), s.getQuestionId(), s.getId(), report.getVerdict());
+        if (report.verdict() != null) {
+            // 只有「用户代码跑了」才谈得上做题状态；平台侧没跑成不该把题标成 tried
+            updateQuestionStatus(s.getUserId(), s.getQuestionId(), s.getId(), report.verdict());
+        }
     }
 
     private void updateQuestionStatus(Long userId, Long questionId, Long submissionId, Verdict verdict) {

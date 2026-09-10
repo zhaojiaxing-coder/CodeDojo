@@ -41,7 +41,7 @@ class JudgeResultWriterUnitTest {
     @Test
     void rejectsResultWithoutCaseIdentity() {
         Submission s = newSubmission();
-        JudgeReport report = new JudgeReport(Verdict.AC,
+        JudgeReport report = JudgeReport.graded(Verdict.AC,
                 List.of(new CaseResult(null, Verdict.AC, "3", 5)), null);
 
         assertThatThrownBy(() -> writer.persist(s, report, List.of(caseWithId(9L))))
@@ -52,7 +52,7 @@ class JudgeResultWriterUnitTest {
     @Test
     void rejectsResultWhoseCaseIsNotAmongTheCases() {
         Submission s = newSubmission();
-        JudgeReport report = new JudgeReport(Verdict.AC,
+        JudgeReport report = JudgeReport.graded(Verdict.AC,
                 List.of(new CaseResult(404L, Verdict.AC, "3", 5)), null);
 
         assertThatThrownBy(() -> writer.persist(s, report, List.of(caseWithId(9L))))
@@ -63,7 +63,7 @@ class JudgeResultWriterUnitTest {
     @Test
     void writesEachResultUnderItsOwnCaseId() {
         Submission s = newSubmission();
-        JudgeReport report = new JudgeReport(Verdict.WA, List.of(
+        JudgeReport report = JudgeReport.graded(Verdict.WA, List.of(
                 new CaseResult(11L, Verdict.AC, "3", 5),
                 new CaseResult(22L, Verdict.WA, "0", 6)), null);
 

@@ -85,7 +85,7 @@ public class ReAuditPlanner {
             return ReplayDecision.missingTemplate();
         }
         JudgeReport report = judgeEngine.judge(javaLanguage, template, inputsOf(officials));
-        return ReplayDecision.of(true, true, report.getVerdict());
+        return ReplayDecision.of(true, true, report.verdict());
     }
 
     /** 参考解锚定：必须全部官方示例 AC；没有任何官方示例时全部视为锚定（沿用旧行为）。 */
@@ -100,7 +100,7 @@ public class ReAuditPlanner {
                 anchored.add(ref);
                 continue;
             }
-            if (judgeEngine.judge(javaLanguage, ref.getCode(), officialInputs).getVerdict() == Verdict.AC) {
+            if (judgeEngine.judge(javaLanguage, ref.getCode(), officialInputs).verdict() == Verdict.AC) {
                 anchored.add(ref);
             }
         }
@@ -112,8 +112,8 @@ public class ReAuditPlanner {
         if (anchored.size() >= 2) {
             for (ReferenceSolution ref : anchored) {
                 RunReport run = judgeEngine.run(javaLanguage, ref.getCode(), tc.getInputText());
-                runs.add(run.getVerdict() == Verdict.AC
-                        ? ConsensusDecision.ReferenceRun.ok(OutputNormalizer.normalize(run.getStdout()))
+                runs.add(run.verdict() == Verdict.AC
+                        ? ConsensusDecision.ReferenceRun.ok(OutputNormalizer.normalize(run.stdout()))
                         : ConsensusDecision.ReferenceRun.failed());
             }
         }

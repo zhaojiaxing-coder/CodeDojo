@@ -13,6 +13,7 @@ import com.codedojo.mapper.SubmissionMapper;
 import com.codedojo.model.entity.judge.Submission;
 import com.codedojo.model.entity.question.JudgeCase;
 import com.codedojo.model.entity.question.Question;
+import com.codedojo.model.enums.FailureReason;
 import com.codedojo.model.enums.SubmissionStatus;
 import com.codedojo.model.enums.Verdict;
 import com.codedojo.service.judge.impl.JudgeResultWriter;
@@ -65,13 +66,13 @@ public class JudgeTaskProcessor {
         try {
             Question q = questionMapper.selectById(s.getQuestionId());
             if (q == null || !ReplayDecision.CONVERT_OK.equals(q.getConvertStatus())) {
-                finishWithoutCases(s, Verdict.CONVERT_BROKEN);
+                finishWithoutCases(s, FailureReason.CONVERT_BROKEN);
                 return;
             }
             List<JudgeCase> cases = judgeCaseMapper.selectList(
                     JudgeCaseService.trustedCases(s.getQuestionId()));
             if (cases.isEmpty()) {
-                finishWithoutCases(s, Verdict.NO_TEST_CASE);
+                finishWithoutCases(s, FailureReason.NO_TEST_CASE);
                 return;
             }
             List<CaseInput> inputs = cases.stream()
@@ -86,7 +87,8 @@ public class JudgeTaskProcessor {
             if (!persisted) {
                 log.error("judge failed: submissionId={}", submissionId, e);
                 s.setStatus(JudgeConstants.STATUS_DONE);
-                s.setVerdict(Verdict.SYSTEM_ERROR.name());
+                s.setVerdict(null);
+                s.setFailureReason(FailureReason.SYSTEM_ERROR.name());
                 submissionMapper.updateById(s);
             } else {
                 log.error("cache evict failed after judge: submissionId={}", submissionId, e);
@@ -94,20 +96,23 @@ public class JudgeTaskProcessor {
         }
     }
 
-    private void finishWithoutCases(Submission s, Verdict verdict) {
+    /** 平台侧没跑成：只写 failure_reason，verdict 保持为空（两者互斥）。 */
+    private void finishWithoutCases(Submission s, FailureReason reason) {
         s.setStatus(JudgeConstants.STATUS_DONE);
-        s.setVerdict(verdict.name());
+        s.setVerdict(null);
+        s.setFailureReason(reason.name());
         submissionMapper.updateById(s);
     }
 
+    /**
+     * 终态只由 status 决定。改造前 status 不合法时会退回去看 verdict 是不是 queued/running，
+     * 那是「同一件事两个字段各说一遍」的产物；现在 status 是唯一来源。
+     */
     private boolean isTerminal(Submission s) {
-        if (SubmissionStatus.isValid(s.getStatus())) {
-            return !JudgeConstants.STATUS_QUEUED.equals(s.getStatus())
-                    && !JudgeConstants.STATUS_RUNNING.equals(s.getStatus());
+        if (!SubmissionStatus.isValid(s.getStatus())) {
+            return false;
         }
-        String verdict = s.getVerdict();
-        return verdict != null
-                && !JudgeConstants.STATUS_QUEUED.equals(verdict)
-                && !JudgeConstants.STATUS_RUNNING.equals(verdict);
+        return !JudgeConstants.STATUS_QUEUED.equals(s.getStatus())
+                && !JudgeConstants.STATUS_RUNNING.equals(s.getStatus());
     }
 }

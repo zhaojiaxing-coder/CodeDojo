@@ -204,7 +204,10 @@ class SubmitEndToEndTest {
         Submission after = submissionMapper.selectById(s.getId());
         assertThat(after.getStatus()).isEqualTo(JudgeConstants.STATUS_DONE);
         assertThat(after.getVerdict())
-                .as("现状：平台侧原因塞在 verdict 列里——Phase 2 拆到 failure_reason")
+                .as("平台侧失败时 verdict 必须为空：verdict 只装用户代码的结果")
+                .isNull();
+        assertThat(after.getFailureReason())
+                .as("平台侧原因走独立列")
                 .isEqualTo("NO_TEST_CASE");
         assertThat(questionStatusOf(q.getId()))
                 .as("没有跑过用户代码，就不该产生「尝试过」的记录")

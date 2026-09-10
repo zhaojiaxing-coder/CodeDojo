@@ -9,6 +9,7 @@ import com.codedojo.judge.model.JudgeReport;
 import com.codedojo.judge.model.OutputNormalizer;
 import com.codedojo.judge.model.RunReport;
 import com.codedojo.model.dto.judge.CaseResult;
+import com.codedojo.model.enums.FailureReason;
 import com.codedojo.model.enums.Verdict;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
@@ -44,7 +45,7 @@ public class JudgeEngine {
         Timer.Sample sample = Timer.start(meterRegistry);
         JudgeReport report = doJudge(lang, code, cases);
         sample.stop(Timer.builder("judge.duration").description("judge engine total time").register(meterRegistry));
-        meterRegistry.counter("judge.verdict", "verdict", report.getVerdict().name()).increment();
+        meterRegistry.counter("judge.verdict", "verdict", report.outcomeLabel()).increment();
         return report;
     }
 
@@ -57,13 +58,14 @@ public class JudgeEngine {
             ExecutionResult compile = executor.execute(new ExecutionRequest(
                     dir, lang.compileCommand(lang.sourceFileName()), "", 10000, 1024 * 1024));
             if (compile.getExitCode() != 0) {
-                return new JudgeReport(Verdict.CE, List.of(), compile.getStderr());
+                return JudgeReport.graded(Verdict.CE, List.of(), compile.getStderr());
             }
 
             List<CaseResult> results = new ArrayList<>();
             if (cases == null || cases.isEmpty()) {
-                // 空测试集不允许判为 AC：没有可信用例时给出独立状态，由上层决定拒绝或补用例。
-                return new JudgeReport(Verdict.NO_TEST_CASE, results, null);
+                // 空测试集不允许判为 AC：这不是「用户代码的结果」，而是平台侧没跑成，
+                // 因此走 failureReason 而不是 verdict（上层本来也会在提交入口拦掉这种题）。
+                return JudgeReport.failure(FailureReason.NO_TEST_CASE, "该题没有可信用例，未执行任何代码");
             }
             for (CaseInput c : cases) {
                 long t0 = System.currentTimeMillis();
@@ -73,12 +75,12 @@ public class JudgeEngine {
                 Verdict v = classify(r, c.getExpected());
                 results.add(new CaseResult(c.getJudgeCaseId(), v, r.getStdout(), ms));
                 if (v != Verdict.AC) {
-                    return new JudgeReport(v, results, null);
+                    return JudgeReport.graded(v, results, null);
                 }
             }
-            return new JudgeReport(Verdict.AC, results, null);
+            return JudgeReport.graded(Verdict.AC, results, null);
         } catch (IOException e) {
-            return new JudgeReport(Verdict.SYSTEM_ERROR, List.of(), e.getMessage());
+            return JudgeReport.failure(FailureReason.SYSTEM_ERROR, e.getMessage());
         } finally {
             deleteDir(Path.of(dir));
         }
@@ -97,16 +99,16 @@ public class JudgeEngine {
             ExecutionResult compile = executor.execute(new ExecutionRequest(
                     dir, lang.compileCommand(lang.sourceFileName()), "", 10000, 1024 * 1024));
             if (compile.getExitCode() != 0) {
-                return new RunReport(Verdict.CE, "", compile.getStderr(), 0);
+                return RunReport.ran(Verdict.CE, "", compile.getStderr(), 0);
             }
 
             long t0 = System.currentTimeMillis();
             ExecutionResult r = executor.execute(new ExecutionRequest(
                     dir, lang.runCommand("Main"), input, 5000, 10 * 1024 * 1024));
             long ms = System.currentTimeMillis() - t0;
-            return new RunReport(classifyRun(r), r.getStdout(), r.getStderr(), ms);
+            return RunReport.ran(classifyRun(r), r.getStdout(), r.getStderr(), ms);
         } catch (IOException e) {
-            return new RunReport(Verdict.SYSTEM_ERROR, "", e.getMessage(), 0);
+            return RunReport.failure(FailureReason.SYSTEM_ERROR, e.getMessage());
         } finally {
             deleteDir(Path.of(dir));
         }
@@ -127,7 +129,8 @@ public class JudgeEngine {
             return Verdict.TLE;
         }
         if (r.isOutputTruncated()) {
-            return Verdict.MLE;
+            // 输出超限不是内存超限：此前一律报 MLE，会把用户往错误的方向引导
+            return Verdict.OLE;
         }
         if (r.getExitCode() != 0) {
             return Verdict.RE;
@@ -140,7 +143,7 @@ public class JudgeEngine {
             return Verdict.TLE;
         }
         if (r.isOutputTruncated()) {
-            return Verdict.MLE;
+            return Verdict.OLE;
         }
         if (r.getExitCode() != 0) {
             return Verdict.RE;
