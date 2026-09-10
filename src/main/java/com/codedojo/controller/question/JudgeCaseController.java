@@ -27,10 +27,13 @@ public class JudgeCaseController {
         this.judgeCaseService = judgeCaseService;
     }
 
+    /**
+     * 普通用户只拿得到题目自带的官方示例；隐藏用例（consensus/approved）与审核字段仅管理员可见。
+     */
     @GetMapping("/api/questions/{slug}/judge-cases")
     public Result<List<JudgeCaseVO>> list(@PathVariable String slug,
                                           @AuthenticationPrincipal LoginUser user) {
-        return Result.ok(judgeCaseService.list(slug));
+        return Result.ok(judgeCaseService.list(slug, user != null && user.isAdmin()));
     }
 
     /**

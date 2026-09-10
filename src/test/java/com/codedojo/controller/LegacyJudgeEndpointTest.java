@@ -1,0 +1,60 @@
+package com.codedojo.controller;
+
+import com.codedojo.mapper.AppUserMapper;
+import com.codedojo.model.entity.auth.AppUser;
+import com.codedojo.security.JwtUtil;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+/**
+ * BUG-005：旧的同步判题入口 /api/judge 无参数校验、无限流、占用 Web 线程，
+ * 且前端从未调用过（已由 /run 与 /submit 覆盖），因此该接口应当下线。
+ */
+@SpringBootTest
+@AutoConfigureMockMvc
+class LegacyJudgeEndpointTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+    @Autowired
+    private JwtUtil jwtUtil;
+    @Autowired
+    private AppUserMapper appUserMapper;
+
+    private Long userId;
+    private String token;
+
+    @BeforeEach
+    void setUp() {
+        AppUser u = new AppUser();
+        u.setUsername("legacy_user");
+        u.setPasswordHash("x");
+        u.setRole("USER");
+        appUserMapper.insert(u);
+        userId = u.getId();
+        token = jwtUtil.generate(userId, u.getUsername(), "USER");
+    }
+
+    @AfterEach
+    void cleanup() {
+        appUserMapper.deleteById(userId);
+    }
+
+    @Test
+    void legacySyncEndpointIsGone() throws Exception {
+        mockMvc.perform(post("/api/judge")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"questionSlug\":\"whatever\",\"code\":\"\",\"language\":\"Java\"}"))
+                .andExpect(status().isNotFound());
+    }
+}

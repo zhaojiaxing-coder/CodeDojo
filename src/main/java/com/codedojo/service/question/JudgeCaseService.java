@@ -20,7 +20,11 @@ public interface JudgeCaseService {
     /** 管理员驳回的手动用例。 */
     String CONFIDENCE_REJECTED = "rejected";
 
-    List<JudgeCaseVO> list(String slug);
+    /**
+     * 用例列表：普通用户只看题目自带的官方示例（隐藏用例与审核字段不下发），
+     * 管理员传 includeHidden=true 看全量。
+     */
+    List<JudgeCaseVO> list(String slug, boolean includeHidden);
 
     JudgeCaseVO add(String slug, JudgeCaseRequest req);
 
@@ -43,5 +47,15 @@ public interface JudgeCaseService {
                 .and(w -> w.eq("source", SOURCE_OFFICIAL)
                         .or()
                         .in("confidence", List.of("consensus", CONFIDENCE_APPROVED)));
+    }
+
+    /**
+     * 公开用例查询条件：仅题目自带的官方示例。
+     * 只给展示用的读接口（题目详情 examples、用例列表），判题请用 {@link #trustedCases}。
+     */
+    static QueryWrapper<JudgeCase> publicCases(Long questionId) {
+        return new QueryWrapper<JudgeCase>()
+                .eq("question_id", questionId)
+                .eq("source", SOURCE_OFFICIAL);
     }
 }

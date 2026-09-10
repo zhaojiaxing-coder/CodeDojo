@@ -44,4 +44,21 @@ class ProcessExecutorTest {
                 "hi", 5000, 1024 * 1024));
         assertThat(r.getStdout()).contains("got:hi");
     }
+
+    /**
+     * BUG-011：一段不换行的超大输出必须在达到上限时立即截断。
+     * 按行读取（readLine）会把整行先读进内存，既撑大堆，又在截断时丢掉全部内容。
+     */
+    @Test
+    void truncatesSingleHugeLineWithoutNewline() {
+        long max = 1024 * 1024;
+        ExecutionResult r = executor.execute(new ExecutionRequest(
+                dir.toString(),
+                new String[]{"sh", "-c", "head -c 4000000 /dev/zero | tr '\\0' 'a'"},
+                "", 10000, max));
+
+        assertThat(r.isOutputTruncated()).isTrue();
+        assertThat(r.getStdout().length()).isGreaterThan((int) max - 4);
+        assertThat(r.getStdout().length()).isLessThanOrEqualTo((int) max);
+    }
 }

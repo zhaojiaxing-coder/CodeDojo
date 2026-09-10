@@ -13,3 +13,7 @@ spring:
       - org.springframework.boot.autoconfigure.data.redis.RedisRepositoriesAutoConfiguration
   cache:
     type: simple
+
+jwt:
+  # 仅本地开发用的固定密钥（写着 do-not-use-in-prod）；部署走 JWT_SECRET 环境变量。
+  secret: ${JWT_SECRET:codedojo-local-dev-only-secret-key-do-not-use-in-prod}

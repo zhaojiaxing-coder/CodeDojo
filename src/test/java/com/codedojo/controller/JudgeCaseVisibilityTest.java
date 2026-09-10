@@ -1,0 +1,162 @@
+package com.codedojo.controller;
+
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.codedojo.mapper.AppUserMapper;
+import com.codedojo.mapper.JudgeCaseMapper;
+import com.codedojo.mapper.QuestionMapper;
+import com.codedojo.model.entity.auth.AppUser;
+import com.codedojo.model.entity.question.JudgeCase;
+import com.codedojo.model.entity.question.Question;
+import com.codedojo.security.JwtUtil;
+import com.codedojo.service.question.JudgeCaseService;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.web.servlet.MockMvc;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+/**
+ * BUG-002：普通用户不得拿到隐藏判题用例（consensus / 待审核）的输入与期望输出，
+ * 否则可以针对隐藏数据写特判代码。
+ */
+@SpringBootTest
+@AutoConfigureMockMvc
+class JudgeCaseVisibilityTest {
+
+    private static final String SLUG = "visibility-test";
+    private static final String OFFICIAL_INPUT = "1 2";
+    private static final String HIDDEN_INPUT = "99 100";
+    private static final String PENDING_INPUT = "7 8";
+
+    @Autowired
+    private MockMvc mockMvc;
+    @Autowired
+    private JwtUtil jwtUtil;
+    @Autowired
+    private AppUserMapper appUserMapper;
+    @Autowired
+    private QuestionMapper questionMapper;
+    @Autowired
+    private JudgeCaseMapper judgeCaseMapper;
+
+    private Long questionId;
+    private Long normalUserId;
+    private Long adminUserId;
+    private String normalToken;
+    private String adminToken;
+
+    @BeforeEach
+    void setUp() {
+        AppUser normal = new AppUser();
+        normal.setUsername("visibility_user");
+        normal.setPasswordHash("x");
+        normal.setRole("USER");
+        appUserMapper.insert(normal);
+        normalUserId = normal.getId();
+        normalToken = jwtUtil.generate(normalUserId, normal.getUsername(), "USER");
+
+        AppUser admin = new AppUser();
+        admin.setUsername("visibility_admin");
+        admin.setPasswordHash("x");
+        admin.setRole("ADMIN");
+        appUserMapper.insert(admin);
+        adminUserId = admin.getId();
+        adminToken = jwtUtil.generate(adminUserId, admin.getUsername(), "ADMIN");
+
+        Question q = new Question();
+        q.setSlug(SLUG);
+        q.setTitle("Visibility Test");
+        q.setDifficulty(1);
+        q.setContentHtml("<p>content</p>");
+        q.setConvertStatus("ok");
+        questionMapper.insert(q);
+        questionId = q.getId();
+
+        insertCase(OFFICIAL_INPUT, "3", "official", "official", 1);
+        insertCase(HIDDEN_INPUT, "199", "ai", "consensus", 1);
+        insertCase(PENDING_INPUT, "15", "manual", "pending", 0);
+    }
+
+    @AfterEach
+    void cleanup() {
+        judgeCaseMapper.delete(new QueryWrapper<JudgeCase>().eq("question_id", questionId));
+        questionMapper.deleteById(questionId);
+        appUserMapper.deleteById(normalUserId);
+        appUserMapper.deleteById(adminUserId);
+    }
+
+    private void insertCase(String input, String expected, String source, String confidence, int enabled) {
+        JudgeCase c = new JudgeCase();
+        c.setQuestionId(questionId);
+        c.setInputText(input);
+        c.setExpectedOutput(expected);
+        c.setSource(source);
+        c.setConfidence(confidence);
+        c.setEnabled(enabled);
+        judgeCaseMapper.insert(c);
+    }
+
+    @Test
+    void normalUserOnlySeesOfficialCases() throws Exception {
+        String body = mockMvc.perform(get("/api/questions/" + SLUG + "/judge-cases")
+                        .header("Authorization", "Bearer " + normalToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].inputText").value(OFFICIAL_INPUT))
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(body).doesNotContain(HIDDEN_INPUT).doesNotContain("199");
+        assertThat(body).doesNotContain(PENDING_INPUT);
+    }
+
+    @Test
+    void normalUserDoesNotReceiveAuditFields() throws Exception {
+        String body = mockMvc.perform(get("/api/questions/" + SLUG + "/judge-cases")
+                        .header("Authorization", "Bearer " + normalToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].confidence").doesNotExist())
+                .andExpect(jsonPath("$.data[0].enabled").doesNotExist())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(body).doesNotContain("consensus");
+    }
+
+    @Test
+    void adminSeesEveryCaseWithAuditFields() throws Exception {
+        mockMvc.perform(get("/api/questions/" + SLUG + "/judge-cases")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(3))
+                .andExpect(jsonPath("$.data[0].confidence").value("official"))
+                .andExpect(jsonPath("$.data[1].confidence").value("consensus"))
+                .andExpect(jsonPath("$.data[1].enabled").value(1));
+    }
+
+    @Test
+    void questionDetailExamplesOnlyExposeOfficialCases() throws Exception {
+        String body = mockMvc.perform(get("/api/questions/" + SLUG)
+                        .header("Authorization", "Bearer " + normalToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.examples.length()").value(1))
+                .andExpect(jsonPath("$.data.examples[0].input").value(OFFICIAL_INPUT))
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(body).doesNotContain(HIDDEN_INPUT);
+    }
+
+    /** 判题仍然只能看可信用例全集：过滤逻辑只作用于读接口，不能误伤判题。 */
+    @Test
+    void judgingStillLoadsAllTrustedCases() {
+        assertThat(judgeCaseMapper.selectList(JudgeCaseService.trustedCases(questionId)))
+                .hasSize(2)
+                .extracting(JudgeCase::getInputText)
+                .containsExactlyInAnyOrder(OFFICIAL_INPUT, HIDDEN_INPUT);
+    }
+}

@@ -22,3 +22,7 @@ spring:
       port: 6379
   cache:
     type: redis
+
+jwt:
+  # 必须显式注入（至少 32 字节）；缺失或过短时应用拒绝启动。
+  secret: ${JWT_SECRET}

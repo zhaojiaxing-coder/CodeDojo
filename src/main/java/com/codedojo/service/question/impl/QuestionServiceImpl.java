@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.codedojo.common.BizException;
 import com.codedojo.common.ErrorCode;
+import com.codedojo.common.HtmlSanitizer;
 import com.codedojo.mapper.FavoriteMapper;
 import com.codedojo.mapper.QuestionMapper;
 import com.codedojo.mapper.QuestionStatusMapper;
@@ -47,16 +48,19 @@ public class QuestionServiceImpl implements QuestionService {
     private final QuestionStatusMapper questionStatusMapper;
     private final FavoriteMapper favoriteMapper;
     private final JudgeCaseMapper judgeCaseMapper;
+    private final HtmlSanitizer htmlSanitizer;
 
     public QuestionServiceImpl(QuestionMapper questionMapper, TagMapper tagMapper,
                                QuestionTagMapper questionTagMapper, QuestionStatusMapper questionStatusMapper,
-                               FavoriteMapper favoriteMapper, JudgeCaseMapper judgeCaseMapper) {
+                               FavoriteMapper favoriteMapper, JudgeCaseMapper judgeCaseMapper,
+                               HtmlSanitizer htmlSanitizer) {
         this.questionMapper = questionMapper;
         this.tagMapper = tagMapper;
         this.questionTagMapper = questionTagMapper;
         this.questionStatusMapper = questionStatusMapper;
         this.favoriteMapper = favoriteMapper;
         this.judgeCaseMapper = judgeCaseMapper;
+        this.htmlSanitizer = htmlSanitizer;
     }
 
     @Override
@@ -115,18 +119,20 @@ public class QuestionServiceImpl implements QuestionService {
         d.setFrontendId(q.getFrontendId());
         d.setSlug(q.getSlug());
         d.setTitle(q.getTitle());
-        d.setContentHtml(q.getContentHtml());
+        // 题面会以 dangerouslySetInnerHTML 渲染，出口统一过白名单
+        d.setContentHtml(htmlSanitizer.clean(q.getContentHtml()));
         d.setDifficulty(q.getDifficulty());
         d.setFrequency(q.getFrequency());
-        d.setInputFormat(q.getInputFormat());
-        d.setOutputFormat(q.getOutputFormat());
+        d.setInputFormat(htmlSanitizer.clean(q.getInputFormat()));
+        d.setOutputFormat(htmlSanitizer.clean(q.getOutputFormat()));
         d.setMainTemplate(q.getMainTemplate());
         d.setConvertStatus(q.getConvertStatus());
         d.setTags(tagsOf(q.getId()));
         d.setStatus(statusOf(q.getId(), userId));
         d.setFavorite(isFavorite(q.getId(), userId));
+        // 只暴露题目自带的官方示例：consensus/approved 属于隐藏判题用例，不能当示例下发
         List<JudgeCase> cases = judgeCaseMapper.selectList(
-                JudgeCaseService.trustedCases(q.getId()).orderByAsc("id"));
+                JudgeCaseService.publicCases(q.getId()).orderByAsc("id"));
         d.setExamples(cases.stream().limit(5)
                 .map(c -> new QuestionExample(c.getInputText(), c.getExpectedOutput()))
                 .toList());

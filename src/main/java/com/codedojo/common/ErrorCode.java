@@ -3,6 +3,7 @@ package com.codedojo.common;
 import org.springframework.http.HttpStatus;
 
 public enum ErrorCode {
+    NOT_FOUND(40400, HttpStatus.NOT_FOUND),
     QUESTION_NOT_FOUND(40401, HttpStatus.NOT_FOUND),
     USER_NOT_FOUND(40402, HttpStatus.NOT_FOUND),
     USERNAME_EXISTS(40901, HttpStatus.CONFLICT),

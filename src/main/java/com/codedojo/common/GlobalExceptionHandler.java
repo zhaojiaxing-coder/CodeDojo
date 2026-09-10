@@ -1,14 +1,19 @@
 package com.codedojo.common;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.servlet.NoHandlerFoundException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+    private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     @ExceptionHandler(BizException.class)
     public ResponseEntity<Result<Void>> handleBiz(BizException e) {
@@ -24,9 +29,24 @@ public class GlobalExceptionHandler {
                 .body(Result.error(ErrorCode.INVALID_PARAM.code, message));
     }
 
+    /**
+     * 路由不存在要如实回 404，不能被下面那个兜底 handler 吞成 500
+     * （NoResourceFoundException 也是 Exception）。
+     */
+    @ExceptionHandler({NoHandlerFoundException.class, NoResourceFoundException.class})
+    public ResponseEntity<Result<Void>> handleNotFound(Exception e) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(Result.error(ErrorCode.NOT_FOUND.code, "接口不存在"));
+    }
+
+    /**
+     * 未预期异常：细节（SQL、文件路径、内网地址）只写日志，回给客户端固定文案，
+     * 避免把内部实现暴露给调用方。
+     */
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Result<Void>> handleOther(Exception e) {
+        log.error("未处理异常", e);
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(Result.error(ErrorCode.SYSTEM_ERROR.code, e.getMessage()));
+                .body(Result.error(ErrorCode.SYSTEM_ERROR.code, "服务器内部错误，请稍后重试"));
     }
 }
