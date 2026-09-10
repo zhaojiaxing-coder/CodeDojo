@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { errorMessage, isAborted } from '../api/client';
 import { addListItem, listLists } from '../api/lists';
 import type { ProblemList } from '../api/types';
-import { useToast } from './Toast';
+import { useResource } from '../hooks/useResource';
+import { useToast } from '../hooks/useToast';
 
 export interface AddToListButtonProps {
   questionId: number;
@@ -16,17 +18,19 @@ export default function AddToListButton({
 }: AddToListButtonProps) {
   const { push } = useToast();
   const [open, setOpen] = useState(false);
-  const [lists, setLists] = useState<ProblemList[]>([]);
   const [menuStyle, setMenuStyle] = useState<React.CSSProperties>({});
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    if (!open) return;
-    listLists()
-      .then((res) => setLists(res ?? []))
-      .catch(() => setLists([]));
-  }, [open]);
+  /**
+   * 错误语义：**致命**（不传 fallback），只在菜单打开时请求（`enabled: open`）。
+   *
+   * 历史缺陷：`.catch(() => setLists([]))` 把「拉题单失败」吞成空数组，
+   * 菜单随后显示「暂无题单，去「题单」页新建」——网络/接口挂了却告诉用户
+   * 「你没有题单」，是一句假话，而且用户没有任何重试入口。
+   */
+  const loadLists = useCallback((signal: AbortSignal) => listLists(signal), []);
+  const { state } = useResource(loadLists, { enabled: open });
 
   useEffect(() => {
     function onDocClick(e: MouseEvent) {
@@ -61,7 +65,8 @@ export default function AddToListButton({
       setOpen(false);
       push(`已加入「${list.name}」`);
     } catch (err) {
-      push(err instanceof Error ? err.message : '加入失败', 'error');
+      if (isAborted(err)) return;
+      push(errorMessage(err, '加入失败'), 'error');
     }
   }
 
@@ -83,10 +88,26 @@ export default function AddToListButton({
       {open &&
         createPortal(
           <div className="addlist-menu" style={menuStyle} ref={menuRef}>
-            {lists.length === 0 ? (
+            {state.status === 'loading' ? (
+              <div className="addlist-empty">加载中…</div>
+            ) : state.status === 'error' ? (
+              // 「拉不到题单」和「你没有题单」是两件事，文案与重试入口都必须分开
+              <>
+                <div className="addlist-empty">
+                  题单加载失败：{state.message}
+                </div>
+                <button
+                  type="button"
+                  className="addlist-item"
+                  onClick={state.retry}
+                >
+                  <span className="addlist-name">重试</span>
+                </button>
+              </>
+            ) : state.data.length === 0 ? (
               <div className="addlist-empty">暂无题单，去「题单」页新建</div>
             ) : (
-              lists.map((l) => (
+              state.data.map((l) => (
                 <button
                   key={l.id}
                   type="button"

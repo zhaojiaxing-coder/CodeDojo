@@ -48,7 +48,9 @@ describe('questions api', () => {
     const [url, opts] = fetchMock.mock.calls[0];
     expect(url).toContain('/questions/two-sum/draft');
     expect(opts?.method).toBe('PUT');
-    expect(opts?.body).toBe(JSON.stringify({ code: 'class Main {}', language: 'java' }));
+    expect(opts?.body).toBe(
+      JSON.stringify({ code: 'class Main {}', language: 'java' }),
+    );
   });
 
   it('getDraft 返回 code 字符串', async () => {

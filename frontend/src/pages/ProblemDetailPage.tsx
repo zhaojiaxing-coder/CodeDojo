@@ -1,290 +1,123 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import {
-  getDraft,
-  getQuestion,
-  listQuestions,
-  saveDraft,
-  toggleFavorite,
-} from '../api/questions';
-import { listSubmissions, runQuestion, submitQuestion } from '../api/submissions';
-import type {
-  QuestionDetail,
-  QuestionStatus,
-  QuestionSummary,
-  SubmissionSummary,
-} from '../api/types';
-import AddToListButton from '../components/AddToListButton';
+import { listSubmissions } from '../api/submissions';
 import CasePanel from '../components/CasePanel';
-import DifficultyBadge from '../components/DifficultyBadge';
 import MonacoEditor from '../components/MonacoEditor';
+import ProblemStatement from '../components/ProblemStatement';
 import ResultPanel from '../components/ResultPanel';
-import type { ResultPanelData } from '../components/ResultPanel';
-import StarButton from '../components/StarButton';
-import StatusBadge from '../components/StatusBadge';
-import { useToast } from '../components/Toast';
+import { DRAFT_SAVE_LABEL, useCodeWorkspace } from '../hooks/useCodeWorkspace';
 import { useDragResize } from '../hooks/useDragResize';
-import { useSubmit } from '../hooks/useSubmit';
-import {
-  LANGUAGES,
-  LANGUAGE_LABELS,
-  fetchLanguageTemplates,
-  monacoLang,
-  templateFor,
-  type Language,
-} from '../lib/languages';
-import { verdictLabel } from '../lib/verdict';
+import { useFavorite } from '../hooks/useFavorite';
+import { useJudge } from '../hooks/useJudge';
+import { useProblemDetail } from '../hooks/useProblemDetail';
+import { useResource } from '../hooks/useResource';
+import { LANGUAGES, LANGUAGE_LABELS, monacoLang } from '../lib/languages';
+import type { Language } from '../lib/languages';
+import { useToast } from '../hooks/useToast';
 
-interface Neighbors {
-  prev?: QuestionSummary;
-  next?: QuestionSummary;
-}
+/** 后端约定：只有 `convert_status = 'ok'` 的题目可以判题 */
+const CONVERT_OK = 'ok';
 
+/**
+ * 题目详情页：只做布局与编排。
+ *
+ * 重构前它是 515 行、13 个 `useState` + 4 个 `useRef` + 8 个 `useEffect`，
+ * 同时承担题面渲染、提交历史、相邻题、编辑器、草稿、判题、结果面板七件事，
+ * 其中还夹着死代码（只写不读的 `modifiedRef`、在事件处理器里永不置 true 的
+ * `cancelled` 守卫）和「用 state 当互斥锁」的竞态。
+ *
+ * 现在每一件事都有归属：
+ * - 题目与相邻题 → `useProblemDetail`
+ * - 列表类数据 → `useResource`
+ * - 代码与草稿 → `useCodeWorkspace`
+ * - 运行/提交/轮询 → `useJudge`
+ * - 收藏 → `useFavorite`
+ * - 面板高度 → `useDragResize`
+ * - 渲染 → `ProblemStatement` / `MonacoEditor` / `ResultPanel` / `CasePanel`
+ */
 export default function ProblemDetailPage() {
   const { slug = '' } = useParams();
   const navigate = useNavigate();
   const { push } = useToast();
   const rightRef = useRef<HTMLDivElement>(null);
-  const { height, collapsed, onSplitterMouseDown } = useDragResize(rightRef);
+  const drag = useDragResize(rightRef);
 
-  const [question, setQuestion] = useState<QuestionDetail | null>(null);
-  const [code, setCode] = useState('');
-  const [input, setInput] = useState('');
-  const [result, setResult] = useState<ResultPanelData | null>(null);
-  const [favorite, setFavorite] = useState(false);
-  const [status, setStatus] = useState<QuestionStatus>('todo');
-  const [running, setRunning] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-  const [neighbors, setNeighbors] = useState<Neighbors>({});
-  const [subHistory, setSubHistory] = useState<SubmissionSummary[]>([]);
-  const [draftReady, setDraftReady] = useState(false);
-  const [savingDraft, setSavingDraft] = useState(false);
-  const [language, setLanguage] = useState<Language>('java');
-  const [langTemplates, setLangTemplates] = useState<Record<string, string>>({});
-  const lastSavedRef = useRef<string | null>(null);
-  const modifiedRef = useRef(false);
-  const defaultInputRef = useRef('');
-  const { state: submitState, start: startPoll } = useSubmit();
+  const { question, neighbors, loading, error, reload, setStatus } =
+    useProblemDetail(slug);
 
-  // 加载题目详情（含草稿回填）
+  const workspace = useCodeWorkspace({
+    slug,
+    mainTemplate: question?.mainTemplate ?? '',
+    enabled: question != null,
+    onSaveError: (message) => push(message, 'error'),
+  });
+
+  const loadHistory = useCallback(
+    (signal: AbortSignal) => listSubmissions(slug, signal),
+    [slug],
+  );
+  // 提交历史是非关键信息：拉不到就不显示，不该打挂整页
+  const history = useResource(loadHistory, { fallback: [] });
+
+  const judge = useJudge();
+  const favorite = useFavorite(question?.id ?? 0, question?.favorite ?? false, {
+    onError: (message) => push(message, 'error'),
+  });
+
+  /**
+   * 测试用例输入：默认是该题第一个示例，用户改过就记在 `inputOverride` 里。
+   * 完全派生（而不是「useEffect + ref 同步」）——原实现靠一个 ref 和一份 state
+   * 互相追平，谁先谁后取决于 effect 时序，这正是「改没改过输入 → 走单输入还是官方模式」
+   * 判断不稳定的根源。
+   */
+  const [inputOverride, setInputOverride] = useState<string | null>(null);
+  const exampleInput = question?.examples?.[0]?.input ?? '';
+  const input = inputOverride ?? exampleInput;
+  /** 用户改过输入框 → 走单输入调试；否则跑官方示例 */
+  const customInput = inputOverride != null && inputOverride !== exampleInput;
+
+  // 提交出结果后同步做题状态（不再为了一个状态重新拉一次详情）
+  const handledSubmissionRef = useRef<number | null>(null);
+  const { phase, result, submissionId } = judge.state;
   useEffect(() => {
-    let cancelled = false;
-    setResult(null);
-    setSubmitting(false);
-    setDraftReady(false);
-    setLanguage('java');
-    getQuestion(slug)
-      .then(async (q) => {
-        if (cancelled) return;
-        let initialCode = q.mainTemplate ?? '';
-        let hasDraft = false;
-        try {
-          const draft = await getDraft(slug, 'java');
-          if (!cancelled && draft != null) {
-            initialCode = draft;
-            hasDraft = true;
-          }
-        } catch {
-          /* 草稿读取失败则回退到模板 */
-        }
-        if (cancelled) return;
-        setQuestion(q);
-        setCode(initialCode);
-        lastSavedRef.current = initialCode;
-        modifiedRef.current = hasDraft;
-        setDraftReady(true);
-        setFavorite(q.favorite);
-        setStatus(q.status);
-        const defaultInput = q.examples?.[0]?.input ?? '';
-        defaultInputRef.current = defaultInput;
-        setInput(defaultInput);
-      })
-      .catch((err: unknown) => {
-        if (cancelled) return;
-        push(err instanceof Error ? err.message : '题目加载失败', 'error');
-        navigate('/questions');
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [slug, push, navigate]);
-
-  // 语言模板从后端拉取（GET /api/languages，加语言只改后端）
-  useEffect(() => {
-    let cancelled = false;
-    fetchLanguageTemplates()
-      .then((t) => {
-        if (!cancelled) setLangTemplates(t);
-      })
-      .catch(() => {
-        /* 拉取失败则模板为空，不影响使用 */
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  // 草稿自动保存（防抖 1.5s）
-  useEffect(() => {
-    if (!draftReady || !question) return;
-    if (code === lastSavedRef.current) return;
-    const timer = window.setTimeout(async () => {
-      setSavingDraft(true);
-      try {
-        await saveDraft(slug, code, language);
-        lastSavedRef.current = code;
-      } catch {
-        /* 自动保存失败静默，下次编辑时重试 */
-      } finally {
-        setSavingDraft(false);
-      }
-    }, 1500);
-    return () => window.clearTimeout(timer);
-  }, [code, draftReady, slug, question, language]);
-
-  // 加载该题提交历史
-  useEffect(() => {
-    let cancelled = false;
-    listSubmissions(slug)
-      .then((res) => {
-        if (!cancelled) setSubHistory(res ?? []);
-      })
-      .catch(() => {
-        /* 非关键，静默失败 */
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [slug]);
-
-  // 加载有序题号列表，用于上一题/下一题
-  useEffect(() => {
-    let cancelled = false;
-    listQuestions({ page: 1, size: 500, sort: 'frontendId' })
-      .then((res) => {
-        if (cancelled) return;
-        const list = res.records ?? [];
-        const idx = list.findIndex((q) => q.slug === slug);
-        if (idx >= 0) {
-          setNeighbors({
-            prev: idx > 0 ? list[idx - 1] : undefined,
-            next: idx < list.length - 1 ? list[idx + 1] : undefined,
-          });
-        }
-      })
-      .catch(() => {
-        /* 上一题/下一题非关键，静默失败 */
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [slug]);
-
-  function handleCodeChange(value: string) {
-    modifiedRef.current = true;
-    setCode(value);
-  }
-
-  function handleLanguageChange(next: Language) {
-    if (next === language) return;
-    const mainTemplate = question?.mainTemplate ?? '';
-    let cancelled = false;
-    const nextTemplate = templateFor(next, mainTemplate, langTemplates);
-    setLanguage(next);
-    setCode(nextTemplate);
-    lastSavedRef.current = nextTemplate;
-    modifiedRef.current = false;
-    void getDraft(slug, next).then((draft) => {
-      if (!cancelled && draft != null) {
-        setCode(draft);
-        lastSavedRef.current = draft;
-        modifiedRef.current = true;
-      }
-    }).catch(() => undefined);
-  }
-
-  async function handleRun() {
-    if (running || submitting) return;
-    setRunning(true);
-    setResult(null);
-    try {
-      // 用户改过测试用例输入框 → 单输入调试；否则跑官方示例
-      const customInput = input !== defaultInputRef.current;
-      const r = await runQuestion(slug, {
-        code,
-        language,
-        mode: customInput ? 'single' : 'official',
-        input: customInput ? input : undefined,
-      });
-      if (customInput) {
-        setResult({
-          kind: 'run',
-          verdict: r.verdict,
-          timeMs: r.timeMs,
-          input,
-          output: r.stdout,
-          stderr: r.stderr,
-          compileError: r.compileError,
-        });
-      } else {
-        setResult({
-          kind: 'run',
-          verdict: r.verdict,
-          timeMs: r.timeMs,
-          cases: r.cases ?? [],
-          compileError: r.compileError,
-        });
-      }
-    } catch (err) {
-      push(err instanceof Error ? err.message : '运行失败', 'error');
-    } finally {
-      setRunning(false);
+    if (phase !== 'done' || result?.kind !== 'submit') return;
+    if (submissionId != null && handledSubmissionRef.current === submissionId) {
+      return;
     }
-  }
-
-  async function handleSubmit() {
-    if (running || submitting) return;
-    setSubmitting(true);
-    setResult(null);
-    try {
-      const id = await submitQuestion(slug, code, language);
-      startPoll(id);
-    } catch (err) {
-      setSubmitting(false);
-      push(err instanceof Error ? err.message : '提交失败', 'error');
+    handledSubmissionRef.current = submissionId;
+    if (result.verdict === 'AC') {
+      setStatus('solved');
+    } else if (question?.status !== 'solved') {
+      setStatus('tried');
     }
-  }
+  }, [phase, result, submissionId, question?.status, setStatus]);
 
-  // 轮询结束后渲染结果并更新做题状态
-  useEffect(() => {
-    if (submitState.phase === 'done') {
-      setSubmitting(false);
-      const s = submitState.submission;
-      setResult({
-        kind: 'submit',
-        verdict: s.verdict ?? 'SYSTEM_ERROR',
-        timeMs: s.timeMs,
-        memory: s.memory,
-        passedCount: s.passedCount,
-        totalCount: s.totalCount,
-        failedCase: s.failedCase,
-        stderr: s.stderr,
-        compileError: s.compileError,
-      });
-      if (s.verdict === 'AC') {
-        setStatus('solved');
-      } else {
-        setStatus((prev) => (prev === 'solved' ? 'solved' : 'tried'));
-      }
-    } else if (submitState.phase === 'error') {
-      setSubmitting(false);
-      push(submitState.message, 'error');
-    }
-  }, [submitState, push]);
+  const runnable = question != null && question.convertStatus === CONVERT_OK;
 
-  // 快捷键：⌘↵ 运行 / ⌘⇧↵ 提交（不显示在 UI）
-  const runRef = useRef<() => void>(() => {});
-  const submitRef = useRef<() => void>(() => {});
+  const handleRun = useCallback(() => {
+    if (judge.busy) return;
+    void judge.run({
+      slug,
+      code: workspace.code,
+      language: workspace.language,
+      mode: customInput ? 'single' : 'official',
+      input,
+    });
+  }, [judge, slug, workspace.code, workspace.language, customInput, input]);
+
+  const handleSubmit = useCallback(() => {
+    if (judge.busy || !runnable) return;
+    void judge.submit({
+      slug,
+      code: workspace.code,
+      language: workspace.language,
+    });
+  }, [judge, runnable, slug, workspace.code, workspace.language]);
+
+  // 快捷键 ⌘↵ 运行 / ⌘⇧↵ 提交。监听器只注册一次，用 ref 转发「最新一次渲染的 handler」；
+  // 并发互斥由 useJudge 内部的 ref 锁保证，不再依赖 state（那正是原来漏掉的竞态）。
+  const runRef = useRef(handleRun);
+  const submitRef = useRef(handleSubmit);
   useEffect(() => {
     runRef.current = handleRun;
     submitRef.current = handleSubmit;
@@ -302,154 +135,49 @@ export default function ProblemDetailPage() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  async function handleToggleFav() {
-    if (!question) return;
-    try {
-      await toggleFavorite(question.id);
-      setFavorite((f) => !f);
-    } catch (err) {
-      push(err instanceof Error ? err.message : '操作失败', 'error');
-    }
-  }
-
-  if (!question) {
+  if (loading && !question) {
     return <div className="loading">加载中…</div>;
   }
 
-  const pending = (submitting || submitState.phase === 'running') && !result;
+  if (!question) {
+    return (
+      <div className="loading">
+        <p>{error ?? '题目加载失败'}</p>
+        <button type="button" className="btn" onClick={reload}>
+          重试
+        </button>
+      </div>
+    );
+  }
+
+  const pending = phase === 'submitting' || phase === 'polling';
 
   return (
     <div className="wrap">
       <div className="left">
-        <div className="stmt">
-          <div className="title-row">
-            <h1>
-              {question.frontendId ? `${question.frontendId}. ` : ''}{question.title}
-            </h1>
-            <div className="title-actions">
-              <StarButton favorited={favorite} onToggle={handleToggleFav} />
-              <AddToListButton variant="pill" questionId={question.id} />
-            </div>
-          </div>
-
-          <div className="chips">
-            <StatusBadge status={status} />
-            <DifficultyBadge difficulty={question.difficulty} />
-            <span className="freq">🔥 {question.frequency}</span>
-            {question.tags.map((t) => (
-              <span
-                key={t}
-                className="tag"
-                onClick={() => navigate(`/questions?tag=${encodeURIComponent(t)}`)}
-              >
-                {t}
-              </span>
-            ))}
-          </div>
-
-          <div className="section">
-            <h3>题目描述</h3>
-            {question.contentHtml ? (
-              <div
-                className="problem-html"
-                dangerouslySetInnerHTML={{ __html: question.contentHtml }}
-              />
-            ) : (
-              <p>（暂无题目描述）</p>
-            )}
-          </div>
-
-          {(question.inputFormat || question.outputFormat) && (
-            <div className="section">
-              {question.inputFormat && (
-                <>
-                  <h3>输入格式</h3>
-                  <div
-                    className="io"
-                    dangerouslySetInnerHTML={{ __html: question.inputFormat }}
-                  />
-                </>
-              )}
-              {question.outputFormat && (
-                <>
-                  <h3>输出格式</h3>
-                  <div
-                    className="io"
-                    dangerouslySetInnerHTML={{ __html: question.outputFormat }}
-                  />
-                </>
-              )}
-            </div>
-          )}
-
-          {question.examples && question.examples.length > 0 && (
-            <div className="section">
-              {question.examples.map((ex, i) => (
-                <div key={i}>
-                  <h3>示例 {i + 1}</h3>
-                  <pre className="example">
-                    {`输入：${ex.input}\n输出：${ex.output}${
-                      ex.explanation ? `\n解释：${ex.explanation}` : ''
-                    }`}
-                  </pre>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {/* 力扣中文原题：蓝色超链接，放在示例下面 */}
-          <div className="section">
-            <a
-              href={`https://leetcode.cn/problems/${question.slug}/`}
-              target="_blank"
-              rel="noopener noreferrer"
-              style={{ color: '#0a84ff', textDecoration: 'underline', fontSize: '14px' }}
-            >
-              力扣中文原题
-            </a>
-          </div>
-
-          {subHistory.length > 0 && (
-            <div className="section">
-              <h3>提交历史</h3>
-              {subHistory.map((s) => (
-                <div
-                  key={s.id}
-                  className={`sub-history-item ${s.verdict === 'AC' ? 'ok' : 'bad'}`}
-                >
-                  <span className="s">{verdictLabel(s.verdict)}</span>
-                  <span className="r-meta">
-                    {s.timeMs} ms · {s.memory} MB · {s.createdAt}
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
-
-          <div className="prevnext">
-            <button
-              disabled={!neighbors.prev}
-              onClick={() => neighbors.prev && navigate(`/questions/${neighbors.prev.slug}`)}
-            >
-              ← 上一题
-            </button>
-            <button
-              disabled={!neighbors.next}
-              onClick={() => neighbors.next && navigate(`/questions/${neighbors.next.slug}`)}
-            >
-              下一题 →
-            </button>
-          </div>
-        </div>
+        <ProblemStatement
+          question={question}
+          status={question.status}
+          favorite={favorite.favorite}
+          onToggleFavorite={() => void favorite.toggle()}
+          neighbors={neighbors}
+          history={history.data ?? []}
+          onNavigate={(next) => void navigate(`/questions/${next}`)}
+          onFilterTag={(tag) =>
+            void navigate(`/questions?tag=${encodeURIComponent(tag)}`)
+          }
+        />
       </div>
 
       <div className="right" ref={rightRef}>
         <div className="toolbar">
           <select
             className="lang-select"
-            value={language}
+            value={workspace.language}
             aria-label="编程语言"
-            onChange={(e) => handleLanguageChange(e.target.value as Language)}
+            onChange={(e) =>
+              void workspace.changeLanguage(e.target.value as Language)
+            }
           >
             {LANGUAGES.map((l) => (
               <option key={l} value={l}>
@@ -458,36 +186,59 @@ export default function ProblemDetailPage() {
             ))}
           </select>
           <span className="spacer" />
-          <span className="hint">{savingDraft ? '保存中…' : '已自动保存'}</span>
+          <span
+            className={`hint${workspace.saveState === 'error' ? ' hint-error' : ''}`}
+            role={workspace.saveState === 'error' ? 'alert' : undefined}
+          >
+            {DRAFT_SAVE_LABEL[workspace.saveState]}
+          </span>
         </div>
 
         <div className="editor-wrap">
           <div className="editor">
             <MonacoEditor
-              value={code}
-              onChange={handleCodeChange}
-              language={monacoLang(language)}
+              value={workspace.code}
+              onChange={workspace.setCode}
+              language={monacoLang(workspace.language)}
             />
             <div className="editor-actions">
               <button
+                type="button"
                 className="btn btn-run"
-                disabled={running || submitting}
+                disabled={judge.busy}
                 onClick={handleRun}
               >
                 运行
               </button>
               <button
+                type="button"
                 className="btn btn-submit"
-                disabled={running || submitting}
+                disabled={judge.busy || !runnable}
+                title={
+                  runnable ? undefined : '该题目尚未通过转换校验，暂时无法判题'
+                }
                 onClick={handleSubmit}
               >
-                {submitting ? '判题中…' : '提交'}
+                {pending ? '判题中…' : '提交'}
               </button>
             </div>
           </div>
 
+          {!runnable && (
+            <div className="r-platform">
+              该题目尚未通过转换校验，暂时无法提交判题；「运行」仍可用于调试。
+            </div>
+          )}
+
+          {judge.state.abandonedSubmissionId != null && (
+            <div className="r-meta">
+              提交 #{judge.state.abandonedSubmissionId}{' '}
+              仍在服务端判题，最终判定可在「提交记录」查看。
+            </div>
+          )}
+
           {result ? (
-            <ResultPanel data={result} onClose={() => setResult(null)} />
+            <ResultPanel data={result} onClose={judge.dismissResult} />
           ) : pending ? (
             <div className="result">
               <div className="r-head">
@@ -500,14 +251,22 @@ export default function ProblemDetailPage() {
 
         <div
           className="splitter"
-          onMouseDown={onSplitterMouseDown}
-          title="拖动调整高度"
+          role="separator"
+          aria-orientation="horizontal"
+          aria-label="调整测试用例面板高度"
+          aria-valuenow={drag.height}
+          aria-valuemin={0}
+          aria-valuemax={drag.max}
+          tabIndex={0}
+          onMouseDown={drag.onSplitterMouseDown}
+          onKeyDown={drag.onSplitterKeyDown}
+          title="拖动调整高度（方向键微调，Enter 收起/展开）"
         />
         <CasePanel
-          height={height}
-          collapsed={collapsed}
+          height={drag.height}
+          collapsed={drag.collapsed}
           input={input}
-          onInputChange={setInput}
+          onInputChange={setInputOverride}
         />
       </div>
     </div>

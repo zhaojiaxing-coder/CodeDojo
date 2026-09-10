@@ -1,0 +1,23 @@
+{
+  "code": 0,
+  "data": [
+    {
+      "id": 66,
+      "questionId": 74,
+      "slug": "longest-substring-without-repeating-characters",
+      "questionTitle": "无重复字符的最长子串",
+      "verdict": "WA",
+      "status": "done",
+      "timeMs": 39,
+      "memory": null,
+      "createdAt": "2026-09-10T13:36:50",
+      "code": null,
+      "results": [],
+      "passedCount": null,
+      "totalCount": null,
+      "compileError": null,
+      "failedCase": null
+    }
+  ],
+  "message": "ok"
+}

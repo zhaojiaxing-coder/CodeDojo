@@ -93,9 +93,12 @@ SPRING_PROFILES_ACTIVE=deploy ./mvnw spring-boot:run
 
 ```bash
 cd frontend
-npm install
-npm run dev
+pnpm install
+pnpm dev
 ```
+
+前端目录用 **pnpm**（仓库提交的是 `pnpm-lock.yaml`，没有 `package-lock.json`，用 npm 会生成第二份锁文件）。
+质量门：`pnpm typecheck` · `pnpm lint` · `pnpm test` · `pnpm build`；工程约定见 [`frontend/README.md`](frontend/README.md)。
 
 ### 5. 导入题目（可选，需网络）
 

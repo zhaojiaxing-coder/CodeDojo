@@ -1,4 +1,11 @@
 import '@testing-library/jest-dom/vitest';
+import { afterAll, afterEach, beforeAll } from 'vitest';
+import { server } from './server';
+
+// MSW：拦截 fetch，让 api 层测试跑在真实 HTTP 形状上（fixture 来自真实后端抓包）
+beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
+afterEach(() => server.resetHandlers());
+afterAll(() => server.close());
 
 /**
  * Node 22+ 提供实验性 `globalThis.localStorage`（未传 `--localstorage-file` 时为

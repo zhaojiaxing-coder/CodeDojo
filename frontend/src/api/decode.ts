@@ -1,0 +1,215 @@
+/**
+ * wire → 领域对象 的解码层（`api/decode.ts`）
+ *
+ * 存在的理由：`tsc` 只能保证「前端内部对类型的用法自洽」，保证不了
+ * 「后端实际发的 JSON 符合前端声明」。历史上正是这个缺口造成了几个真实缺陷：
+ *
+ * - 前端 `Verdict` 联合类型缺 `'OK'`，而后端单输入运行跑通时返回 `"OK"`
+ *   → 最常用的调试路径渲染成红色「OK」；
+ * - 前端 `RunResult` 凭空声明了 `memory` / `compileError`，后端没有这两个字段
+ *   → `compileError` 恒为 `undefined`，编译错误面板没有任何信息。
+ *
+ * 策略：**在有控制流意义的字段上强制校验、失败即抛**，其余展示型字段尽力兼容。
+ *
+ * 为什么要区分这两类：
+ * - `status` 决定轮询是否停止。猜错的代价是永久轮询或过早停止；
+ * - `verdict` 决定着色与分支。猜错的代价就是一个红色「OK」；
+ * - `questionTitle` / `timeMs` 猜错了最多是少显示一行，不值得让整页失败。
+ */
+
+import {
+  RUN_VERDICT_VALUES,
+  SUBMISSION_PHASES,
+  VERDICT_VALUES,
+  type RunCase,
+  type RunResult,
+  type RunVerdict,
+  type SubmissionPhase,
+  type SubmissionResultVO,
+  type SubmissionVO,
+  type Verdict,
+} from './types';
+
+/** 响应能解析、但字段不符合契约 */
+export class ContractError extends Error {
+  readonly path: string;
+
+  constructor(path: string, detail: string) {
+    super(`后端契约不符：${path} ${detail}`);
+    this.name = 'ContractError';
+    this.path = path;
+  }
+}
+
+function fail(path: string, detail: string): never {
+  throw new ContractError(path, detail);
+}
+
+function isRecord(raw: unknown): raw is Record<string, unknown> {
+  return typeof raw === 'object' && raw != null && !Array.isArray(raw);
+}
+
+function requireRecord(raw: unknown, path: string): Record<string, unknown> {
+  if (!isRecord(raw)) fail(path, `应为对象，实际收到 ${describe(raw)}`);
+  return raw;
+}
+
+function requireNumber(raw: unknown, path: string): number {
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) {
+    fail(path, `应为数字，实际收到 ${describe(raw)}`);
+  }
+  return raw;
+}
+
+function optionalNumber(raw: unknown, path: string): number | null {
+  if (raw == null) return null;
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) {
+    fail(path, `应为数字或 null，实际收到 ${describe(raw)}`);
+  }
+  return raw;
+}
+
+function optionalString(raw: unknown): string | null {
+  return typeof raw === 'string' ? raw : null;
+}
+
+function describe(raw: unknown): string {
+  if (raw === null) return 'null';
+  if (raw === undefined) return 'undefined';
+  if (Array.isArray(raw)) return `数组(${raw.length})`;
+  if (typeof raw === 'string') return `字符串 ${JSON.stringify(raw)}`;
+  if (typeof raw === 'object') {
+    try {
+      return JSON.stringify(raw) ?? '对象';
+    } catch {
+      return '对象（无法序列化）';
+    }
+  }
+  switch (typeof raw) {
+    case 'number':
+    case 'boolean':
+    case 'bigint':
+      return `${raw}`;
+    default:
+      return typeof raw;
+  }
+}
+
+function oneOf<T extends string>(
+  values: readonly T[],
+  raw: unknown,
+  path: string,
+): T {
+  if (typeof raw === 'string' && (values as readonly string[]).includes(raw)) {
+    return raw as T;
+  }
+  fail(path, `应为 ${values.join(' | ')} 之一，实际收到 ${describe(raw)}`);
+}
+
+/**
+ * 提交判定结果。
+ * `null` 是合法值——排队中的提交 `verdict` 就是 `null`，这不代表契约损坏。
+ */
+export function decodeVerdict(raw: unknown, path = 'verdict'): Verdict | null {
+  if (raw == null) return null;
+  return oneOf(VERDICT_VALUES, raw, path);
+}
+
+/** 「运行」判定结果：比 `Verdict` 多一个 `'OK'`（详见 types.ts 说明） */
+export function decodeRunVerdict(raw: unknown, path = 'verdict'): RunVerdict {
+  return oneOf(RUN_VERDICT_VALUES, raw, path);
+}
+
+/** 提交生命周期状态 */
+export function decodeStatus(raw: unknown, path = 'status'): SubmissionPhase {
+  return oneOf(SUBMISSION_PHASES, raw, path);
+}
+
+export function decodeSubmissionResult(
+  raw: unknown,
+  path = 'result',
+): SubmissionResultVO {
+  const o = requireRecord(raw, path);
+  return {
+    judgeCaseId: requireNumber(o.judgeCaseId, `${path}.judgeCaseId`),
+    input: optionalString(o.input) ?? '',
+    expected: optionalString(o.expected) ?? '',
+    verdict: decodeVerdict(o.verdict, `${path}.verdict`) ?? 'SYSTEM_ERROR',
+    actualOutput: optionalString(o.actualOutput) ?? '',
+    timeMs: optionalNumber(o.timeMs, `${path}.timeMs`),
+  };
+}
+
+/**
+ * 提交记录（列表接口与详情接口共用）。
+ *
+ * 列表接口不返回 `code` / `results` / `passedCount` / `totalCount` / `failedCase`，
+ * 因此这些字段解码为 `null`，由 UI 自行判别「是否拿到了详情」。
+ */
+export function decodeSubmission(raw: unknown): SubmissionVO {
+  const o = requireRecord(raw, 'submission');
+  const results = Array.isArray(o.results)
+    ? o.results.map((r, i) =>
+        decodeSubmissionResult(r, `submission.results[${i}]`),
+      )
+    : null;
+  return {
+    id: requireNumber(o.id, 'submission.id'),
+    questionId: requireNumber(o.questionId, 'submission.questionId'),
+    slug: optionalString(o.slug),
+    questionTitle: optionalString(o.questionTitle),
+    verdict: decodeVerdict(o.verdict, 'submission.verdict'),
+    status: decodeStatus(o.status, 'submission.status'),
+    timeMs: optionalNumber(o.timeMs, 'submission.timeMs'),
+    memory: optionalNumber(o.memory, 'submission.memory'),
+    createdAt: optionalString(o.createdAt),
+    code: optionalString(o.code),
+    results,
+    passedCount: optionalNumber(o.passedCount, 'submission.passedCount'),
+    totalCount: optionalNumber(o.totalCount, 'submission.totalCount'),
+    compileError: optionalString(o.compileError),
+    failedCase: isRecord(o.failedCase)
+      ? decodeSubmissionResult(o.failedCase, 'submission.failedCase')
+      : null,
+  };
+}
+
+function decodeRunCase(raw: unknown, path: string): RunCase {
+  const o = requireRecord(raw, path);
+  return {
+    input: optionalString(o.input) ?? '',
+    expected: optionalString(o.expected) ?? '',
+    actualOutput: optionalString(o.actualOutput) ?? '',
+    verdict: decodeVerdict(o.verdict, `${path}.verdict`) ?? 'SYSTEM_ERROR',
+  };
+}
+
+export function decodeRunResult(raw: unknown): RunResult {
+  const o = requireRecord(raw, 'runResult');
+  return {
+    verdict: decodeRunVerdict(o.verdict, 'runResult.verdict'),
+    stdout: optionalString(o.stdout),
+    stderr: optionalString(o.stderr),
+    timeMs: optionalNumber(o.timeMs, 'runResult.timeMs') ?? 0,
+    cases: Array.isArray(o.cases)
+      ? o.cases.map((c, i) => decodeRunCase(c, `runResult.cases[${i}]`))
+      : [],
+  };
+}
+
+/**
+ * 提交详情判别。
+ *
+ * 判据是 `passedCount` / `totalCount`：后端**列表**分支既不 set 这两个字段，
+ * 也不返回 `code` / `failedCase`；**详情**分支一定 set。
+ *
+ * 不能用 `results` 是否数组来判别——列表分支显式 `setResults(List.of())`，
+ * 也是数组（空数组），按它判别会把每个列表项都误判成详情。
+ */
+export function isSubmissionDetail(s: SubmissionVO): s is SubmissionVO & {
+  passedCount: number;
+  totalCount: number;
+  results: SubmissionResultVO[];
+} {
+  return s.passedCount != null && s.totalCount != null;
+}

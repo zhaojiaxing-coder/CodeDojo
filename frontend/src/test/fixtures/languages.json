@@ -1,0 +1,22 @@
+{
+  "code": 0,
+  "data": [
+    {
+      "name": "Python",
+      "template": "import sys\n\ndef main():\n    data = sys.stdin.read().strip().split()\n    # TODO: 在这里实现你的算法\n    print()\n\nif __name__ == \"__main__\":\n    main()\n"
+    },
+    {
+      "name": "Java",
+      "template": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        // TODO: 读输入、打印输出\n    }\n}\n"
+    },
+    {
+      "name": "Go",
+      "template": "package main\n\nimport \"fmt\"\n\nfunc main() {\n    // TODO: 在这里实现你的算法\n    fmt.Println()\n}\n"
+    },
+    {
+      "name": "JavaScript",
+      "template": "const fs = require('fs');\n\nfunction main() {\n    const data = fs.readFileSync(0, 'utf8').trim().split(/\\s+/);\n    // TODO: 在这里实现你的算法\n    console.log();\n}\n\nmain();\n"
+    }
+  ],
+  "message": "ok"
+}

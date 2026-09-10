@@ -1,4 +1,15 @@
-import type { Verdict } from '../api/types';
+import type { RunVerdict, Verdict } from '../api/types';
+
+/**
+ * 判定结果的展示与谓词。
+ *
+ * 这里必须同时处理两个不同的判定类型（详见 `api/types.ts`）：
+ * - `Verdict`：提交/官方用例判题的判定（AC/WA/TLE/...）；
+ * - `RunVerdict`：单输入调试运行多一个 `'OK'`。
+ *
+ * 历史 bug：只有一份 `VERDICT_LABEL` 且不含 `'OK'`，`isAccepted('OK')` 又是 `false`，
+ * 于是「改测试输入再运行」——最常用的一条调试路径——被渲染成**红色「OK」**。
+ */
 
 export const VERDICT_LABEL: Record<Verdict, string> = {
   AC: '通过',
@@ -12,11 +23,47 @@ export const VERDICT_LABEL: Record<Verdict, string> = {
   CONVERT_BROKEN: '题目转换异常',
 };
 
+/**
+ * 「运行」判定文案。
+ *
+ * `OK` 描述的是「程序跑通了」，不是「答案正确」——单输入调试没有期望输出可比对，
+ * 所以文案刻意与 `AC` 的「通过」区分开，避免用户误以为答案被验证过。
+ */
+export const RUN_VERDICT_LABEL: Record<RunVerdict, string> = {
+  OK: '运行成功',
+  ...VERDICT_LABEL,
+};
+
+/** 提交/判题是否通过 */
 export function isAccepted(v: Verdict): boolean {
   return v === 'AC';
 }
 
+/**
+ * 「运行」是否算成功。
+ *
+ * 单输入调试的成功是 `OK`；official 模式逐用例比对通过才是 `AC`。
+ * 两者都必须显示为成功色。
+ */
+export function isRunAccepted(v: RunVerdict): boolean {
+  return v === 'AC' || v === 'OK';
+}
+
+/** 该判定表达的是平台/题目侧问题，而不是用户代码的问题 */
+export function isPlatformVerdict(
+  v: Verdict,
+): v is 'SYSTEM_ERROR' | 'NO_TEST_CASE' | 'CONVERT_BROKEN' {
+  return v === 'SYSTEM_ERROR' || v === 'NO_TEST_CASE' || v === 'CONVERT_BROKEN';
+}
+
+/** 提交判定文案 */
 export function verdictLabel(v: Verdict | null | undefined): string {
   if (!v) return '判题中';
   return VERDICT_LABEL[v] ?? v;
+}
+
+/** 「运行」判定文案 */
+export function runVerdictLabel(v: RunVerdict | null | undefined): string {
+  if (!v) return '运行中';
+  return RUN_VERDICT_LABEL[v] ?? v;
 }

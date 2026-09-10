@@ -5,6 +5,7 @@ import com.codedojo.model.dto.question.DraftRequest;
 import com.codedojo.model.dto.common.PageResult;
 import com.codedojo.model.dto.question.QuestionDetail;
 import com.codedojo.model.dto.question.QuestionListItem;
+import com.codedojo.model.dto.question.QuestionNeighbors;
 import com.codedojo.model.dto.question.QuestionQuery;
 import com.codedojo.security.LoginUser;
 import com.codedojo.service.question.QuestionDraftService;
@@ -50,6 +51,12 @@ public class QuestionController {
     public Result<QuestionDetail> detail(@PathVariable String slug,
                                          @AuthenticationPrincipal LoginUser user) {
         return Result.ok(questionService.detail(slug, user == null ? null : user.getId()));
+    }
+
+    @GetMapping("/{slug}/neighbors")
+    public Result<QuestionNeighbors> neighbors(@PathVariable String slug,
+                                               @AuthenticationPrincipal LoginUser user) {
+        return Result.ok(questionService.neighbors(slug, user == null ? null : user.getId()));
     }
 
     @GetMapping("/{slug}/draft")

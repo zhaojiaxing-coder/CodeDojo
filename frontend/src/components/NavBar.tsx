@@ -9,7 +9,9 @@ export default function NavBar() {
 
   function submitSearch() {
     const q = query.trim();
-    navigate(q ? `/questions?search=${encodeURIComponent(q)}` : '/questions');
+    void navigate(
+      q ? `/questions?search=${encodeURIComponent(q)}` : '/questions',
+    );
   }
 
   return (
@@ -30,6 +32,7 @@ export default function NavBar() {
       <input
         className="search"
         placeholder="搜索题目 / 标签 …"
+        aria-label="搜索题目或标签"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         onKeyDown={(e) => {
@@ -42,7 +45,7 @@ export default function NavBar() {
         type="button"
         onClick={() => {
           clearToken();
-          navigate('/login');
+          void navigate('/login');
         }}
       >
         退出

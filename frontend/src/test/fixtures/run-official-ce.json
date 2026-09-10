@@ -1,0 +1,11 @@
+{
+  "code": 0,
+  "data": {
+    "verdict": "CE",
+    "stdout": null,
+    "stderr": "Main.java:1: 错误: 非法的类型开始\npublic class Main{ this is not java }\n                   ^\nMain.java:1: 错误: 需要';'\npublic class Main{ this is not java }\n                       ^\nMain.java:1: 错误: 需要';'\npublic class Main{ this is not java }\n                              ^\nMain.java:1: 错误: 需要<标识符>\npublic class Main{ this is not java }\n                                   ^\n4 个错误\n",
+    "timeMs": 0,
+    "cases": []
+  },
+  "message": "ok"
+}

@@ -1,29 +1,24 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { errorMessage, isAborted } from '../api/client';
 import { createList, deleteList, listLists } from '../api/lists';
 import type { ProblemList } from '../api/types';
-import { useToast } from '../components/Toast';
+import { useResource } from '../hooks/useResource';
+import { useToast } from '../hooks/useToast';
 
 export default function ListsPage() {
   const { push } = useToast();
-  const [lists, setLists] = useState<ProblemList[]>([]);
-  const [loading, setLoading] = useState(true);
   const [name, setName] = useState('');
   const [targetDays, setTargetDays] = useState('');
   const [creating, setCreating] = useState(false);
 
-  const load = useCallback(() => {
-    listLists()
-      .then((res) => setLists(res ?? []))
-      .catch((err: unknown) => {
-        push(err instanceof Error ? err.message : '加载失败', 'error');
-      })
-      .finally(() => setLoading(false));
-  }, [push]);
-
-  useEffect(() => {
-    load();
-  }, [load]);
+  /**
+   * 错误语义：**致命**（不传 fallback）。
+   * 失败时不再只是弹个 toast 然后渲染「还没有题单，新建一个开始规划吧」，
+   * 而是进 error 态并给出重试入口。
+   */
+  const loadLists = useCallback((signal: AbortSignal) => listLists(signal), []);
+  const { state, reload } = useResource(loadLists);
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
@@ -36,9 +31,10 @@ export default function ListsPage() {
       });
       setName('');
       setTargetDays('');
-      load();
+      reload();
     } catch (err) {
-      push(err instanceof Error ? err.message : '新建失败', 'error');
+      if (isAborted(err)) return;
+      push(errorMessage(err, '新建失败'), 'error');
     } finally {
       setCreating(false);
     }
@@ -48,9 +44,10 @@ export default function ListsPage() {
     if (!window.confirm(`删除题单「${l.name}」？`)) return;
     try {
       await deleteList(l.id);
-      load();
+      reload();
     } catch (err) {
-      push(err instanceof Error ? err.message : '删除失败', 'error');
+      if (isAborted(err)) return;
+      push(errorMessage(err, '删除失败'), 'error');
     }
   }
 
@@ -77,13 +74,23 @@ export default function ListsPage() {
         </button>
       </form>
 
-      {loading ? (
+      {state.status === 'loading' ? (
         <div className="p-empty">加载中…</div>
-      ) : lists.length === 0 ? (
+      ) : state.status === 'error' ? (
+        // 复用已有类名（index.css 不在本次改动范围）
+        <div className="p-empty">
+          题单加载失败：{state.message}
+          <div className="pagination">
+            <button type="button" onClick={state.retry}>
+              重试
+            </button>
+          </div>
+        </div>
+      ) : state.data.length === 0 ? (
         <div className="p-empty">还没有题单，新建一个开始规划吧</div>
       ) : (
         <div className="list-grid">
-          {lists.map((l) => (
+          {state.data.map((l) => (
             <Link key={l.id} to={`/lists/${l.id}`} className="list-card">
               <div className="list-card-head">
                 <h3>{l.name}</h3>
@@ -99,7 +106,9 @@ export default function ListsPage() {
                   删除
                 </button>
               </div>
-              {l.description && <p className="list-card-desc">{l.description}</p>}
+              {l.description && (
+                <p className="list-card-desc">{l.description}</p>
+              )}
               <div className="list-progress">
                 <div className="list-progress-bar">
                   <div style={{ width: `${Math.min(100, l.donePct ?? 0)}%` }} />

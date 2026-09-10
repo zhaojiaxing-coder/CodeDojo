@@ -1,0 +1,90 @@
+#!/usr/bin/env bash
+#
+# CodeDojo pre-commit 钩子 —— 纯 bash，无 husky、无第三方依赖
+# ---------------------------------------------------------------------------
+# 启用（在仓库根目录执行一次，之后对本仓库全局生效）：
+#
+#     git config core.hooksPath .githooks
+#
+# ⚠ 与全局钩子共存要注意：若本机 ~/.gitconfig 已经设过 core.hooksPath
+#   （例如 `core.hooksPath = ~/.git-hooks`），这条仓库内配置会**整体覆盖**全局值，
+#   原来那些全局钩子（常见的是 commit-msg、pre-push）在本仓库就不再执行了。
+#   两者都要的话，把全局钩子一起搬进 .githooks/（复制或软链）——
+#   core.hooksPath 生效时 .git/hooks 会被完全忽略，只留 .git/hooks 是没用的。
+#
+# 关闭：
+#
+#     git config --unset core.hooksPath
+#
+# 临时绕过某一次提交：
+#
+#     git commit --no-verify
+#
+# 行为：
+#   1. 暂存区里没有 frontend/ 下的文件 → 立刻退出 0（不做任何检查，零成本）；
+#   2. 有 → 依次执行 pnpm -C frontend typecheck / lint / test，任一失败即中止提交。
+#
+# 为什么用 `pnpm -C frontend`：钩子会先 cd 到仓库根目录，因此无论 pnpm 是从
+# 仓库根目录还是 frontend/ 里被触发，检查对象都固定是 frontend 工程。
+#
+# 这里只跑「快」检查（类型 / 静态分析 / 单测）。build 与后端 verify 交给
+# CI（.github/workflows/ci.yml），免得每次提交都等打包。
+# ---------------------------------------------------------------------------
+set -uo pipefail
+
+REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || exit 0
+cd "$REPO_ROOT" || exit 0
+
+# 有颜色的输出只在终端里生效（CI/管道下保持纯文本）
+if [ -t 1 ]; then
+  C_DIM=$'\033[2m'; C_RED=$'\033[31m'; C_CYAN=$'\033[36m'; C_OFF=$'\033[0m'
+else
+  C_DIM=''; C_RED=''; C_CYAN=''; C_OFF=''
+fi
+
+# 只看「新增 / 复制 / 修改 / 重命名」的暂存文件；纯删除不需要跑检查
+STAGED_FRONTEND="$(git diff --cached --name-only --diff-filter=ACMR -- 'frontend/')"
+
+if [ -z "$STAGED_FRONTEND" ]; then
+  # 没有前端改动 —— 不做任何检查，快速放行
+  exit 0
+fi
+
+if ! command -v pnpm >/dev/null 2>&1; then
+  printf '%s✖ 未找到 pnpm，无法执行前端检查。%s\n' "$C_RED" "$C_OFF" >&2
+  printf '  请先安装 pnpm（corepack enable pnpm），或用 git commit --no-verify 跳过。\n' >&2
+  exit 1
+fi
+
+if [ ! -d frontend/node_modules ]; then
+  printf '%s✖ frontend/node_modules 不存在，无法执行前端检查。%s\n' "$C_RED" "$C_OFF" >&2
+  printf '  请先执行：pnpm -C frontend install\n' >&2
+  exit 1
+fi
+
+printf '%s▶ 检测到前端改动，开始 pre-commit 检查%s\n' "$C_CYAN" "$C_OFF"
+
+failed_check=''
+
+run_check() { # run_check <显示名> <pnpm 脚本名>
+  local label="$1" script="$2"
+  printf '%s  → pnpm -C frontend %s%s\n' "$C_DIM" "$script" "$C_OFF"
+  if ! pnpm -C frontend "$script"; then
+    failed_check="$script"
+    return 1
+  fi
+}
+
+run_check '类型检查' typecheck || true
+if [ -z "$failed_check" ]; then run_check '静态分析' lint || true; fi
+if [ -z "$failed_check" ]; then run_check '单元测试' test || true; fi
+
+if [ -n "$failed_check" ]; then
+  printf '\n%s✖ pre-commit 检查失败：pnpm -C frontend %s%s\n' "$C_RED" "$failed_check" "$C_OFF" >&2
+  printf '  请修复后重新 git add 并提交。\n' >&2
+  printf '  确认要跳过本次检查：git commit --no-verify\n' >&2
+  exit 1
+fi
+
+printf '%s✔ pre-commit 检查通过%s\n' "$C_CYAN" "$C_OFF"
+exit 0

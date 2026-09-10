@@ -1,45 +1,59 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { errorMessage, isAborted } from '../api/client';
 import { listItems, listLists, removeListItem } from '../api/lists';
-import type { ListItem, ProblemList } from '../api/types';
+import type { ListItem } from '../api/types';
 import DifficultyBadge from '../components/DifficultyBadge';
 import StatusBadge from '../components/StatusBadge';
-import { useToast } from '../components/Toast';
+import { useResource } from '../hooks/useResource';
+import { useToast } from '../hooks/useToast';
 
 export default function ListDetailPage() {
   const { id } = useParams();
   const listId = Number(id);
   const { push } = useToast();
-  const [items, setItems] = useState<ListItem[]>([]);
-  const [meta, setMeta] = useState<ProblemList | null>(null);
-  const [loading, setLoading] = useState(true);
 
-  const load = useCallback(() => {
-    if (!Number.isFinite(listId)) {
-      setLoading(false);
-      return;
-    }
-    listItems(listId)
-      .then((res) => setItems(res ?? []))
-      .catch((err: unknown) => {
-        push(err instanceof Error ? err.message : '加载失败', 'error');
-      })
-      .finally(() => setLoading(false));
-  }, [listId, push]);
+  /**
+   * 错误语义：**致命**（不传 fallback）。
+   *
+   * 路由参数非法时不发请求；沿用旧行为——空题单，而不是让页面永远停在「加载中…」。
+   */
+  const loadItems = useCallback(
+    (signal: AbortSignal) =>
+      Number.isFinite(listId)
+        ? listItems(listId, signal)
+        : Promise.resolve<ListItem[]>([]),
+    [listId],
+  );
+  const itemsResource = useResource(loadItems);
 
-  useEffect(() => {
-    load();
-    listLists()
-      .then((res) => setMeta(res.find((l) => l.id === listId) ?? null))
-      .catch(() => setMeta(null));
-  }, [load, listId]);
+  /**
+   * 错误语义：**静默降级**（`fallback: []`）——刻意选择。
+   *
+   * 这里只用 `listLists()` 找当前题单的名称与进度，属于次要信息：
+   * 拿不到就退回标题「题单」，不值得因为它把整个题单页打成错误页。
+   * 历史实现是 `.catch(() => setMeta(null))`，同一套语义，只是现在写明了。
+   */
+  const loadMeta = useCallback((signal: AbortSignal) => listLists(signal), []);
+  const metaResource = useResource(loadMeta, { fallback: [] });
+  const meta = metaResource.data?.find((l) => l.id === listId) ?? null;
+
+  /** 移除后就地摘掉该行，不整页重拉（避免表格闪一次「加载中…」） */
+  const [removedIds, setRemovedIds] = useState<number[]>([]);
+  const items =
+    itemsResource.state.status === 'ready'
+      ? itemsResource.state.data.filter(
+          (x) => !removedIds.includes(x.questionId),
+        )
+      : [];
 
   async function handleRemove(item: ListItem) {
     try {
       await removeListItem(listId, item.questionId);
-      setItems((prev) => prev.filter((x) => x.questionId !== item.questionId));
+      setRemovedIds((prev) => [...prev, item.questionId]);
     } catch (err) {
-      push(err instanceof Error ? err.message : '移除失败', 'error');
+      if (isAborted(err)) return;
+      push(errorMessage(err, '移除失败'), 'error');
     }
   }
 
@@ -59,8 +73,18 @@ export default function ListDetailPage() {
           <span>难度</span>
           <span />
         </div>
-        {loading ? (
+        {itemsResource.state.status === 'loading' ? (
           <div className="p-empty">加载中…</div>
+        ) : itemsResource.state.status === 'error' ? (
+          // 复用已有类名（index.css 不在本次改动范围）
+          <div className="p-empty">
+            题单内容加载失败：{itemsResource.state.message}
+            <div className="pagination">
+              <button type="button" onClick={itemsResource.state.retry}>
+                重试
+              </button>
+            </div>
+          </div>
         ) : items.length === 0 ? (
           <div className="p-empty">题单里还没有题目</div>
         ) : (
@@ -71,7 +95,10 @@ export default function ListDetailPage() {
                 {item.title}
               </Link>
               <DifficultyBadge difficulty={item.difficulty} />
-              <span className="p-actions" style={{ justifyContent: 'flex-end' }}>
+              <span
+                className="p-actions"
+                style={{ justifyContent: 'flex-end' }}
+              >
                 <button
                   type="button"
                   className="list-remove"

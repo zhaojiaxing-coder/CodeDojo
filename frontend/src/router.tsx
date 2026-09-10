@@ -1,15 +1,28 @@
+import { Suspense, lazy } from 'react';
 import { Navigate, Outlet, Route, Routes } from 'react-router-dom';
 import { isAuthenticated } from './api/client';
+import ErrorBoundary from './components/ErrorBoundary';
 import NavBar from './components/NavBar';
-import FavoritesPage from './pages/FavoritesPage';
-import ListDetailPage from './pages/ListDetailPage';
-import ListsPage from './pages/ListsPage';
-import LoginPage from './pages/LoginPage';
-import ProblemDetailPage from './pages/ProblemDetailPage';
-import ProblemListPage from './pages/ProblemListPage';
-import StatsPage from './pages/StatsPage';
-import SubmissionsPage from './pages/SubmissionsPage';
-import TagsPage from './pages/TagsPage';
+import { useUnauthorizedRedirect } from './hooks/useUnauthorizedRedirect';
+
+/**
+ * 路由级代码分割：原来 9 个页面全部打进**单个** chunk（约 283 KB），
+ * 打开登录页也要下载整个题库页 + 统计页 + 编辑器工作区的代码。
+ * 现在每个页面按需加载，并用 Suspense 给出统一的加载态。
+ */
+const FavoritesPage = lazy(() => import('./pages/FavoritesPage'));
+const ListDetailPage = lazy(() => import('./pages/ListDetailPage'));
+const ListsPage = lazy(() => import('./pages/ListsPage'));
+const LoginPage = lazy(() => import('./pages/LoginPage'));
+const ProblemDetailPage = lazy(() => import('./pages/ProblemDetailPage'));
+const ProblemListPage = lazy(() => import('./pages/ProblemListPage'));
+const StatsPage = lazy(() => import('./pages/StatsPage'));
+const SubmissionsPage = lazy(() => import('./pages/SubmissionsPage'));
+const TagsPage = lazy(() => import('./pages/TagsPage'));
+
+function PageFallback() {
+  return <div className="loading">加载中…</div>;
+}
 
 function RequireAuth() {
   if (!isAuthenticated()) {
@@ -19,18 +32,34 @@ function RequireAuth() {
 }
 
 function Layout() {
+  // 401 统一出口：JWT 过期时清 token + 跳登录，避免页面永久空白
+  useUnauthorizedRedirect();
   return (
     <>
       <NavBar />
-      <Outlet />
+      <ErrorBoundary>
+        <Suspense fallback={<PageFallback />}>
+          <Outlet />
+        </Suspense>
+      </ErrorBoundary>
     </>
+  );
+}
+
+function LoginRoute() {
+  return (
+    <ErrorBoundary>
+      <Suspense fallback={<PageFallback />}>
+        <LoginPage />
+      </Suspense>
+    </ErrorBoundary>
   );
 }
 
 export default function AppRoutes() {
   return (
     <Routes>
-      <Route path="/login" element={<LoginPage />} />
+      <Route path="/login" element={<LoginRoute />} />
       <Route element={<RequireAuth />}>
         <Route element={<Layout />}>
           <Route path="/questions" element={<ProblemListPage />} />

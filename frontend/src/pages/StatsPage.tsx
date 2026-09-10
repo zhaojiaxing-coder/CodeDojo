@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useCallback } from 'react';
 import { getStats } from '../api/questions';
 import type { Stats } from '../api/types';
-import { useToast } from '../components/Toast';
+import { useResource } from '../hooks/useResource';
 
 function StatCard({
   label,
@@ -21,28 +21,32 @@ function StatCard({
 }
 
 export default function StatsPage() {
-  const { push } = useToast();
-  const [stats, setStats] = useState<Stats | null>(null);
-  const [loading, setLoading] = useState(true);
+  /**
+   * 错误语义：**致命**（不传 fallback）。
+   *
+   * 历史缺陷：失败时 `stats` 保持 null，页面渲染「暂无统计」——用户看不出
+   * 是「后端挂了」还是「真的没有统计」。
+   */
+  const loadStats = useCallback((signal: AbortSignal) => getStats(signal), []);
+  const { state } = useResource(loadStats);
 
-  useEffect(() => {
-    let cancelled = false;
-    getStats()
-      .then((s) => {
-        if (!cancelled) setStats(s);
-      })
-      .catch((err: unknown) => {
-        if (!cancelled) push(err instanceof Error ? err.message : '加载失败', 'error');
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [push]);
+  if (state.status === 'loading') return <div className="loading">加载中…</div>;
+  if (state.status === 'error') {
+    // 复用已有类名（index.css 不在本次改动范围）
+    return (
+      <div className="p-empty">
+        统计加载失败：{state.message}
+        <div className="pagination">
+          <button type="button" onClick={state.retry}>
+            重试
+          </button>
+        </div>
+      </div>
+    );
+  }
 
-  if (loading) return <div className="loading">加载中…</div>;
+  const stats: Stats | null = state.data;
+  // 后端若回 `data: null`（契约不符）仍要兜住，不白屏
   if (!stats) return <div className="loading">暂无统计</div>;
 
   const byDiff = stats.solvedByDifficulty ?? {};
@@ -61,7 +65,11 @@ export default function StatsPage() {
         <StatCard label="已解决" value={stats.solved} tone="solved" />
         <StatCard label="尝试过" value={stats.tried} tone="tried" />
         <StatCard label="未做" value={stats.todo} tone="todo" />
-        <StatCard label="提交总数" value={stats.totalSubmissions} tone="brand" />
+        <StatCard
+          label="提交总数"
+          value={stats.totalSubmissions}
+          tone="brand"
+        />
       </div>
 
       <div className="stat-streak">🔥 连续打卡 {stats.streak} 天</div>
@@ -107,10 +115,22 @@ export default function StatsPage() {
         </div>
         <div className="heatmap-legend">
           <span>少</span>
-          <span className="heat-cell" style={{ backgroundColor: 'var(--border)' }} />
-          <span className="heat-cell" style={{ backgroundColor: 'rgba(44,187,93,0.4)' }} />
-          <span className="heat-cell" style={{ backgroundColor: 'rgba(44,187,93,0.7)' }} />
-          <span className="heat-cell" style={{ backgroundColor: 'rgba(44,187,93,1)' }} />
+          <span
+            className="heat-cell"
+            style={{ backgroundColor: 'var(--border)' }}
+          />
+          <span
+            className="heat-cell"
+            style={{ backgroundColor: 'rgba(44,187,93,0.4)' }}
+          />
+          <span
+            className="heat-cell"
+            style={{ backgroundColor: 'rgba(44,187,93,0.7)' }}
+          />
+          <span
+            className="heat-cell"
+            style={{ backgroundColor: 'rgba(44,187,93,1)' }}
+          />
           <span>多</span>
         </div>
       </section>

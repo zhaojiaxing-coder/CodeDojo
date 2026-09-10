@@ -67,6 +67,8 @@ public class SubmissionServiceImpl implements SubmissionService {
         }
         requireQuestion(slug);
         RunReport report = judgeEngine.run(languageRegistry.resolve(language), code, input == null ? "" : input);
+        // 单输入调试没有期望输出可比对，跑通只能说明「跑通了」，因此是 "OK" 而非 Verdict.AC。
+        // 前端对应类型 RunVerdict = 'OK' | Verdict（frontend/src/api/types.ts）。
         String verdict = report.getVerdict() == Verdict.AC ? "OK" : report.getVerdict().name();
         return new RunResult(verdict, report.getStdout(), report.getStderr(), report.getTimeMs(), List.of());
     }
@@ -95,6 +97,9 @@ public class SubmissionServiceImpl implements SubmissionService {
         rr.setVerdict(report.getVerdict().name());
         rr.setTimeMs(results.stream().mapToLong(CaseResult::getTimeMs).max().orElse(0));
         rr.setCases(caseResults);
+        // 编译错误文本必须随 official 模式一起下发：原先这里不 setStderr，
+        // 前端只拿到 verdict=CE 而拿不到任何编译信息，用户只看到一句红色「编译错误」。
+        rr.setStderr(report.getCompileError());
         return rr;
     }
 

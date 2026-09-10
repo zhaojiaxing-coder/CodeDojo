@@ -1,0 +1,30 @@
+{
+  "code": 0,
+  "data": {
+    "prev": {
+      "id": 680,
+      "frontendId": "剑指 Offer 31",
+      "slug": "zhan-de-ya-ru-dan-chu-xu-lie-lcof",
+      "title": "栈的压入、弹出序列",
+      "difficulty": 2,
+      "frequency": 13,
+      "convertStatus": "ok",
+      "tags": ["数组", "栈", "模拟"],
+      "status": "todo",
+      "favorite": false
+    },
+    "next": {
+      "id": 110,
+      "frontendId": "4",
+      "slug": "median-of-two-sorted-arrays",
+      "title": "寻找两个正序数组的中位数",
+      "difficulty": 3,
+      "frequency": 174,
+      "convertStatus": "ok",
+      "tags": ["数组", "分治", "二分查找"],
+      "status": "todo",
+      "favorite": false
+    }
+  },
+  "message": "ok"
+}

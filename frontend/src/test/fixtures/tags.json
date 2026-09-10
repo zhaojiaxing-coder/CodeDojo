@@ -1,0 +1,534 @@
+{
+  "code": 0,
+  "data": [
+    {
+      "id": 37,
+      "name": "哈希表",
+      "slug": "哈希表",
+      "count": 47
+    },
+    {
+      "id": 38,
+      "name": "字符串",
+      "slug": "字符串",
+      "count": 67
+    },
+    {
+      "id": 39,
+      "name": "滑动窗口",
+      "slug": "滑动窗口",
+      "count": 12
+    },
+    {
+      "id": 40,
+      "name": "设计",
+      "slug": "设计",
+      "count": 13
+    },
+    {
+      "id": 42,
+      "name": "链表",
+      "slug": "链表",
+      "count": 34
+    },
+    {
+      "id": 43,
+      "name": "双向链表",
+      "slug": "双向链表",
+      "count": 3
+    },
+    {
+      "id": 44,
+      "name": "递归",
+      "slug": "递归",
+      "count": 20
+    },
+    {
+      "id": 46,
+      "name": "数组",
+      "slug": "数组",
+      "count": 142
+    },
+    {
+      "id": 47,
+      "name": "分治",
+      "slug": "分治",
+      "count": 21
+    },
+    {
+      "id": 48,
+      "name": "快速选择",
+      "slug": "快速选择",
+      "count": 4
+    },
+    {
+      "id": 49,
+      "name": "排序",
+      "slug": "排序",
+      "count": 34
+    },
+    {
+      "id": 50,
+      "name": "堆（优先队列）",
+      "slug": "堆（优先队列）",
+      "count": 12
+    },
+    {
+      "id": 54,
+      "name": "双指针",
+      "slug": "双指针",
+      "count": 45
+    },
+    {
+      "id": 58,
+      "name": "动态规划",
+      "slug": "动态规划",
+      "count": 61
+    },
+    {
+      "id": 61,
+      "name": "桶排序",
+      "slug": "桶排序",
+      "count": 4
+    },
+    {
+      "id": 62,
+      "name": "计数排序",
+      "slug": "计数排序",
+      "count": 1
+    },
+    {
+      "id": 63,
+      "name": "基数排序",
+      "slug": "基数排序",
+      "count": 2
+    },
+    {
+      "id": 66,
+      "name": "归并排序",
+      "slug": "归并排序",
+      "count": 4
+    },
+    {
+      "id": 70,
+      "name": "Manacher 算法",
+      "slug": "manacher 算法",
+      "count": 1
+    },
+    {
+      "id": 73,
+      "name": "树",
+      "slug": "树",
+      "count": 46
+    },
+    {
+      "id": 74,
+      "name": "广度优先搜索",
+      "slug": "广度优先搜索",
+      "count": 29
+    },
+    {
+      "id": 75,
+      "name": "二叉树",
+      "slug": "二叉树",
+      "count": 46
+    },
+    {
+      "id": 76,
+      "name": "深度优先搜索",
+      "slug": "深度优先搜索",
+      "count": 42
+    },
+    {
+      "id": 78,
+      "name": "并查集",
+      "slug": "并查集",
+      "count": 5
+    },
+    {
+      "id": 80,
+      "name": "矩阵",
+      "slug": "矩阵",
+      "count": 22
+    },
+    {
+      "id": 82,
+      "name": "二分查找",
+      "slug": "二分查找",
+      "count": 36
+    },
+    {
+      "id": 89,
+      "name": "回溯",
+      "slug": "回溯",
+      "count": 19
+    },
+    {
+      "id": 90,
+      "name": "栈",
+      "slug": "栈",
+      "count": 32
+    },
+    {
+      "id": 92,
+      "name": "括号序列",
+      "slug": "括号序列",
+      "count": 4
+    },
+    {
+      "id": 98,
+      "name": "最长上升子序列",
+      "slug": "最长上升子序列",
+      "count": 4
+    },
+    {
+      "id": 106,
+      "name": "最近公共祖先",
+      "slug": "最近公共祖先",
+      "count": 2
+    },
+    {
+      "id": 107,
+      "name": "Binary Lifting",
+      "slug": "binary lifting",
+      "count": 2
+    },
+    {
+      "id": 112,
+      "name": "锦标赛排序",
+      "slug": "锦标赛排序",
+      "count": 1
+    },
+    {
+      "id": 115,
+      "name": "模拟",
+      "slug": "模拟",
+      "count": 10
+    },
+    {
+      "id": 123,
+      "name": "Floyd 判圈算法",
+      "slug": "floyd 判圈算法",
+      "count": 3
+    },
+    {
+      "id": 126,
+      "name": "快速排序",
+      "slug": "快速排序",
+      "count": 2
+    },
+    {
+      "id": 127,
+      "name": "数学",
+      "slug": "数学",
+      "count": 44
+    },
+    {
+      "id": 139,
+      "name": "单调栈",
+      "slug": "单调栈",
+      "count": 8
+    },
+    {
+      "id": 142,
+      "name": "最长公共子序列",
+      "slug": "最长公共子序列",
+      "count": 1
+    },
+    {
+      "id": 149,
+      "name": "树形 DP",
+      "slug": "树形 dp",
+      "count": 3
+    },
+    {
+      "id": 169,
+      "name": "队列",
+      "slug": "队列",
+      "count": 6
+    },
+    {
+      "id": 172,
+      "name": "单调队列",
+      "slug": "单调队列",
+      "count": 2
+    },
+    {
+      "id": 174,
+      "name": "区间最值查询",
+      "slug": "区间最值查询",
+      "count": 2
+    },
+    {
+      "id": 185,
+      "name": "牛顿迭代法",
+      "slug": "牛顿迭代法",
+      "count": 1
+    },
+    {
+      "id": 210,
+      "name": "背包问题",
+      "slug": "背包问题",
+      "count": 5
+    },
+    {
+      "id": 211,
+      "name": "完全背包",
+      "slug": "完全背包",
+      "count": 3
+    },
+    {
+      "id": 212,
+      "name": "记忆化",
+      "slug": "记忆化",
+      "count": 7
+    },
+    {
+      "id": 225,
+      "name": "位运算",
+      "slug": "位运算",
+      "count": 7
+    },
+    {
+      "id": 250,
+      "name": "拒绝采样",
+      "slug": "拒绝采样",
+      "count": 1
+    },
+    {
+      "id": 251,
+      "name": "概率与统计",
+      "slug": "概率与统计",
+      "count": 1
+    },
+    {
+      "id": 252,
+      "name": "随机化",
+      "slug": "随机化",
+      "count": 4
+    },
+    {
+      "id": 263,
+      "name": "贪心",
+      "slug": "贪心",
+      "count": 20
+    },
+    {
+      "id": 297,
+      "name": "字典树",
+      "slug": "字典树",
+      "count": 6
+    },
+    {
+      "id": 302,
+      "name": "二叉搜索树",
+      "slug": "二叉搜索树",
+      "count": 10
+    },
+    {
+      "id": 314,
+      "name": "前缀和",
+      "slug": "前缀和",
+      "count": 12
+    },
+    {
+      "id": 323,
+      "name": "组合数学",
+      "slug": "组合数学",
+      "count": 1
+    },
+    {
+      "id": 342,
+      "name": "Brute-Force Search",
+      "slug": "brute-force search",
+      "count": 1
+    },
+    {
+      "id": 351,
+      "name": "哈希函数",
+      "slug": "哈希函数",
+      "count": 4
+    },
+    {
+      "id": 352,
+      "name": "滚动哈希",
+      "slug": "滚动哈希",
+      "count": 2
+    },
+    {
+      "id": 360,
+      "name": "计数",
+      "slug": "计数",
+      "count": 4
+    },
+    {
+      "id": 362,
+      "name": "摩尔投票算法",
+      "slug": "摩尔投票算法",
+      "count": 1
+    },
+    {
+      "id": 365,
+      "name": "图",
+      "slug": "图",
+      "count": 4
+    },
+    {
+      "id": 366,
+      "name": "拓扑排序",
+      "slug": "拓扑排序",
+      "count": 3
+    },
+    {
+      "id": 367,
+      "name": "有向无环图",
+      "slug": "有向无环图",
+      "count": 2
+    },
+    {
+      "id": 417,
+      "name": "树状数组",
+      "slug": "树状数组",
+      "count": 2
+    },
+    {
+      "id": 418,
+      "name": "线段树",
+      "slug": "线段树",
+      "count": 2
+    },
+    {
+      "id": 422,
+      "name": "有序集合",
+      "slug": "有序集合",
+      "count": 1
+    },
+    {
+      "id": 433,
+      "name": "冒泡排序",
+      "slug": "冒泡排序",
+      "count": 1
+    },
+    {
+      "id": 503,
+      "name": "字符串匹配",
+      "slug": "字符串匹配",
+      "count": 2
+    },
+    {
+      "id": 543,
+      "name": "抽屉原理",
+      "slug": "抽屉原理",
+      "count": 3
+    },
+    {
+      "id": 554,
+      "name": "数据流",
+      "slug": "数据流",
+      "count": 1
+    },
+    {
+      "id": 609,
+      "name": "0-1 背包",
+      "slug": "0-1 背包",
+      "count": 2
+    },
+    {
+      "id": 645,
+      "name": "X 算法",
+      "slug": "x 算法",
+      "count": 2
+    },
+    {
+      "id": 719,
+      "name": "后缀数组",
+      "slug": "后缀数组",
+      "count": 1
+    },
+    {
+      "id": 720,
+      "name": "Suffix Tree",
+      "slug": "suffix tree",
+      "count": 1
+    },
+    {
+      "id": 724,
+      "name": "Boyer–Moore 算法",
+      "slug": "boyer–moore 算法",
+      "count": 1
+    },
+    {
+      "id": 725,
+      "name": "扩展 KMP",
+      "slug": "扩展 kmp",
+      "count": 2
+    },
+    {
+      "id": 726,
+      "name": "Suffix Automato",
+      "slug": "suffix automato",
+      "count": 1
+    },
+    {
+      "id": 781,
+      "name": "KMP 算法",
+      "slug": "kmp 算法",
+      "count": 1
+    },
+    {
+      "id": 811,
+      "name": "Dancing Links",
+      "slug": "dancing links",
+      "count": 1
+    },
+    {
+      "id": 969,
+      "name": "枚举",
+      "slug": "枚举",
+      "count": 1
+    },
+    {
+      "id": 970,
+      "name": "数论",
+      "slug": "数论",
+      "count": 1
+    },
+    {
+      "id": 971,
+      "name": "素性测试",
+      "slug": "素性测试",
+      "count": 1
+    },
+    {
+      "id": 972,
+      "name": "筛法",
+      "slug": "筛法",
+      "count": 1
+    },
+    {
+      "id": 973,
+      "name": "素数筛法",
+      "slug": "素数筛法",
+      "count": 1
+    },
+    {
+      "id": 1024,
+      "name": "交互",
+      "slug": "交互",
+      "count": 1
+    },
+    {
+      "id": 1025,
+      "name": "三分查找",
+      "slug": "三分查找",
+      "count": 1
+    },
+    {
+      "id": 1058,
+      "name": "双向搜索",
+      "slug": "双向搜索",
+      "count": 1
+    }
+  ],
+  "message": "ok"
+}

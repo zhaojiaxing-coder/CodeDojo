@@ -1,0 +1,47 @@
+{
+  "code": 0,
+  "data": {
+    "records": [
+      {
+        "id": 74,
+        "frontendId": "3",
+        "slug": "longest-substring-without-repeating-characters",
+        "title": "无重复字符的最长子串",
+        "difficulty": 2,
+        "frequency": 1189,
+        "convertStatus": "ok",
+        "tags": ["哈希表", "字符串", "滑动窗口"],
+        "status": "todo",
+        "favorite": false
+      },
+      {
+        "id": 75,
+        "frontendId": "146",
+        "slug": "lru-cache",
+        "title": "LRU缓存机制",
+        "difficulty": 2,
+        "frequency": 950,
+        "convertStatus": "ok",
+        "tags": ["哈希表", "设计", "链表", "双向链表"],
+        "status": "todo",
+        "favorite": false
+      },
+      {
+        "id": 76,
+        "frontendId": "206",
+        "slug": "reverse-linked-list",
+        "title": "反转链表",
+        "difficulty": 1,
+        "frequency": 750,
+        "convertStatus": "ok",
+        "tags": ["链表", "递归"],
+        "status": "todo",
+        "favorite": false
+      }
+    ],
+    "total": 304,
+    "page": 1,
+    "size": 3
+  },
+  "message": "ok"
+}

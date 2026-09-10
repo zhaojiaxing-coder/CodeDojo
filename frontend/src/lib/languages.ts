@@ -12,8 +12,11 @@ export const LANGUAGE_LABELS: Record<Language, string> = {
 };
 
 /** 模板从后端拿（GET /api/languages），新增语言时同步扩展前端枚举/列表 */
-export async function fetchLanguageTemplates(): Promise<Record<string, string>> {
-  const list = await apiFetch<{ name: string; template: string }[]>('/languages');
+export async function fetchLanguageTemplates(): Promise<
+  Record<string, string>
+> {
+  const list =
+    await apiFetch<{ name: string; template: string }[]>('/languages');
   return Object.fromEntries(list.map((l) => [l.name, l.template]));
 }
 

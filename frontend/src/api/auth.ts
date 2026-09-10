@@ -13,17 +13,25 @@ export interface RegisterPayload {
 }
 
 /** 登录：POST /api/auth/login → JWT */
-export function login(payload: LoginPayload): Promise<AuthUser> {
+export function login(
+  payload: LoginPayload,
+  signal?: AbortSignal,
+): Promise<AuthUser> {
   return apiFetch<AuthUser>('/auth/login', {
     method: 'POST',
     body: JSON.stringify(payload),
+    signal,
   });
 }
 
 /** 注册：POST /api/auth/register → JWT */
-export function register(payload: RegisterPayload): Promise<AuthUser> {
+export function register(
+  payload: RegisterPayload,
+  signal?: AbortSignal,
+): Promise<AuthUser> {
   return apiFetch<AuthUser>('/auth/register', {
     method: 'POST',
     body: JSON.stringify(payload),
+    signal,
   });
 }

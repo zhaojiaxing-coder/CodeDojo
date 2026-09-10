@@ -8,31 +8,40 @@ export interface CreateListPayload {
 }
 
 /** 新建题单：POST /api/lists */
-export function createList(payload: CreateListPayload): Promise<ProblemList> {
+export function createList(
+  payload: CreateListPayload,
+  signal?: AbortSignal,
+): Promise<ProblemList> {
   return apiFetch<ProblemList>('/lists', {
     method: 'POST',
     body: JSON.stringify(payload),
+    signal,
   });
 }
 
 /** 我的题单：GET /api/lists */
-export function listLists(): Promise<ProblemList[]> {
-  return apiFetch<ProblemList[]>('/lists');
+export function listLists(signal?: AbortSignal): Promise<ProblemList[]> {
+  return apiFetch<ProblemList[]>('/lists', { signal });
 }
 
 /** 题单逐题：GET /api/lists/{id}/items */
-export function listItems(listId: number): Promise<ListItem[]> {
-  return apiFetch<ListItem[]>(`/lists/${listId}/items`);
+export function listItems(
+  listId: number,
+  signal?: AbortSignal,
+): Promise<ListItem[]> {
+  return apiFetch<ListItem[]>(`/lists/${listId}/items`, { signal });
 }
 
 /** 加入题单：POST /api/lists/{id}/items body { questionId } */
 export async function addListItem(
   listId: number,
   questionId: number,
+  signal?: AbortSignal,
 ): Promise<void> {
   await apiFetch<unknown>(`/lists/${listId}/items`, {
     method: 'POST',
     body: JSON.stringify({ questionId }),
+    signal,
   });
 }
 
@@ -40,13 +49,18 @@ export async function addListItem(
 export async function removeListItem(
   listId: number,
   questionId: number,
+  signal?: AbortSignal,
 ): Promise<void> {
   await apiFetch<unknown>(`/lists/${listId}/items/${questionId}`, {
     method: 'DELETE',
+    signal,
   });
 }
 
 /** 删除题单：DELETE /api/lists/{id} */
-export async function deleteList(listId: number): Promise<void> {
-  await apiFetch<unknown>(`/lists/${listId}`, { method: 'DELETE' });
+export async function deleteList(
+  listId: number,
+  signal?: AbortSignal,
+): Promise<void> {
+  await apiFetch<unknown>(`/lists/${listId}`, { method: 'DELETE', signal });
 }

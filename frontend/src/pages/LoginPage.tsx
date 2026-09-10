@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { login, register } from '../api/auth';
-import { setToken, setUsername } from '../api/client';
+import { errorMessage, isAborted, setToken, setUsername } from '../api/client';
 
 export default function LoginPage() {
   const navigate = useNavigate();
@@ -23,9 +23,11 @@ export default function LoginPage() {
           : await register({ username, password, email: email || undefined });
       setToken(res.token);
       setUsername(res.username || username);
-      navigate('/questions');
+      void navigate('/questions');
     } catch (err) {
-      setError(err instanceof Error ? err.message : '请求失败');
+      // 主动取消 / 超时取消的请求不产生用户可见的错误文案
+      if (isAborted(err)) return;
+      setError(errorMessage(err, '请求失败'));
     } finally {
       setBusy(false);
     }
@@ -61,7 +63,9 @@ export default function LoginPage() {
             id="password"
             type="password"
             value={password}
-            autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+            autoComplete={
+              mode === 'login' ? 'current-password' : 'new-password'
+            }
             onChange={(e) => setPassword(e.target.value)}
             required
           />

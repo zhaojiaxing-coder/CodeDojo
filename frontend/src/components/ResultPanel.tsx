@@ -1,26 +1,37 @@
-import type { FailedCase, RunCase, Verdict } from '../api/types';
-import { isAccepted, verdictLabel } from '../lib/verdict';
+import type { ResultView } from '../lib/resultView';
+import {
+  isAccepted,
+  isPlatformVerdict,
+  isRunAccepted,
+  runVerdictLabel,
+  verdictLabel,
+} from '../lib/verdict';
 
-export interface ResultPanelData {
-  kind: 'run' | 'submit';
-  verdict: Verdict;
-  timeMs?: number;
-  memory?: number;
-  input?: string;
-  expected?: string;
-  output?: string;
-  passedCount?: number;
-  totalCount?: number;
-  failedCase?: FailedCase;
-  stderr?: string;
-  compileError?: string;
-  /** mode=official 运行：逐用例结果（存在即表示 official 模式，含空数组） */
-  cases?: RunCase[];
-}
+/**
+ * 判题结果面板。
+ *
+ * 输入是**判别联合** `ResultView`（见 `lib/resultView.ts`），不再是「一袋全可选字段」。
+ * 原来的实现用「`cases` 是不是数组」当模式判别式，而 official 模式恒有 `cases`
+ * （可能是空数组），于是编译错误时既走 CE 分支（需要 `compileError`，而 run 接口
+ * 从不返回该字段）又把 stderr 区块关掉 —— 用户只看到一句没有信息量的红色「编译错误」。
+ */
 
 export interface ResultPanelProps {
-  data: ResultPanelData;
+  data: ResultView;
   onClose: () => void;
+}
+
+function CloseButton({ onClose }: { onClose: () => void }) {
+  return (
+    <button
+      className="r-close"
+      onClick={onClose}
+      aria-label="关闭结果"
+      title="关闭"
+    >
+      ×
+    </button>
+  );
 }
 
 function CaseGrid({
@@ -50,56 +61,83 @@ function CaseGrid({
   );
 }
 
-function buildMeta(data: ResultPanelData): string {
-  const parts: string[] = [];
-  if (data.kind === 'submit' && data.passedCount != null && data.totalCount != null) {
-    parts.push(`${data.passedCount}/${data.totalCount} 用例通过`);
-  }
-  if (data.timeMs != null) parts.push(`运行时间 ${data.timeMs} ms`);
-  if (data.memory != null) parts.push(`内存 ${data.memory} MB`);
-  return parts.join(' · ');
+function CompileError({ text }: { text: string }) {
+  return (
+    <div className="r-case fail" data-testid="compile-error">
+      <div className="r-grid">
+        <div className="kv">
+          <label>编译错误</label>
+          <code>{text}</code>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function timeMeta(timeMs: number): string {
+  return timeMs > 0 ? `运行时间 ${timeMs} ms` : '';
 }
 
 export default function ResultPanel({ data, onClose }: ResultPanelProps) {
-  const ac = isAccepted(data.verdict);
-  const meta = buildMeta(data);
-  const hasCases = Array.isArray(data.cases);
-  const showGrid =
-    !hasCases &&
-    data.failedCase == null &&
-    (data.input != null || data.expected != null || data.output != null);
+  if (data.kind === 'platform-error') {
+    return (
+      <div className="result" data-testid="result-panel">
+        <div className="r-head">
+          <span className="r-verdict sys">平台异常</span>
+          <span className="r-meta">这不是你代码的问题</span>
+          <CloseButton onClose={onClose} />
+        </div>
+        <div className="r-platform">{data.message}</div>
+      </div>
+    );
+  }
+
+  const ok =
+    data.kind === 'run-single'
+      ? isRunAccepted(data.verdict)
+      : isAccepted(data.verdict);
+  const label =
+    data.kind === 'run-single'
+      ? runVerdictLabel(data.verdict)
+      : verdictLabel(data.verdict);
+  const platformIssue =
+    data.kind !== 'run-single' && isPlatformVerdict(data.verdict);
+  const meta =
+    data.kind === 'submit'
+      ? [
+          data.totalCount > 0
+            ? `${data.passedCount}/${data.totalCount} 用例通过`
+            : '',
+          data.timeMs != null ? `运行时间 ${data.timeMs} ms` : '',
+        ]
+          .filter(Boolean)
+          .join(' · ')
+      : timeMeta(data.timeMs);
 
   return (
     <div className="result" data-testid="result-panel">
       <div className="r-head">
-        <span className={`r-verdict ${ac ? 'ac' : 'wa'}`}>
-          {verdictLabel(data.verdict)}
+        <span
+          className={`r-verdict ${platformIssue ? 'sys' : ok ? 'ac' : 'wa'}`}
+        >
+          {label}
         </span>
         {meta && <span className="r-meta">{meta}</span>}
-        <button
-          className="r-close"
-          onClick={onClose}
-          aria-label="关闭结果"
-          title="关闭"
-        >
-          ×
-        </button>
+        <CloseButton onClose={onClose} />
       </div>
 
-      {data.verdict === 'CE' && data.compileError ? (
-        <div className="r-case fail">
-          <div className="r-grid">
-            <div className="kv">
-              <label>编译错误</label>
-              <code>{data.compileError}</code>
-            </div>
-          </div>
+      {platformIssue && (
+        <div className="r-platform">
+          该判定来自题目/平台侧（用例缺失、题目转换异常或服务内部错误），
+          不是你的代码没过。
         </div>
-      ) : null}
+      )}
 
-      {hasCases ? (
+      {data.compileError && <CompileError text={data.compileError} />}
+
+      {data.kind === 'run-official' && data.cases.length > 0 && (
         <div className="r-cases">
-          {data.cases!.map((c, i) => (
+          {data.cases.map((c, i) => (
             <div
               key={i}
               className={`r-case ${c.verdict === 'AC' ? '' : 'fail'}`}
@@ -116,7 +154,13 @@ export default function ResultPanel({ data, onClose }: ResultPanelProps) {
             </div>
           ))}
         </div>
-      ) : data.failedCase ? (
+      )}
+
+      {data.kind === 'run-single' && (
+        <CaseGrid input={data.input} output={data.output} />
+      )}
+
+      {data.kind === 'submit' && data.failedCase && (
         <div className="r-case fail">
           <span className="s bad">✗</span> 用例未通过
           <CaseGrid
@@ -125,28 +169,19 @@ export default function ResultPanel({ data, onClose }: ResultPanelProps) {
             output={data.failedCase.actualOutput}
           />
         </div>
-      ) : showGrid ? (
-        <CaseGrid
-          input={data.input}
-          expected={data.expected}
-          output={data.output}
-        />
-      ) : null}
+      )}
 
-      {data.kind === 'submit' &&
-      data.passedCount != null &&
-      data.totalCount != null &&
-      !data.failedCase ? (
+      {data.kind === 'submit' && !data.failedCase && data.totalCount > 0 && (
         <div className="r-case">
-          <span className="s ok">✓</span> {data.passedCount}/{data.totalCount}{' '}
-          用例通过
+          <span className={`s ${ok ? 'ok' : 'bad'}`}>{ok ? '✓' : '✗'}</span>{' '}
+          {data.passedCount}/{data.totalCount} 用例通过
         </div>
-      ) : null}
+      )}
 
-      {!hasCases && (
+      {data.kind === 'run-single' && (
         <div className="r-console">
           <div className="ct">标准错误 stderr（调试打印）</div>
-          <pre>{data.stderr ?? ''}</pre>
+          <pre>{data.stderr}</pre>
         </div>
       )}
     </div>

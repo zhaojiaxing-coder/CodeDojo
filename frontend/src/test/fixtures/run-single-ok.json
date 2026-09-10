@@ -1,0 +1,11 @@
+{
+  "code": 0,
+  "data": {
+    "verdict": "OK",
+    "stdout": "8\n",
+    "stderr": "",
+    "timeMs": 83,
+    "cases": []
+  },
+  "message": "ok"
+}

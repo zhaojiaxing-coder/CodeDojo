@@ -23,7 +23,11 @@ describe('submissions api', () => {
 
   it('runQuestion 带 language 与 mode', async () => {
     fetchMock.mockResolvedValue(
-      jsonResponse({ code: 0, data: { verdict: 'AC', cases: [] }, message: 'ok' }),
+      jsonResponse({
+        code: 0,
+        data: { verdict: 'AC', cases: [] },
+        message: 'ok',
+      }),
     );
     await runQuestion('two-sum', {
       code: 'class Main {}',

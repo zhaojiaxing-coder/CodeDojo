@@ -1,0 +1,18 @@
+{
+  "code": 0,
+  "data": {
+    "verdict": "WA",
+    "stdout": null,
+    "stderr": null,
+    "timeMs": 49,
+    "cases": [
+      {
+        "input": "abcabcbb",
+        "expected": "3",
+        "actualOutput": "8\n",
+        "verdict": "WA"
+      }
+    ]
+  },
+  "message": "ok"
+}

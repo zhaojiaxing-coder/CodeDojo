@@ -1,0 +1,34 @@
+# EditorConfig —— https://editorconfig.org
+#
+# 目的：让不同编辑器/IDE（IDEA、VS Code、Vim、Cursor…）在同一份代码上产出同样的
+# 空白字符，避免「只改了缩进」的噪声 diff。
+#
+# 与 frontend/.prettierrc.json 的关系：本文件是 Prettier 配置的超集，
+# 两边取值刻意保持一致（缩进 2、LF、行尾不留空格、文件末尾留空行），
+# Prettier 的 `.editorconfig` 支持会自动读取本文件，因此不会出现
+# 「编辑器格式化后 Prettier --check 又报错」的来回抖动。
+# 注意：Prettier 还有 semi / singleQuote / trailingComma / printWidth=80 /
+# arrowParens 等排版约定，那些 EditorConfig 表达不了，以 .prettierrc.json 为准。
+
+# 兜底：所有文件
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 2
+
+# 后端 Java：Maven 生态的既定风格是 4 空格（见 src/main/java/**）
+[*.java]
+indent_size = 4
+
+# 前端与基础设施配置：与 frontend/.prettierrc.json 的 tabWidth 保持一致
+[*.{ts,tsx,js,jsx,json,css,yml,yaml,md}]
+indent_size = 2
+
+# 例外：pnpm-lock.yaml 由 pnpm 生成，保持 2 空格但不要手工重排
+[pnpm-lock.yaml]
+indent_size = 2

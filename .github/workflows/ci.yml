@@ -1,0 +1,153 @@
+# CodeDojo CI
+#
+# 两个 job：
+#   frontend —— Node 20 + pnpm：安装依赖 → 格式检查 → 静态分析 → 类型检查 → 测试 → 构建
+#   backend  —— Java 17 + Maven：起一个真实 MySQL，然后跑完整的 ./mvnw -B -ntp verify
+#
+# ---------------------------------------------------------------------------
+# 关于 backend 为什么必须带一个 MySQL service 容器（这不是「保险起见」，是硬依赖）
+# ---------------------------------------------------------------------------
+# src/test/java 下有 9 个 @SpringBootTest 类（共 24 个测试方法）。它们走默认 profile
+# （application.yaml 的 `spring.profiles.default: local`），连的是本机
+# jdbc:mysql://localhost:3306/codedojo（密码见下一节：local profile 下默认为空）；
+# src/test/resources 目录不存在，没有任何 H2 / Testcontainers 兜底。
+#
+# 本地实测（macOS + JDK 17 + 本机 MySQL 8.4）：
+#   1) 本机 MySQL 在 127.0.0.1:3306 跑着时：
+#        ./mvnw -B -ntp verify
+#      → Tests run: 74, Failures: 0, Errors: 0 / BUILD SUCCESS（18.8s）
+#   2) 把数据源指向一个不存在的端口，模拟「没有 MySQL 的 CI」：
+#        ./mvnw -B -ntp verify \
+#          -Dspring.datasource.url='jdbc:mysql://127.0.0.1:3399/codedojo?useSSL=false&serverTimezone=Asia/Shanghai&characterEncoding=utf8&allowPublicKeyRetrieval=true'
+#      → Tests run: 74, Failures: 0, Errors: 25 / BUILD FAILURE
+#        25 个错误全部是 ApplicationContext 加载失败，涉及这些测试类：
+#          CodeDojoApplicationTests、ApiFlowTest、AuthControllerTest、
+#          JudgeCaseVisibilityTest、LegacyJudgeEndpointTest、QuestionContentSanitizeTest、
+#          ReplayValidatorTest、ConsensusAuditorTest、SubmissionServiceTest
+#      —— 即所有 Spring 上下文测试，而不是某几个用例。
+#
+# 结论：本仓库的集成测试**需要真实数据库**，所以 CI 里配一个等价的 MySQL 容器，
+# 跑的是**完整** verify（编译 + 全部 74 个测试 + 打包），不是「跳过测试只编译」的降级版本。
+# 建表由后端自己完成：application.yaml 里 `spring.sql.init.mode: always`
+# + `classpath:db/schema.sql`，容器里只需要一个空的 codedojo 库。
+#
+# ---------------------------------------------------------------------------
+# 关于数据库账号：不要照抄 application.yaml 里的 root/root
+# ---------------------------------------------------------------------------
+# `spring.profiles.default: local` 让 local profile 默认生效，而 application-local.yaml
+# 把数据源覆盖成了环境变量形式，**默认密码是空的**：
+#     url:      jdbc:mysql://${CODEDOJO_DB_HOST:localhost}:${CODEDOJO_DB_PORT:3306}/...
+#     username: ${CODEDOJO_DB_USERNAME:root}
+#     password: ${CODEDOJO_DB_PASSWORD:}          ← 空
+# 本机（Homebrew MySQL，root + 空密码，3306）正是因此直接跑通 verify；
+# 本地实测：`CODEDOJO_DB_PASSWORD=deliberately-wrong-password ./mvnw -B -ntp test
+# -Dtest=CodeDojoApplicationTests` → `Access denied for user 'root'@'localhost'
+# (using password: YES)` + BUILD FAILURE，证明这几个环境变量确实在起作用。
+#
+# 因此 CI 里必须两头对齐：容器用 MYSQL_ROOT_PASSWORD=root，
+# 同时在跑 maven 的那一步注入 CODEDOJO_DB_PASSWORD=root。
+# MYSQL_ROOT_HOST: '%' 也是必需的——官方 mysql 镜像默认只建 'root'@'localhost'，
+# 而 runner 是通过端口映射（源 IP 是 docker 网桥，不是 127.0.0.1）连进容器的。
+#
+# 注意：service 容器这一段无法在本地复现 GitHub Actions 的 service 语义，
+# 本地验证的是「同参数的真实 MySQL（库名 codedojo、schema 自动初始化）下 verify 全绿」
+# 以及「没有 MySQL / 密码不对时 verify 必红」这几件事实。
+# ---------------------------------------------------------------------------
+
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+# 同一分支上连续推送时，只保留最新一次运行
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend:
+    name: Frontend
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      # pnpm 必须排在 setup-node 之前：setup-node 的 `cache: pnpm` 要求 pnpm 已在 PATH 上。
+      # 版本对齐 frontend/pnpm-lock.yaml 的 `lockfileVersion: '9.0'`（本仓库在 pnpm 9.15.9 下验证）。
+      - name: 安装 pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      # Node 20：vite@8 / @vitejs/plugin-react@6 的 engines 是 `^20.19.0 || >=22.12.0`，
+      # setup-node 的 '20' 会解析到最新的 20.x（≥ 20.19），满足要求。
+      - name: 安装 Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      - name: 安装依赖
+        run: pnpm install --frozen-lockfile
+
+      # 强制卡口：格式、静态分析（含类型感知规则）、类型、测试、构建，任何一条红就红。
+      - name: 格式检查（prettier --check）
+        run: pnpm format:check
+
+      - name: 静态分析（oxlint，警告即失败）
+        run: pnpm lint:ci
+
+      - name: 类型检查
+        run: pnpm typecheck
+
+      - name: 单元测试与契约测试
+        run: pnpm test
+
+      - name: 构建
+        run: pnpm build
+
+  backend:
+    name: Backend
+    runs-on: ubuntu-latest
+    services:
+      # 与 docker-compose*.yml 里的 `image: mysql:8` 保持一致。
+      # 账号为什么是 root/root 且必须带 MYSQL_ROOT_HOST，见文件头注释。
+      mysql:
+        image: mysql:8
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_ROOT_HOST: '%'
+          MYSQL_DATABASE: codedojo
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+
+      # 完整验证：编译 + 全部单测/集成测试 + 打包（不是 -DskipTests）。
+      # 需要 MySQL service 容器、以及为什么显式注入 CODEDOJO_DB_PASSWORD，见文件头注释。
+      - name: 编译 + 测试 + 打包（mvnw verify）
+        env:
+          CODEDOJO_DB_HOST: 127.0.0.1
+          CODEDOJO_DB_PORT: '3306'
+          CODEDOJO_DB_USERNAME: root
+          CODEDOJO_DB_PASSWORD: root
+        run: ./mvnw -B -ntp verify

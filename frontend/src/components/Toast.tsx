@@ -1,36 +1,24 @@
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import { ToastContext } from './toastContext';
+import type { ToastItem } from './toastContext';
 
-interface ToastItem {
-  id: number;
-  message: string;
-  kind: 'info' | 'error';
-}
-
-interface ToastContextValue {
-  push: (message: string, kind?: 'info' | 'error') => void;
-}
-
-const ToastContext = createContext<ToastContextValue | null>(null);
+export type { ToastContextValue, ToastItem } from './toastContext';
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<ToastItem[]>([]);
   const idRef = useRef(0);
 
-  const push = useCallback((message: string, kind: 'info' | 'error' = 'info') => {
-    const id = ++idRef.current;
-    setItems((prev) => [...prev, { id, message, kind }]);
-    window.setTimeout(() => {
-      setItems((prev) => prev.filter((t) => t.id !== id));
-    }, 4000);
-  }, []);
+  const push = useCallback(
+    (message: string, kind: 'info' | 'error' = 'info') => {
+      const id = ++idRef.current;
+      setItems((prev) => [...prev, { id, message, kind }]);
+      window.setTimeout(() => {
+        setItems((prev) => prev.filter((t) => t.id !== id));
+      }, 4000);
+    },
+    [],
+  );
 
   const value = useMemo(() => ({ push }), [push]);
 
@@ -49,10 +37,4 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       </div>
     </ToastContext.Provider>
   );
-}
-
-export function useToast(): ToastContextValue {
-  const ctx = useContext(ToastContext);
-  if (!ctx) throw new Error('useToast 必须在 ToastProvider 内使用');
-  return ctx;
 }

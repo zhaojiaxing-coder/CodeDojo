@@ -15,6 +15,7 @@ import com.codedojo.model.dto.common.PageResult;
 import com.codedojo.model.dto.question.QuestionDetail;
 import com.codedojo.model.dto.question.QuestionExample;
 import com.codedojo.model.dto.question.QuestionListItem;
+import com.codedojo.model.dto.question.QuestionNeighbors;
 import com.codedojo.model.dto.question.QuestionQuery;
 import com.codedojo.model.dto.question.TagVO;
 import com.codedojo.model.entity.plan.Favorite;
@@ -108,6 +109,57 @@ public class QuestionServiceImpl implements QuestionService {
         Page<Question> result = questionMapper.selectPage(new Page<>(page, size), qw);
         List<QuestionListItem> items = toListItems(result.getRecords(), userId);
         return new PageResult<>(items, result.getTotal(), result.getCurrent(), result.getSize());
+    }
+
+    @Override
+    public QuestionNeighbors neighbors(String slug, Long userId) {
+        Question current = requireQuestion(slug);
+        Question prev = adjacent(current, false);
+        Question next = adjacent(current, true);
+        return new QuestionNeighbors(
+                prev == null ? null : toListItems(List.of(prev), userId).get(0),
+                next == null ? null : toListItems(List.of(next), userId).get(0));
+    }
+
+    /**
+     * 题号顺序的排序键，必须与 {@link #page} 在 {@code sort=frontendId} 时使用的完全一致，
+     * 否则「上一题/下一题」会和题库列表的顺序对不上。
+     */
+    private static final String NEIGHBOR_ORDER =
+            "ORDER BY (frontend_id IS NULL), CAST(COALESCE(frontend_id, '0') AS UNSIGNED), id";
+
+    /**
+     * 取排序键上紧邻的题目（forward=true 取下一题，false 取上一题）。
+     *
+     * 用一次 LIMIT 1 的定位查询代替「拉全表再找下标」：查询条件就是排序键的三元组比较，
+     * 三种情况（题号是否为空 / 题号大小 / id 大小）分别对应排序键的三段。
+     */
+    private Question adjacent(Question current, boolean forward) {
+        int nullFlag = current.getFrontendId() == null ? 1 : 0;
+        long frontendId = parseFrontendId(current.getFrontendId());
+        String op = forward ? ">" : "<";
+
+        QueryWrapper<Question> qw = new QueryWrapper<>();
+        qw.apply("((frontend_id IS NULL) " + op + " {0})"
+                        + " OR ((frontend_id IS NULL) = {0}"
+                        + " AND CAST(COALESCE(frontend_id, '0') AS UNSIGNED) " + op + " {1})"
+                        + " OR ((frontend_id IS NULL) = {0}"
+                        + " AND CAST(COALESCE(frontend_id, '0') AS UNSIGNED) = {1}"
+                        + " AND id " + op + " {2})",
+                nullFlag, frontendId, current.getId());
+        qw.last(NEIGHBOR_ORDER + (forward ? " ASC" : " DESC") + " LIMIT 1");
+        return questionMapper.selectOne(qw);
+    }
+
+    private static long parseFrontendId(String frontendId) {
+        if (frontendId == null) {
+            return 0L;
+        }
+        try {
+            return Long.parseLong(frontendId.trim());
+        } catch (NumberFormatException e) {
+            return 0L;
+        }
     }
 
     @Override
