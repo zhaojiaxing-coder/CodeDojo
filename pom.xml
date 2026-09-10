@@ -146,6 +146,19 @@
             <scope>runtime</scope>
         </dependency>
 
+        <!--
+            表结构由版本化迁移拥有，取代此前「每次启动重跑 db/schema.sql + 自制条件 DDL」。
+            已有库第一次启动打 V1 基线，空库正常执行 V1。
+        -->
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-mysql</artifactId>
+        </dependency>
+
         <dependency>
             <groupId>org.projectlombok</groupId>
             <artifactId>lombok</artifactId>
