@@ -51,11 +51,22 @@ JDK 17+ · Node 20+（前端构建 + JavaScript 判题运行环境）· Python 3
 
 ### 1. 本地启动依赖（仅 MySQL）
 
+本地模式默认连**本机 MySQL**（brew / 原生安装，账号 `root`、空密码），先确保有这个库：
+
 ```bash
-docker compose -f docker-compose.local.yml up -d
+mysql -uroot -e "CREATE DATABASE IF NOT EXISTS codedojo DEFAULT CHARACTER SET utf8mb4;"
 ```
 
-这会启动 MySQL 8，默认创建 `codedojo` 数据库，账号密码为 `root/root`。后端首次连接时会通过 `src/main/resources/db/schema.sql` 自动创建和幂等迁移数据表。
+表结构由后端启动时读取 `src/main/resources/db/schema.sql` 幂等创建/迁移，不需要手工建表。
+
+想改用 docker 的 MySQL 也行（compose 里映射到宿主 **3307**，避开本机 3306，账号密码 `root/root`）：
+
+```bash
+docker compose -f docker-compose.local.yml up -d
+CODEDOJO_DB_PORT=3307 CODEDOJO_DB_PASSWORD=root ./mvnw spring-boot:run
+```
+
+数据源环境变量：`CODEDOJO_DB_HOST`（默认 `localhost`）/ `CODEDOJO_DB_PORT`（默认 `3306`）/ `CODEDOJO_DB_NAME`（默认 `codedojo`）/ `CODEDOJO_DB_USERNAME`（默认 `root`）/ `CODEDOJO_DB_PASSWORD`（默认空）。`tools/` 下的 Python 导入管线读同一组变量。
 
 后端默认使用 `local` profile，不需要 Redis 或 Kafka；提交会由本地 2 线程判题池异步处理。
 
@@ -65,6 +76,8 @@ docker compose -f docker-compose.local.yml up -d
 docker compose -f docker-compose.deploy.yml up -d
 SPRING_PROFILES_ACTIVE=deploy ./mvnw spring-boot:run
 ```
+
+部署模式的 MySQL 同样在宿主 **3307**（`application-deploy.yaml` 已按此配置），因此可以与本机 3306 的原生 MySQL 共存。
 
 ### 3. 启动后端（端口 8080）
 

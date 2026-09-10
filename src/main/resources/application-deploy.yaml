@@ -1,4 +1,9 @@
 spring:
+  # 部署模式连 docker-compose.deploy.yml 的 MySQL（宿主机 3307，避开本机 3306 的原生 MySQL）。
+  datasource:
+    url: "jdbc:mysql://${CODEDOJO_DB_HOST:127.0.0.1}:${CODEDOJO_DB_PORT:3307}/${CODEDOJO_DB_NAME:codedojo}?useSSL=false&serverTimezone=Asia/Shanghai&characterEncoding=utf8&allowPublicKeyRetrieval=true"
+    username: ${CODEDOJO_DB_USERNAME:root}
+    password: "${CODEDOJO_DB_PASSWORD:root}"
   kafka:
     bootstrap-servers: 127.0.0.1:9092
     producer:

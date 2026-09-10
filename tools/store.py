@@ -1,9 +1,26 @@
 """写 MySQL。"""
+import os
+
 import pymysql
 
 
-def connect(host="127.0.0.1", user="root", password="root", database="codedojo"):
-    return pymysql.connect(host=host, user=user, password=password,
+def connect(host=None, user=None, password=None, database=None, port=None):
+    """连接本地 MySQL，默认值与本机原生安装一致（3306、root + 空密码）。
+
+    与后端 local profile 读同一组环境变量；改用 docker 的 MySQL（3307、root/root）时
+    设置 CODEDOJO_DB_PORT=3307 CODEDOJO_DB_PASSWORD=root 即可。
+    """
+    if host is None:
+        host = os.getenv("CODEDOJO_DB_HOST", "127.0.0.1")
+    if port is None:
+        port = int(os.getenv("CODEDOJO_DB_PORT", "3306"))
+    if user is None:
+        user = os.getenv("CODEDOJO_DB_USERNAME", "root")
+    if password is None:
+        password = os.getenv("CODEDOJO_DB_PASSWORD", "")
+    if database is None:
+        database = os.getenv("CODEDOJO_DB_NAME", "codedojo")
+    return pymysql.connect(host=host, port=port, user=user, password=password,
                            database=database, charset="utf8mb4")
 
 

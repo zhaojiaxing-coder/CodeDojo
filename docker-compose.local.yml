@@ -3,7 +3,8 @@ services:
     image: mysql:8
     container_name: codedojo-mysql
     ports:
-      - "3306:3306"
+      # 宿主 3307：避开本机原生 MySQL 的 3306
+      - "3307:3306"
     environment:
       MYSQL_ROOT_PASSWORD: root
       MYSQL_DATABASE: codedojo
