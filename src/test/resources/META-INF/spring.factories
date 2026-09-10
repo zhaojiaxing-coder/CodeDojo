@@ -1,0 +1,4 @@
+# 全局注册测试数据库初始化器：所有 @SpringBootTest 的上下文都会走 Testcontainers，
+# 不需要在每个测试类上加注解（详见 com.codedojo.support.TestDatabaseInitializer）。
+org.springframework.context.ApplicationContextInitializer=\
+com.codedojo.support.TestDatabaseInitializer
