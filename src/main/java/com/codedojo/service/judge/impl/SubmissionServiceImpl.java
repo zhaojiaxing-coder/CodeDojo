@@ -26,7 +26,7 @@ import com.codedojo.model.entity.judge.SubmissionResult;
 import com.codedojo.model.entity.question.JudgeCase;
 import com.codedojo.model.enums.SubmissionStatus;
 import com.codedojo.model.enums.Verdict;
-import com.codedojo.judgecase.ReplayValidator;
+import com.codedojo.judgecase.ReplayDecision;
 import com.codedojo.service.question.JudgeCaseService;
 import org.springframework.stereotype.Service;
 
@@ -110,7 +110,7 @@ public class SubmissionServiceImpl implements SubmissionService {
         }
         Question q = requireQuestion(slug);
         // ① 转换未通过校验的题目禁止判题
-        if (!ReplayValidator.CONVERT_OK.equals(q.getConvertStatus())) {
+        if (!ReplayDecision.CONVERT_OK.equals(q.getConvertStatus())) {
             throw new BizException(ErrorCode.QUESTION_NOT_READY,
                     "题目转换校验未通过，暂不可提交（可在题目管理中对本题执行重新校验）");
         }

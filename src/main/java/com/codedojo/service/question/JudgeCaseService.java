@@ -1,6 +1,8 @@
 package com.codedojo.service.question;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.codedojo.judgecase.CaseConfidence;
+import com.codedojo.judgecase.CaseSource;
 import com.codedojo.model.dto.plan.ReAuditResult;
 import com.codedojo.model.dto.question.JudgeCaseRequest;
 import com.codedojo.model.dto.question.JudgeCaseVO;
@@ -10,15 +12,22 @@ import java.util.List;
 
 public interface JudgeCaseService {
 
-    String SOURCE_MANUAL = "manual";
-    String SOURCE_OFFICIAL = "official";
-    String CONFIDENCE_SINGLE = "single";
+    // 取值收敛到 CaseSource / CaseConfidence 两个权威类；这里保留同样的常量名，
+    // 避免调用点散落字符串字面量（写错一个字符串 = 用例静默地不参与判题）。
+    String SOURCE_MANUAL = CaseSource.MANUAL;
+    String SOURCE_OFFICIAL = CaseSource.OFFICIAL;
+    String SOURCE_AI = CaseSource.AI;
+    String CONFIDENCE_SINGLE = CaseConfidence.SINGLE;
     /** 手动用例提交后默认状态：待管理员审核，不参与正式判题。 */
-    String CONFIDENCE_PENDING = "pending";
+    String CONFIDENCE_PENDING = CaseConfidence.PENDING;
     /** 管理员审核通过的手动用例，参与正式判题。 */
-    String CONFIDENCE_APPROVED = "approved";
+    String CONFIDENCE_APPROVED = CaseConfidence.APPROVED;
     /** 管理员驳回的手动用例。 */
-    String CONFIDENCE_REJECTED = "rejected";
+    String CONFIDENCE_REJECTED = CaseConfidence.REJECTED;
+    /** 共识审计通过、参与正式判题的 AI 用例。 */
+    String CONFIDENCE_CONSENSUS = CaseConfidence.CONSENSUS;
+    /** 共识审计未通过、被停用的 AI 用例。 */
+    String CONFIDENCE_SUSPECT = CaseConfidence.SUSPECT;
 
     /**
      * 用例列表：普通用户只看题目自带的官方示例（隐藏用例与审核字段不下发），
@@ -34,7 +43,13 @@ public interface JudgeCaseService {
     /** 管理员审核：驳回 → enabled=0（保留供查看）。 */
     JudgeCaseVO reject(Long caseId);
 
-    ReAuditResult reAudit(String slug);
+    /**
+     * 重审：重跑回放校验与共识审计。
+     *
+     * <p>{@code dryRun=true}（默认）只返回「会发生什么」，一列都不写；
+     * {@code dryRun=false} 才把计划落库。两种模式共用同一份计算，因此结果必然一致。
+     */
+    ReAuditResult reAudit(String slug, boolean dryRun);
 
     /**
      * 可信用例查询条件：enabled=1 且 (source=official 或 confidence in consensus/approved)。

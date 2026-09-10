@@ -12,8 +12,9 @@ import com.codedojo.model.entity.question.Question;
 import com.codedojo.model.entity.question.JudgeCase;
 import com.codedojo.service.question.JudgeCaseService;
 import com.codedojo.service.question.QuestionService;
-import com.codedojo.judgecase.ConsensusAuditor;
-import com.codedojo.judgecase.ReplayValidator;
+import com.codedojo.judgecase.AuditPlan;
+import com.codedojo.judgecase.ReAuditApplier;
+import com.codedojo.judgecase.ReAuditPlanner;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -24,17 +25,17 @@ public class JudgeCaseServiceImpl implements JudgeCaseService {
 
     private final QuestionMapper questionMapper;
     private final JudgeCaseMapper judgeCaseMapper;
-    private final ReplayValidator replayValidator;
-    private final ConsensusAuditor consensusAuditor;
+    private final ReAuditPlanner reAuditPlanner;
+    private final ReAuditApplier reAuditApplier;
     private final QuestionService questionService;
 
     public JudgeCaseServiceImpl(QuestionMapper questionMapper, JudgeCaseMapper judgeCaseMapper,
-                                ReplayValidator replayValidator, ConsensusAuditor consensusAuditor,
+                                ReAuditPlanner reAuditPlanner, ReAuditApplier reAuditApplier,
                                 QuestionService questionService) {
         this.questionMapper = questionMapper;
         this.judgeCaseMapper = judgeCaseMapper;
-        this.replayValidator = replayValidator;
-        this.consensusAuditor = consensusAuditor;
+        this.reAuditPlanner = reAuditPlanner;
+        this.reAuditApplier = reAuditApplier;
         this.questionService = questionService;
     }
 
@@ -93,27 +94,36 @@ public class JudgeCaseServiceImpl implements JudgeCaseService {
     }
 
     @Override
-    public ReAuditResult reAudit(String slug) {
+    public ReAuditResult reAudit(String slug, boolean dryRun) {
         Question q = requireQuestion(slug);
-        boolean convertOk = replayValidator.validate(q.getId());
-        consensusAuditor.audit(q.getId());
-
-        List<JudgeCase> aiCases = judgeCaseMapper.selectList(new QueryWrapper<JudgeCase>()
-                .eq("question_id", q.getId()).eq("source", ConsensusAuditor.SOURCE_AI));
-        int consensus = 0;
-        int suspect = 0;
-        for (JudgeCase tc : aiCases) {
-            if (ConsensusAuditor.CONFIDENCE_SUSPECT.equals(tc.getConfidence())) {
-                suspect++;
-            } else if (ConsensusAuditor.CONFIDENCE_CONSENSUS.equals(tc.getConfidence())) {
-                consensus++;
-            }
+        AuditPlan plan = reAuditPlanner.plan(q);
+        if (!dryRun) {
+            reAuditApplier.apply(plan);
+            // 重审会改写用例置信度与 convert_status，缓存的详情与列表都要失效；
+            // dry-run 不改任何数据，因此不需要失效缓存。
+            questionService.evictAll();
         }
-        Question after = questionMapper.selectById(q.getId());
-        // 重审会改写用例置信度与 convert_status，缓存的详情与列表都要失效
-        questionService.evictAll();
-        return new ReAuditResult(convertOk, after == null ? q.getConvertStatus() : after.getConvertStatus(),
-                consensus, suspect);
+        return toResult(plan, dryRun);
+    }
+
+    private ReAuditResult toResult(AuditPlan plan, boolean dryRun) {
+        ReAuditResult r = new ReAuditResult();
+        r.setDryRun(dryRun);
+        r.setConvertOk(plan.converted());
+        r.setCurrentConvertStatus(plan.currentConvertStatus());
+        r.setProjectedConvertStatus(plan.projectedConvertStatus());
+        r.setConvertReason(plan.convertReason());
+        r.setAnchoredReferences(plan.anchoredReferences());
+        r.setConsensusCount((int) plan.projectedCount(JudgeCaseService.CONFIDENCE_CONSENSUS));
+        r.setSuspectCount((int) plan.projectedCount(JudgeCaseService.CONFIDENCE_SUSPECT));
+        r.setCasesToDisable(plan.casesToDisable());
+        r.setCasesToEnable(plan.casesToEnable());
+        r.setExpectedOutputRewrites(plan.expectedOutputRewrites());
+        r.setChanges(plan.changes().stream().map(c -> new ReAuditResult.ChangeVO(
+                c.caseId(), c.fromEnabled(), c.toEnabled(), c.fromConfidence(),
+                c.toConfidence(), c.toExpectedOutput(), c.reason())).toList());
+        r.setBlockedReasons(plan.blockedReasons());
+        return r;
     }
 
     private JudgeCase requireCase(Long caseId) {

@@ -6,7 +6,7 @@ import com.codedojo.judge.kafka.JudgeConstants;
 import com.codedojo.judge.language.LanguageRegistry;
 import com.codedojo.judge.model.CaseInput;
 import com.codedojo.judge.model.JudgeReport;
-import com.codedojo.judgecase.ReplayValidator;
+import com.codedojo.judgecase.ReplayDecision;
 import com.codedojo.mapper.JudgeCaseMapper;
 import com.codedojo.mapper.QuestionMapper;
 import com.codedojo.mapper.SubmissionMapper;
@@ -64,7 +64,7 @@ public class JudgeTaskProcessor {
         boolean persisted = false;
         try {
             Question q = questionMapper.selectById(s.getQuestionId());
-            if (q == null || !ReplayValidator.CONVERT_OK.equals(q.getConvertStatus())) {
+            if (q == null || !ReplayDecision.CONVERT_OK.equals(q.getConvertStatus())) {
                 finishWithoutCases(s, Verdict.CONVERT_BROKEN);
                 return;
             }

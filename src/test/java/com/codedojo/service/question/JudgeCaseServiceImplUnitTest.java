@@ -1,8 +1,9 @@
 package com.codedojo.service.question;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
-import com.codedojo.judgecase.ConsensusAuditor;
-import com.codedojo.judgecase.ReplayValidator;
+import com.codedojo.judgecase.AuditPlan;
+import com.codedojo.judgecase.ReAuditApplier;
+import com.codedojo.judgecase.ReAuditPlanner;
 import com.codedojo.mapper.JudgeCaseMapper;
 import com.codedojo.mapper.QuestionMapper;
 import com.codedojo.model.entity.question.JudgeCase;
@@ -22,17 +23,19 @@ import static org.mockito.Mockito.when;
 /**
  * BUG-010：审核/重审会改写用例与题目状态，题目详情缓存必须一起失效，
  * 否则 examples 会继续返回旧数据。
+ *
+ * <p>re-audit 改造后（默认 dry-run）多一条语义：dry-run 不改数据，因此也不该失效缓存。
  */
 class JudgeCaseServiceImplUnitTest {
 
     private final QuestionMapper questionMapper = mock(QuestionMapper.class);
     private final JudgeCaseMapper judgeCaseMapper = mock(JudgeCaseMapper.class);
-    private final ReplayValidator replayValidator = mock(ReplayValidator.class);
-    private final ConsensusAuditor consensusAuditor = mock(ConsensusAuditor.class);
+    private final ReAuditPlanner reAuditPlanner = mock(ReAuditPlanner.class);
+    private final ReAuditApplier reAuditApplier = mock(ReAuditApplier.class);
     private final QuestionService questionService = mock(QuestionService.class);
 
     private final JudgeCaseServiceImpl service = new JudgeCaseServiceImpl(
-            questionMapper, judgeCaseMapper, replayValidator, consensusAuditor, questionService);
+            questionMapper, judgeCaseMapper, reAuditPlanner, reAuditApplier, questionService);
 
     private JudgeCase existingCase() {
         JudgeCase tc = new JudgeCase();
@@ -65,20 +68,39 @@ class JudgeCaseServiceImplUnitTest {
     }
 
     @Test
-    void reAuditEvictsQuestionCache() {
+    void applyReAuditEvictsQuestionCache() {
+        Question q = stubQuestion();
+        AuditPlan plan = new AuditPlan(3L, "ok", "ok", "起步模板通过了全部官方用例",
+                List.of(), 0, List.of());
+        when(reAuditPlanner.plan(q)).thenReturn(plan);
+
+        service.reAudit("some-slug", false);
+
+        verify(reAuditApplier).apply(plan);
+        verify(questionService).evictAll();
+    }
+
+    @Test
+    void dryRunReAuditNeitherAppliesNorEvictsCache() {
+        Question q = stubQuestion();
+        AuditPlan plan = new AuditPlan(3L, "ok", "ok", "起步模板通过了全部官方用例",
+                List.of(), 0, List.of());
+        when(reAuditPlanner.plan(q)).thenReturn(plan);
+
+        var result = service.reAudit("some-slug", true);
+
+        assertThat(result.isDryRun()).isTrue();
+        verify(reAuditApplier, never()).apply(any());
+        verify(questionService, never()).evictAll();
+    }
+
+    private Question stubQuestion() {
         Question q = new Question();
         q.setId(3L);
         q.setSlug("some-slug");
         q.setConvertStatus("ok");
         when(questionMapper.selectOne(any(QueryWrapper.class))).thenReturn(q);
-        when(replayValidator.validate(3L)).thenReturn(true);
-        when(judgeCaseMapper.selectList(any(QueryWrapper.class))).thenReturn(List.of());
-        when(questionMapper.selectById(3L)).thenReturn(q);
-
-        service.reAudit("some-slug");
-
-        verify(consensusAuditor).audit(3L);
-        verify(questionService).evictAll();
+        return q;
     }
 
     @Test

@@ -32,6 +32,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.Map;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -214,10 +215,26 @@ class ApiFlowTest {
 
     @Test
     void reAuditReturnsOk() throws Exception {
+        // 默认 dry-run：只报告「会发生什么」，一列都不写
         mockMvc.perform(post("/api/questions/" + SLUG + "/re-audit").header("Authorization", bearer()))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.dryRun").value(true))
                 .andExpect(jsonPath("$.data.convertOk").value(true))
-                .andExpect(jsonPath("$.data.convertStatus").value("ok"));
+                .andExpect(jsonPath("$.data.projectedConvertStatus").value("ok"));
+
+        assertThat(questionMapper.selectById(questionId).getConvertStatus()).isEqualTo("ok");
+    }
+
+    @Test
+    void reAuditApplyWritesOnlyWhenExplicitlyRequested() throws Exception {
+        mockMvc.perform(post("/api/questions/" + SLUG + "/re-audit")
+                        .param("dryRun", "false")
+                        .header("Authorization", bearer()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.dryRun").value(false))
+                .andExpect(jsonPath("$.data.projectedConvertStatus").value("ok"));
+
+        assertThat(questionMapper.selectById(questionId).getConvertStatus()).isEqualTo("ok");
     }
 
     @Test
