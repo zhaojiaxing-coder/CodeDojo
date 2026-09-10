@@ -1,0 +1,15 @@
+# CodeDojo 导入管线依赖（README 的「首次安装」步骤引用本文件）
+#
+#   python3 -m venv tools/.venv
+#   tools/.venv/bin/pip install -r tools/requirements.txt
+#
+# 版本取自 2026-09-10 实测可用的 tools/.venv（此前仓库没有任何依赖清单，
+# 版本只固定在一个未跟踪的虚拟环境里，干净 clone 无法复现该管线）。
+#
+# 注意：测试必须在 tools/ 目录下运行（模块是顶层 import，没有包结构）：
+#   cd tools && .venv/bin/python -m pytest -q
+# 从仓库根目录跑会因为 ModuleNotFoundError: No module named 'parse' 收集失败。
+
+requests==2.34.2
+PyMySQL==1.2.0
+pytest==9.1.1

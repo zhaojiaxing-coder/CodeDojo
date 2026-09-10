@@ -56,3 +56,16 @@ sync/state.json
 sync/reports/
 sync/logs/
 sync/_tmp/
+# 含真实飞书 base_token / table_id / open_id，绝不入库（改用环境变量注入）
+sync/config.json
+# 与本机 launchd 路径绑定的定时任务定义
+sync/*.plist
+
+# 内部审查与分析报告（只留本地）
+/docs/design-review-*.md
+/docs/static-analysis-report-*.md
+/docs/frontend-review-*.md
+/docs/lark-cli-core-research.md
+
+# CodeGraph 本地索引库
+/.codegraph/
