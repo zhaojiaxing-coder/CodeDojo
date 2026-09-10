@@ -19,6 +19,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * 判题结果落库（单一事务）：用例明细 + 提交终态 + 题目状态一次提交。
@@ -54,12 +57,20 @@ public class JudgeResultWriter {
         }
 
         List<CaseResult> caseResults = report.getCases();
+        Map<Long, JudgeCase> caseById = cases.stream()
+                .collect(Collectors.toMap(JudgeCase::getId, Function.identity()));
         int passed = 0;
-        for (int i = 0; i < caseResults.size() && i < cases.size(); i++) {
-            CaseResult cr = caseResults.get(i);
+        for (CaseResult cr : caseResults) {
+            Long caseId = cr.getJudgeCaseId();
+            if (caseId == null || !caseById.containsKey(caseId)) {
+                // 宁可炸掉也不能猜：按下标对齐会在用例被并发增删时把结果挂到别的用例上，
+                // 而且错位之后没有任何迹象可查。
+                throw new IllegalStateException("判题结果缺少可用的用例身份：submission=" + s.getId()
+                        + " caseId=" + caseId + "（结果必须按 judgeCaseId 与用例对齐）");
+            }
             SubmissionResult sr = new SubmissionResult();
             sr.setSubmissionId(s.getId());
-            sr.setJudgeCaseId(cases.get(i).getId());
+            sr.setJudgeCaseId(caseId);
             sr.setVerdict(cr.getVerdict().name());
             sr.setActualOutput(cr.getActualOutput());
             sr.setTimeMs(cr.getTimeMs());
@@ -67,8 +78,7 @@ public class JudgeResultWriter {
                 submissionResultMapper.insert(sr);
             } catch (DuplicateKeyException e) {
                 // 唯一索引兜底：并发下另一消费者已写入同一明细，放弃本次写入
-                log.warn("duplicate submission_result ignored: submission={} case={}",
-                        s.getId(), cases.get(i).getId());
+                log.warn("duplicate submission_result ignored: submission={} case={}", s.getId(), caseId);
                 s.setStatus(JudgeConstants.STATUS_DONE);
                 s.setVerdict(report.getVerdict().name());
                 submissionMapper.updateById(s);

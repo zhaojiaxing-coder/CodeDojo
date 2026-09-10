@@ -71,7 +71,7 @@ public class JudgeEngine {
                         dir, lang.runCommand("Main"), c.getInput(), 2000, 10 * 1024 * 1024));
                 long ms = System.currentTimeMillis() - t0;
                 Verdict v = classify(r, c.getExpected());
-                results.add(new CaseResult(v, r.getStdout(), ms));
+                results.add(new CaseResult(c.getJudgeCaseId(), v, r.getStdout(), ms));
                 if (v != Verdict.AC) {
                     return new JudgeReport(v, results, null);
                 }

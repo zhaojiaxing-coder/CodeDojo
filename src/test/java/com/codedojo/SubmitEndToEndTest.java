@@ -175,12 +175,14 @@ class SubmitEndToEndTest {
         assertThat(results.get(1).get("expected").asText()).isEqualTo("12");
         assertThat(results.get(1).get("verdict").asText()).isEqualTo("WA");
 
-        // 现状记录：接口用「明细行数」重算 passed/total，而落库的 total_count 是全部用例数
+        // 单一真相源：接口返回的 passed/total 必须就是落库的那两个值
         assertThat(detail.get("passedCount").asInt()).isEqualTo(1);
-        assertThat(detail.get("totalCount").asInt()).isEqualTo(2);
-        assertThat(storedTotalCount(id))
-                .as("落库值 = 用例总数（3），与接口返回值（2）不是同一个数——Phase 2 收敛为单一真相源")
-                .isEqualTo(3);
+        assertThat(detail.get("totalCount").asInt()).isEqualTo(3);
+        assertThat(detail.get("totalCount").asInt())
+                .as("接口返回的 totalCount 必须等于落库值（此前是拿明细行数重算的）")
+                .isEqualTo(storedTotalCount(id));
+        assertThat(detail.get("passedCount").asInt())
+                .isEqualTo(storedPassedCount(id));
 
         assertThat(questionStatusOf(q.getId())).isEqualTo("tried");
     }
@@ -308,6 +310,10 @@ class SubmitEndToEndTest {
 
     private Integer storedTotalCount(Long submissionId) {
         return submissionMapper.selectById(submissionId).getTotalCount();
+    }
+
+    private Integer storedPassedCount(Long submissionId) {
+        return submissionMapper.selectById(submissionId).getPassedCount();
     }
 
     private String questionStatusOf(Long qid) {

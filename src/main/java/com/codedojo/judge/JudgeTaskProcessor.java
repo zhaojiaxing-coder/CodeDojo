@@ -75,7 +75,7 @@ public class JudgeTaskProcessor {
                 return;
             }
             List<CaseInput> inputs = cases.stream()
-                    .map(c -> new CaseInput(c.getInputText(), c.getExpectedOutput()))
+                    .map(c -> new CaseInput(c.getId(), c.getInputText(), c.getExpectedOutput()))
                     .toList();
             JudgeReport report = judgeEngine.judge(
                     languageRegistry.resolve(s.getLanguage()), s.getCode(), inputs);

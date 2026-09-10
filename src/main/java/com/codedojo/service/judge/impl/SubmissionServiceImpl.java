@@ -83,13 +83,18 @@ public class SubmissionServiceImpl implements SubmissionService {
             return new RunResult(Verdict.NO_TEST_CASE.name(), "", "该题目暂无官方示例用例", 0, List.of());
         }
         List<CaseInput> inputs = cases.stream()
-                .map(c -> new CaseInput(c.getInputText(), c.getExpectedOutput())).toList();
+                .map(c -> new CaseInput(c.getId(), c.getInputText(), c.getExpectedOutput())).toList();
         JudgeReport report = judgeEngine.judge(languageRegistry.resolve(language), code, inputs);
+        Map<Long, JudgeCase> caseById = cases.stream()
+                .collect(Collectors.toMap(JudgeCase::getId, Function.identity()));
         List<RunCaseResult> caseResults = new ArrayList<>();
         List<CaseResult> results = report.getCases();
-        for (int i = 0; i < results.size() && i < cases.size(); i++) {
-            CaseResult cr = results.get(i);
-            JudgeCase tc = cases.get(i);
+        for (CaseResult cr : results) {
+            JudgeCase tc = caseById.get(cr.getJudgeCaseId());
+            if (tc == null) {
+                // 与落库路径同一原则：结果必须按用例身份回挂，身份不明就不猜
+                throw new BizException(ErrorCode.SYSTEM_ERROR, "判题结果与用例对不上，请重试");
+            }
             caseResults.add(new RunCaseResult(tc.getInputText(), tc.getExpectedOutput(),
                     cr.getActualOutput(), cr.getVerdict().name()));
         }
@@ -216,9 +221,10 @@ public class SubmissionServiceImpl implements SubmissionService {
             vo.setCode(s.getCode());
             List<SubmissionResultVO> results = resultsOf(s.getId());
             vo.setResults(results);
-            int passed = (int) results.stream().filter(r -> "AC".equals(r.getVerdict())).count();
-            vo.setPassedCount(passed);
-            vo.setTotalCount(results.size());
+            // 统计只认落库值：此前这里用「明细行数」重算，而明细因提前退出而少于用例数，
+            // 于是同一个事实有了两个不同的数（接口 1/2 vs 落库 1/3）。
+            vo.setPassedCount(s.getPassedCount());
+            vo.setTotalCount(s.getTotalCount());
             vo.setFailedCase(results.stream().filter(r -> !"AC".equals(r.getVerdict())).findFirst().orElse(null));
         } else {
             // 列表：不返回代码与明细（避免泄露与流量浪费）

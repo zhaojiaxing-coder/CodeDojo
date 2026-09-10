@@ -126,6 +126,8 @@ class SubmissionServiceImplUnitTest {
         s.setUserId(1L);
         s.setQuestionId(1L);
         s.setCode("secret");
+        s.setPassedCount(1);
+        s.setTotalCount(3);
         when(submissionMapper.selectById(5L)).thenReturn(s);
         Question q = new Question();
         q.setId(1L);
@@ -136,8 +138,10 @@ class SubmissionServiceImplUnitTest {
         SubmissionVO vo = service.getSubmission(5L, 1L);
 
         assertThat(vo.getCode()).isEqualTo("secret");
-        assertThat(vo.getPassedCount()).isZero();
-        assertThat(vo.getTotalCount()).isZero();
+        // 统计只认落库值：不再拿明细行数重算——提前退出时明细少于用例数，
+        // 重算会让接口的 totalCount 与落库值对不上（同一次提交两个数）
+        assertThat(vo.getPassedCount()).isEqualTo(1);
+        assertThat(vo.getTotalCount()).isEqualTo(3);
     }
 
     @Test
