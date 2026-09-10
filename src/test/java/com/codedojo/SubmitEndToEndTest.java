@@ -1,0 +1,318 @@
+package com.codedojo;
+
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.codedojo.judge.JudgeTaskProcessor;
+import com.codedojo.judge.kafka.JudgeConstants;
+import com.codedojo.mapper.AppUserMapper;
+import com.codedojo.mapper.JudgeCaseMapper;
+import com.codedojo.mapper.QuestionMapper;
+import com.codedojo.mapper.QuestionStatusMapper;
+import com.codedojo.mapper.SubmissionMapper;
+import com.codedojo.mapper.SubmissionResultMapper;
+import com.codedojo.model.entity.auth.AppUser;
+import com.codedojo.model.entity.judge.Submission;
+import com.codedojo.model.entity.judge.SubmissionResult;
+import com.codedojo.model.entity.question.JudgeCase;
+import com.codedojo.model.entity.question.Question;
+import com.codedojo.model.entity.question.QuestionStatus;
+import com.codedojo.security.JwtUtil;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.fail;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+/**
+ * 提交判题链路的端到端特征测试：HTTP 提交 → 异步判题 → 轮询 → 结果与题目状态。
+ *
+ * <p>存在的意义是给 Phase 2（判题可信链重构）当安全网。Phase 2 要动三处语义：
+ * <ol>
+ *   <li>{@code submission.status}/{@code verdict} 拆成三列（生命周期 / 代码结果 / 平台侧原因）；</li>
+ *   <li>结果与用例的对应关系从「按下标对齐」改成按 {@code judgeCaseId} 对齐；</li>
+ *   <li>{@code passedCount}/{@code totalCount} 的单一真相源。</li>
+ * </ol>
+ * 所以这里把**现状**逐条钉死（包括当前已知的别扭之处，例如提前退出时落库的
+ * {@code total_count} 与接口返回的 {@code totalCount} 不是同一个数）——
+ * 改语义时必须显式改这些断言，而不能悄悄漂移。
+ */
+@SpringBootTest
+@AutoConfigureMockMvc
+class SubmitEndToEndTest {
+
+    private static final String SUM_AC = """
+            import java.util.*;
+            public class Main {
+                public static void main(String[] args) {
+                    Scanner sc = new Scanner(System.in);
+                    int a = sc.nextInt(), b = sc.nextInt();
+                    System.out.println(a + b);
+                }
+            }
+            """;
+
+    /** 1+2 能过（输出 3），5+7 会输出 0 → 第二个用例失败。 */
+    private static final String SUM_FIRST_CASE_ONLY = """
+            import java.util.*;
+            public class Main {
+                public static void main(String[] args) {
+                    Scanner sc = new Scanner(System.in);
+                    int a = sc.nextInt(), b = sc.nextInt();
+                    System.out.println(a + b == 3 ? 3 : 0);
+                }
+            }
+            """;
+
+    @Autowired
+    private MockMvc mockMvc;
+    @Autowired
+    private ObjectMapper objectMapper;
+    @Autowired
+    private JwtUtil jwtUtil;
+    @Autowired
+    private JudgeTaskProcessor judgeTaskProcessor;
+    @Autowired
+    private AppUserMapper appUserMapper;
+    @Autowired
+    private QuestionMapper questionMapper;
+    @Autowired
+    private JudgeCaseMapper judgeCaseMapper;
+    @Autowired
+    private QuestionStatusMapper questionStatusMapper;
+    @Autowired
+    private SubmissionMapper submissionMapper;
+    @Autowired
+    private SubmissionResultMapper submissionResultMapper;
+
+    private Long userId;
+    private Long questionId;
+
+    @AfterEach
+    void cleanup() {
+        if (questionId != null) {
+            List<Long> submissionIds = submissionMapper.selectList(new QueryWrapper<Submission>()
+                            .eq("question_id", questionId))
+                    .stream().map(Submission::getId).toList();
+            for (Long id : submissionIds) {
+                submissionResultMapper.delete(new QueryWrapper<SubmissionResult>().eq("submission_id", id));
+            }
+            submissionMapper.delete(new QueryWrapper<Submission>().eq("question_id", questionId));
+            judgeCaseMapper.delete(new QueryWrapper<JudgeCase>().eq("question_id", questionId));
+            if (userId != null) {
+                questionStatusMapper.delete(new QueryWrapper<QuestionStatus>()
+                        .eq("question_id", questionId).eq("user_id", userId));
+            }
+            questionMapper.deleteById(questionId);
+            questionId = null;
+        }
+        if (userId != null) {
+            appUserMapper.deleteById(userId);
+            userId = null;
+        }
+    }
+
+    @Test
+    @DisplayName("全部用例通过：verdict=AC、逐用例明细与用例一一对应、题目状态变 solved")
+    void acceptedSubmissionRecordsEveryCaseInOrder() throws Exception {
+        Question q = newQuestion();
+        insertCase(q.getId(), "1 2", "3");
+        insertCase(q.getId(), "5 7", "12");
+        String token = userToken();
+
+        Long id = submit(q.getSlug(), SUM_AC, token);
+        JsonNode detail = pollUntilDone(id, token);
+
+        assertThat(detail.get("status").asText()).isEqualTo("done");
+        assertThat(detail.get("verdict").asText()).isEqualTo("AC");
+        assertThat(detail.get("passedCount").asInt()).isEqualTo(2);
+        assertThat(detail.get("totalCount").asInt()).isEqualTo(2);
+
+        // 明细与用例按下标一一对应：第 i 条明细必须挂第 i 个用例的输入/期望
+        JsonNode results = detail.get("results");
+        assertThat(results).hasSize(2);
+        assertThat(results.get(0).get("input").asText()).isEqualTo("1 2");
+        assertThat(results.get(0).get("expected").asText()).isEqualTo("3");
+        assertThat(results.get(1).get("input").asText()).isEqualTo("5 7");
+        assertThat(results.get(1).get("expected").asText()).isEqualTo("12");
+
+        assertThat(questionStatusOf(q.getId())).isEqualTo("solved");
+    }
+
+    @Test
+    @DisplayName("中途失败：verdict=WA、只记录执行过的用例、题目状态变 tried")
+    void wrongAnswerStopsAtFirstFailureAndRecordsTheRightCase() throws Exception {
+        Question q = newQuestion();
+        insertCase(q.getId(), "1 2", "3");
+        insertCase(q.getId(), "5 7", "12");
+        insertCase(q.getId(), "9 9", "18");
+        String token = userToken();
+
+        Long id = submit(q.getSlug(), SUM_FIRST_CASE_ONLY, token);
+        JsonNode detail = pollUntilDone(id, token);
+
+        assertThat(detail.get("verdict").asText()).isEqualTo("WA");
+        JsonNode results = detail.get("results");
+        assertThat(results).as("首个非 AC 即提前返回，只落前两条明细").hasSize(2);
+        assertThat(results.get(1).get("input").asText())
+                .as("失败明细必须挂在真正失败的那条用例上（第二个）")
+                .isEqualTo("5 7");
+        assertThat(results.get(1).get("expected").asText()).isEqualTo("12");
+        assertThat(results.get(1).get("verdict").asText()).isEqualTo("WA");
+
+        // 现状记录：接口用「明细行数」重算 passed/total，而落库的 total_count 是全部用例数
+        assertThat(detail.get("passedCount").asInt()).isEqualTo(1);
+        assertThat(detail.get("totalCount").asInt()).isEqualTo(2);
+        assertThat(storedTotalCount(id))
+                .as("落库值 = 用例总数（3），与接口返回值（2）不是同一个数——Phase 2 收敛为单一真相源")
+                .isEqualTo(3);
+
+        assertThat(questionStatusOf(q.getId())).isEqualTo("tried");
+    }
+
+    @Test
+    @DisplayName("平台侧原因（无可信用例）不落成用户结果：verdict 为 NO_TEST_CASE 且题目状态不被改成 tried")
+    void platformSideFailureDoesNotTouchQuestionStatus() {
+        Question q = newQuestion();
+        Submission s = new Submission();
+        s.setUserId(newUser());
+        s.setQuestionId(q.getId());
+        s.setCode(SUM_AC);
+        s.setLanguage("Java");
+        s.setStatus(JudgeConstants.STATUS_QUEUED);
+        submissionMapper.insert(s);
+
+        judgeTaskProcessor.process(s.getId());
+
+        Submission after = submissionMapper.selectById(s.getId());
+        assertThat(after.getStatus()).isEqualTo(JudgeConstants.STATUS_DONE);
+        assertThat(after.getVerdict())
+                .as("现状：平台侧原因塞在 verdict 列里——Phase 2 拆到 failure_reason")
+                .isEqualTo("NO_TEST_CASE");
+        assertThat(questionStatusOf(q.getId()))
+                .as("没有跑过用户代码，就不该产生「尝试过」的记录")
+                .isNull();
+    }
+
+    @Test
+    @DisplayName("重复派发只判一次：第二次 process 不会重复写明细")
+    void duplicateDispatchIsIdempotent() {
+        Question q = newQuestion();
+        insertCase(q.getId(), "1 2", "3");
+        Submission s = new Submission();
+        s.setUserId(newUser());
+        s.setQuestionId(q.getId());
+        s.setCode(SUM_AC);
+        s.setLanguage("Java");
+        s.setStatus(JudgeConstants.STATUS_QUEUED);
+        submissionMapper.insert(s);
+
+        judgeTaskProcessor.process(s.getId());
+        judgeTaskProcessor.process(s.getId());
+
+        List<SubmissionResult> results = submissionResultMapper.selectList(
+                new QueryWrapper<SubmissionResult>().eq("submission_id", s.getId()));
+        assertThat(results).hasSize(1);
+        assertThat(submissionMapper.selectById(s.getId()).getVerdict()).isEqualTo("AC");
+    }
+
+    // ------------------------------------------------------------------ 工具
+
+    private Question newQuestion() {
+        Question q = new Question();
+        q.setSlug("e2e-" + UUID.randomUUID());
+        q.setTitle("端到端判题测试");
+        q.setDifficulty(1);
+        q.setFrequency(0);
+        q.setConvertStatus("ok");
+        q.setMainTemplate(SUM_AC);
+        questionMapper.insert(q);
+        questionId = q.getId();
+        return q;
+    }
+
+    private void insertCase(Long qid, String input, String expected) {
+        JudgeCase c = new JudgeCase();
+        c.setQuestionId(qid);
+        c.setInputText(input);
+        c.setExpectedOutput(expected);
+        c.setSource("official");
+        c.setConfidence("official");
+        c.setEnabled(1);
+        judgeCaseMapper.insert(c);
+    }
+
+    private Long newUser() {
+        AppUser u = new AppUser();
+        u.setUsername("e2e_" + UUID.randomUUID());
+        u.setPasswordHash("x");
+        u.setRole("USER");
+        appUserMapper.insert(u);
+        userId = u.getId();
+        return u.getId();
+    }
+
+    private String userToken() {
+        Long id = newUser();
+        return jwtUtil.generate(id, "e2e_user", "USER");
+    }
+
+    private Long submit(String slug, String code, String token) throws Exception {
+        MvcResult res = mockMvc.perform(post("/api/questions/" + slug + "/submit")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("code", code, "language", "Java"))))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode body = objectMapper.readTree(res.getResponse().getContentAsString());
+        return body.get("data").asLong();
+    }
+
+    private JsonNode pollUntilDone(Long submissionId, String token) throws Exception {
+        long deadline = System.currentTimeMillis() + 60_000;
+        List<String> seen = new ArrayList<>();
+        while (System.currentTimeMillis() < deadline) {
+            MvcResult res = mockMvc.perform(get("/api/submissions/" + submissionId)
+                            .header("Authorization", "Bearer " + token))
+                    .andExpect(status().isOk())
+                    .andReturn();
+            JsonNode body = objectMapper.readTree(res.getResponse().getContentAsString());
+            JsonNode data = body.get("data");
+            String state = data.get("status").asText() + "/" + data.get("verdict");
+            if (seen.isEmpty() || !seen.get(seen.size() - 1).equals(state)) {
+                seen.add(state);
+            }
+            if ("done".equals(data.get("status").asText())) {
+                return data;
+            }
+            Thread.sleep(100);
+        }
+        fail("提交在 60s 内没有到达 done 状态，观察到：" + seen);
+        return null;
+    }
+
+    private Integer storedTotalCount(Long submissionId) {
+        return submissionMapper.selectById(submissionId).getTotalCount();
+    }
+
+    private String questionStatusOf(Long qid) {
+        QuestionStatus st = questionStatusMapper.selectOne(new QueryWrapper<QuestionStatus>()
+                .eq("user_id", userId).eq("question_id", qid));
+        return st == null ? null : st.getStatus();
+    }
+}
