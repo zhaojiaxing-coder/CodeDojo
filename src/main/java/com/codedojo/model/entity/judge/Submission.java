@@ -26,5 +26,9 @@ public class Submission {
     private String compileError;
     private Integer passedCount;
     private Integer totalCount;
+    /** 当前判题 worker 的唯一令牌；用于租约抢占和防止旧 worker 覆盖新结果。 */
+    private String workerToken;
+    /** worker 租约过期时间；只有过期的 running 任务才能被重新认领。 */
+    private LocalDateTime leaseUntil;
     private LocalDateTime createdAt;
 }

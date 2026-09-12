@@ -127,7 +127,7 @@ UPDATE app_user SET role = 'ADMIN' WHERE username = '你的用户名';
 | manual | rejected | ❌ | 管理员驳回 |
 
 - 正式判题只加载 `enabled=1` 且 `source=official` 或 `confidence ∈ {consensus, approved}` 的用例
-- 没有可信用例的题目**永远不会被判为 AC**（返回 `NO_TEST_CASE`），可通过 `tools/gen_ai_cases.py --missing` 一键补齐
+- 没有可信用例的题目**永远不会被判为 AC**（`failureReason=NO_TEST_CASE`），可通过 `tools/gen_ai_cases.py --missing` 一键补齐
 - 共识审计（`re-audit`，仅管理员）开始时先禁用全部 AI 用例，只有通过双解共识的才重新启用
 
 ## 📚 API 概览

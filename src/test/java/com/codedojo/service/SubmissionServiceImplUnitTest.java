@@ -6,6 +6,7 @@ import com.codedojo.judge.engine.JudgeEngine;
 import com.codedojo.judge.JudgeTaskDispatcher;
 import com.codedojo.judge.language.JavaLanguage;
 import com.codedojo.judge.language.LanguageRegistry;
+import com.codedojo.judge.model.RunReport;
 import com.codedojo.mapper.JudgeCaseMapper;
 import com.codedojo.mapper.QuestionMapper;
 import com.codedojo.mapper.SubmissionMapper;
@@ -38,6 +39,7 @@ class SubmissionServiceImplUnitTest {
     private SubmissionResultMapper submissionResultMapper;
     private JudgeCaseMapper judgeCaseMapper;
     private JudgeTaskDispatcher judgeTaskDispatcher;
+    private JudgeEngine judgeEngine;
     private SubmissionServiceImpl service;
 
     @BeforeEach
@@ -46,7 +48,7 @@ class SubmissionServiceImplUnitTest {
         submissionMapper = mock(SubmissionMapper.class);
         submissionResultMapper = mock(SubmissionResultMapper.class);
         judgeCaseMapper = mock(JudgeCaseMapper.class);
-        JudgeEngine judgeEngine = mock(JudgeEngine.class);
+        judgeEngine = mock(JudgeEngine.class);
         judgeTaskDispatcher = mock(JudgeTaskDispatcher.class);
         LanguageRegistry registry = new LanguageRegistry(List.of(new JavaLanguage()));
         service = new SubmissionServiceImpl(questionMapper, submissionMapper, submissionResultMapper,
@@ -158,6 +160,27 @@ class SubmissionServiceImplUnitTest {
 
         assertThat(vos).hasSize(1);
         assertThat(vos.get(0).getCode()).isNull();
+    }
+
+    @Test
+    void runRejectsUnknownModeInsteadOfSilentlyUsingSingleInput() {
+        assertThatThrownBy(() -> service.run("two-sum", "code", "1 2", "Java", "unknown"))
+                .isInstanceOf(BizException.class)
+                .satisfies(e -> assertThat(((BizException) e).code).isEqualTo(ErrorCode.INVALID_PARAM.code));
+        verify(judgeEngine, never()).run(any(), any(), any());
+    }
+
+    @Test
+    void runExposesPlatformFailureInFailureReason() {
+        stubQuestion("ok");
+        when(judgeEngine.run(any(), any(), any()))
+                .thenReturn(RunReport.failure(com.codedojo.model.enums.FailureReason.SYSTEM_ERROR,
+                        "runtime unavailable"));
+
+        var result = service.run("two-sum", "code", "1 2", "Java", "single");
+
+        assertThat(result.getVerdict()).isNull();
+        assertThat(result.getFailureReason()).isEqualTo("SYSTEM_ERROR");
     }
 
     private static Question questionWithSlug(String slug) {

@@ -8,6 +8,7 @@ import com.codedojo.judge.engine.JudgeEngine;
 import com.codedojo.judge.model.JudgeReport;
 import com.codedojo.judge.language.LanguageRegistry;
 import com.codedojo.judge.model.RunReport;
+import com.codedojo.judge.JudgeInfrastructureException;
 import com.codedojo.judge.JudgeTaskDispatcher;
 import com.codedojo.judge.kafka.JudgeConstants;
 import com.codedojo.service.judge.SubmissionService;
@@ -66,11 +67,14 @@ public class SubmissionServiceImpl implements SubmissionService {
         if ("official".equals(mode)) {
             return runOfficial(slug, code, language);
         }
+        if (!"single".equals(mode)) {
+            throw new BizException(ErrorCode.INVALID_PARAM, "运行模式只能是 official 或 single");
+        }
         requireQuestion(slug);
         RunReport report = judgeEngine.run(languageRegistry.resolve(language), code, input == null ? "" : input);
         // 单输入调试没有期望输出可比对，跑通只能说明「跑通了」，因此是 "OK" 而非 Verdict.AC。
         // 前端对应类型 RunVerdict = 'OK' | Verdict（frontend/src/api/types.ts）。
-        return new RunResult(report.displayVerdict(), report.stdout(), report.stderr(), report.timeMs(), List.of());
+        return runResult(report, List.of());
     }
 
     @Override
@@ -80,11 +84,17 @@ public class SubmissionServiceImpl implements SubmissionService {
                 .eq("question_id", q.getId()).eq("source", "official").eq("enabled", 1).orderByAsc("id"));
         if (cases.isEmpty()) {
             // 不再静默降级为单输入模式：明确返回「暂无官方示例」
-            return new RunResult(FailureReason.NO_TEST_CASE.name(), "", "该题目暂无官方示例用例", 0, List.of());
+            return new RunResult(null, FailureReason.NO_TEST_CASE.name(), "",
+                    "该题目暂无官方示例用例", 0, List.of());
         }
         List<CaseInput> inputs = cases.stream()
                 .map(c -> new CaseInput(c.getId(), c.getInputText(), c.getExpectedOutput())).toList();
-        JudgeReport report = judgeEngine.judge(languageRegistry.resolve(language), code, inputs);
+        JudgeReport report;
+        try {
+            report = judgeEngine.judge(languageRegistry.resolve(language), code, inputs);
+        } catch (JudgeInfrastructureException e) {
+            return new RunResult(null, FailureReason.SYSTEM_ERROR.name(), "", e.getMessage(), 0, List.of());
+        }
         Map<Long, JudgeCase> caseById = cases.stream()
                 .collect(Collectors.toMap(JudgeCase::getId, Function.identity()));
         List<RunCaseResult> caseResults = new ArrayList<>();
@@ -99,13 +109,25 @@ public class SubmissionServiceImpl implements SubmissionService {
                     cr.getActualOutput(), cr.getVerdict().name()));
         }
         RunResult rr = new RunResult();
-        rr.setVerdict(report.verdict() == null ? report.failureReason().name() : report.verdict().name());
+        rr.setVerdict(report.verdict() == null ? null : report.verdict().name());
+        rr.setFailureReason(report.failureReason() == null ? null : report.failureReason().name());
         rr.setTimeMs(results.stream().mapToLong(CaseResult::getTimeMs).max().orElse(0));
         rr.setCases(caseResults);
         // 编译错误文本必须随 official 模式一起下发：原先这里不 setStderr，
         // 前端只拿到 verdict=CE 而拿不到任何编译信息，用户只看到一句红色「编译错误」。
         rr.setStderr(report.compileError());
         return rr;
+    }
+
+    private RunResult runResult(RunReport report, List<RunCaseResult> cases) {
+        RunResult result = new RunResult();
+        result.setVerdict(report.failureReason() == null ? report.displayVerdict() : null);
+        result.setFailureReason(report.failureReason() == null ? null : report.failureReason().name());
+        result.setStdout(report.stdout());
+        result.setStderr(report.stderr());
+        result.setTimeMs(report.timeMs());
+        result.setCases(cases);
+        return result;
     }
 
     @Override
@@ -133,6 +155,7 @@ public class SubmissionServiceImpl implements SubmissionService {
         s.setLanguage(resolvedLanguage.name());
         s.setStatus(JudgeConstants.STATUS_QUEUED);
         s.setVerdict(null);
+        s.setFailureReason(null);
         submissionMapper.insert(s);
         judgeTaskDispatcher.dispatch(s.getId());
         return s.getId();
@@ -208,10 +231,7 @@ public class SubmissionServiceImpl implements SubmissionService {
         // 列表页需要显示题目名称；详情和列表使用同一份题目快照。
         Question q = questionMapper.selectById(s.getQuestionId());
         vo.setQuestionTitle(q == null ? null : q.getTitle());
-        // wire 兼容：平台侧失败时 verdict 回落到 failureReason，现有前端（把这两种取值
-        // 都认识成 Verdict 的显示逻辑）不用改就能继续显示；新代码请读 failureReason。
-        vo.setVerdict(s.getVerdict() != null ? s.getVerdict()
-                : (s.getFailureReason() == null ? null : s.getFailureReason()));
+        vo.setVerdict(s.getVerdict());
         vo.setFailureReason(s.getFailureReason());
         vo.setStatus(resolveStatus(s.getStatus()));
         vo.setTimeMs(s.getTimeMs());

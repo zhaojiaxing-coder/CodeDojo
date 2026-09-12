@@ -1,6 +1,7 @@
 package com.codedojo.service.judge.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.codedojo.judge.kafka.JudgeConstants;
 import com.codedojo.judge.model.JudgeReport;
 import com.codedojo.mapper.QuestionStatusMapper;
@@ -47,12 +48,17 @@ public class JudgeResultWriter {
 
     @Transactional
     public void persist(Submission s, JudgeReport report, List<JudgeCase> cases) {
+        persist(s, report, cases, null);
+    }
+
+    @Transactional
+    public void persist(Submission s, JudgeReport report, List<JudgeCase> cases, String workerToken) {
         Long existing = submissionResultMapper.selectCount(
                 new QueryWrapper<SubmissionResult>().eq("submission_id", s.getId()));
         if (existing != null && existing > 0) {
             log.warn("submission results already exist, skip: {}", s.getId());
             s.setStatus(JudgeConstants.STATUS_DONE);
-            submissionMapper.updateById(s);
+            completeSubmission(s, workerToken);
             return;
         }
 
@@ -82,7 +88,7 @@ public class JudgeResultWriter {
                 s.setStatus(JudgeConstants.STATUS_DONE);
                 s.setVerdict(report.verdict() == null ? null : report.verdict().name());
                 s.setFailureReason(report.failureReason() == null ? null : report.failureReason().name());
-                submissionMapper.updateById(s);
+                completeSubmission(s, workerToken);
                 return;
             }
             if (cr.getVerdict() == Verdict.AC) {
@@ -98,10 +104,33 @@ public class JudgeResultWriter {
         s.setCompileError(report.compileError());
         s.setPassedCount(passed);
         s.setTotalCount(cases.size());
-        submissionMapper.updateById(s);
+        completeSubmission(s, workerToken);
         if (report.verdict() != null) {
             // 只有「用户代码跑了」才谈得上做题状态；平台侧没跑成不该把题标成 tried
             updateQuestionStatus(s.getUserId(), s.getQuestionId(), s.getId(), report.verdict());
+        }
+    }
+
+    private void completeSubmission(Submission s, String workerToken) {
+        if (workerToken == null) {
+            submissionMapper.updateById(s);
+            return;
+        }
+        int updated = submissionMapper.update(null, new UpdateWrapper<Submission>()
+                .eq("id", s.getId())
+                .eq("status", JudgeConstants.STATUS_RUNNING)
+                .eq("worker_token", workerToken)
+                .set("status", s.getStatus())
+                .set("verdict", s.getVerdict())
+                .set("failure_reason", s.getFailureReason())
+                .set("time_ms", s.getTimeMs())
+                .set("compile_error", s.getCompileError())
+                .set("passed_count", s.getPassedCount())
+                .set("total_count", s.getTotalCount())
+                .set("worker_token", null)
+                .set("lease_until", null));
+        if (updated != 1) {
+            throw new IllegalStateException("判题租约已丢失：submission=" + s.getId());
         }
     }
 

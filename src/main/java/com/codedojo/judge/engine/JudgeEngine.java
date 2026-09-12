@@ -1,6 +1,7 @@
 package com.codedojo.judge.engine;
 
 import com.codedojo.judge.executor.JudgeExecutor;
+import com.codedojo.judge.JudgeInfrastructureException;
 import com.codedojo.judge.language.Language;
 import com.codedojo.judge.model.CaseInput;
 import com.codedojo.judge.model.ExecutionRequest;
@@ -43,10 +44,13 @@ public class JudgeEngine {
      */
     public JudgeReport judge(Language lang, String code, List<CaseInput> cases) {
         Timer.Sample sample = Timer.start(meterRegistry);
-        JudgeReport report = doJudge(lang, code, cases);
-        sample.stop(Timer.builder("judge.duration").description("judge engine total time").register(meterRegistry));
-        meterRegistry.counter("judge.verdict", "verdict", report.outcomeLabel()).increment();
-        return report;
+        try {
+            JudgeReport report = doJudge(lang, code, cases);
+            meterRegistry.counter("judge.verdict", "verdict", report.outcomeLabel()).increment();
+            return report;
+        } finally {
+            sample.stop(Timer.builder("judge.duration").description("judge engine total time").register(meterRegistry));
+        }
     }
 
     private JudgeReport doJudge(Language lang, String code, List<CaseInput> cases) {
@@ -57,6 +61,7 @@ public class JudgeEngine {
 
             ExecutionResult compile = executor.execute(new ExecutionRequest(
                     dir, lang.compileCommand(lang.sourceFileName()), "", 10000, 1024 * 1024));
+            ensureExecutionSucceeded(compile);
             if (compile.getExitCode() != 0) {
                 return JudgeReport.graded(Verdict.CE, List.of(), compile.getStderr());
             }
@@ -71,6 +76,7 @@ public class JudgeEngine {
                 long t0 = System.currentTimeMillis();
                 ExecutionResult r = executor.execute(new ExecutionRequest(
                         dir, lang.runCommand("Main"), c.getInput(), 2000, 10 * 1024 * 1024));
+                ensureExecutionSucceeded(r);
                 long ms = System.currentTimeMillis() - t0;
                 Verdict v = classify(r, c.getExpected());
                 results.add(new CaseResult(c.getJudgeCaseId(), v, r.getStdout(), ms));
@@ -80,7 +86,7 @@ public class JudgeEngine {
             }
             return JudgeReport.graded(Verdict.AC, results, null);
         } catch (IOException e) {
-            return JudgeReport.failure(FailureReason.SYSTEM_ERROR, e.getMessage());
+            throw new JudgeInfrastructureException("判题工作目录不可用", e);
         } finally {
             deleteDir(Path.of(dir));
         }
@@ -98,6 +104,7 @@ public class JudgeEngine {
 
             ExecutionResult compile = executor.execute(new ExecutionRequest(
                     dir, lang.compileCommand(lang.sourceFileName()), "", 10000, 1024 * 1024));
+            ensureExecutionSucceeded(compile);
             if (compile.getExitCode() != 0) {
                 return RunReport.ran(Verdict.CE, "", compile.getStderr(), 0);
             }
@@ -105,8 +112,11 @@ public class JudgeEngine {
             long t0 = System.currentTimeMillis();
             ExecutionResult r = executor.execute(new ExecutionRequest(
                     dir, lang.runCommand("Main"), input, 5000, 10 * 1024 * 1024));
+            ensureExecutionSucceeded(r);
             long ms = System.currentTimeMillis() - t0;
             return RunReport.ran(classifyRun(r), r.getStdout(), r.getStderr(), ms);
+        } catch (JudgeInfrastructureException e) {
+            return RunReport.failure(FailureReason.SYSTEM_ERROR, e.getMessage());
         } catch (IOException e) {
             return RunReport.failure(FailureReason.SYSTEM_ERROR, e.getMessage());
         } finally {
@@ -136,6 +146,12 @@ public class JudgeEngine {
             return Verdict.RE;
         }
         return Verdict.AC;
+    }
+
+    private void ensureExecutionSucceeded(ExecutionResult result) {
+        if (result.isInfrastructureFailure()) {
+            throw new JudgeInfrastructureException("判题进程不可用: " + result.getStderr());
+        }
     }
 
     private Verdict classify(ExecutionResult r, String expected) {

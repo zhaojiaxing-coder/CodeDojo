@@ -15,8 +15,8 @@ import org.springframework.stereotype.Component;
  * 幂等消费（以 DB 为唯一真相）：
  * 1. 按 submissionId 重查 DB；
  * 2. 已是终态（status 非 queued/running）则直接跳过；
- * 3. 原子抢占：UPDATE submission SET status='running' WHERE id=? AND status='queued'，
- *    0 行说明已被认领或已终态 → 跳过（重复消息只判一次）；
+ * 3. 原子抢占：queued 或已过期的 running 才能拿到新的 worker token 与租约，
+ *    0 行说明已被认领或仍有有效租约 → 跳过（重复消息只判一次）；
  * 4. 判题结果（明细 + 终态 + 题目状态）单事务写库成功后再手动提交 offset。
  */
 @Slf4j

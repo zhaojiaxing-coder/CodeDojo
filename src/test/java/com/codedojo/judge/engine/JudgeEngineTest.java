@@ -1,8 +1,11 @@
 package com.codedojo.judge.engine;
 
 import com.codedojo.judge.executor.ProcessExecutor;
+import com.codedojo.judge.executor.JudgeExecutor;
+import com.codedojo.judge.JudgeInfrastructureException;
 import com.codedojo.judge.language.JavaLanguage;
 import com.codedojo.judge.model.CaseInput;
+import com.codedojo.judge.model.ExecutionResult;
 import com.codedojo.model.enums.FailureReason;
 import com.codedojo.model.enums.Verdict;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -14,6 +17,7 @@ import java.nio.file.Path;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class JudgeEngineTest {
     @TempDir
@@ -117,5 +121,17 @@ class JudgeEngineTest {
         var report = engine.judge(new com.codedojo.judge.language.JavaScriptLanguage(), code,
                 List.of(new CaseInput("1 2", "3"), new CaseInput("10 20", "30")));
         assertThat(report.verdict()).isEqualTo(Verdict.AC);
+    }
+
+    @Test
+    void infrastructureFailureIsNotMisreportedAsRuntimeError() {
+        JudgeExecutor unavailable = request -> ExecutionResult.infrastructureFailure(
+                com.codedojo.judge.model.ExecutionFailureReason.PROCESS_START_FAILED,
+                "runtime unavailable");
+        JudgeEngine unavailableEngine = new JudgeEngine(unavailable, dir.toString(), new SimpleMeterRegistry());
+
+        assertThatThrownBy(() -> unavailableEngine.judge(new JavaLanguage(), AC_CODE,
+                List.of(new CaseInput("1 2", "3"))))
+                .isInstanceOf(JudgeInfrastructureException.class);
     }
 }

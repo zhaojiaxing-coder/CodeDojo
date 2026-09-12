@@ -1,6 +1,6 @@
 package com.codedojo.judge;
 
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.codedojo.judge.engine.JudgeEngine;
 import com.codedojo.judge.kafka.JudgeConstants;
 import com.codedojo.judge.language.LanguageRegistry;
@@ -15,7 +15,6 @@ import com.codedojo.model.entity.question.JudgeCase;
 import com.codedojo.model.entity.question.Question;
 import com.codedojo.model.enums.FailureReason;
 import com.codedojo.model.enums.SubmissionStatus;
-import com.codedojo.model.enums.Verdict;
 import com.codedojo.service.judge.impl.JudgeResultWriter;
 import com.codedojo.service.question.JudgeCaseService;
 import com.codedojo.service.question.QuestionService;
@@ -23,11 +22,14 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
+import java.time.LocalDateTime;
+import java.util.UUID;
 
 /** 共享判题任务处理逻辑，避免 local/deploy 两套行为漂移。 */
 @Slf4j
 @Component
 public class JudgeTaskProcessor {
+    private static final long LEASE_MINUTES = 5;
     private final JudgeEngine judgeEngine;
     private final LanguageRegistry languageRegistry;
     private final SubmissionMapper submissionMapper;
@@ -54,25 +56,39 @@ public class JudgeTaskProcessor {
         if (s == null || isTerminal(s)) {
             return;
         }
-        int claimed = submissionMapper.update(null, new LambdaUpdateWrapper<Submission>()
-                .eq(Submission::getId, submissionId)
-                .eq(Submission::getStatus, JudgeConstants.STATUS_QUEUED)
-                .set(Submission::getStatus, JudgeConstants.STATUS_RUNNING));
+        String workerToken = UUID.randomUUID().toString();
+        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime leaseUntil = now.plusMinutes(LEASE_MINUTES);
+        int claimed = submissionMapper.update(null, new UpdateWrapper<Submission>()
+                .eq("id", submissionId)
+                .and(w -> w.eq("status", JudgeConstants.STATUS_QUEUED)
+                        .or(running -> running.eq("status", JudgeConstants.STATUS_RUNNING)
+                                .and(expired -> expired.isNull("lease_until")
+                                        .or().le("lease_until", now))))
+                .set("status", JudgeConstants.STATUS_RUNNING)
+                .set("worker_token", workerToken)
+                .set("lease_until", leaseUntil));
         if (claimed == 0) {
             return;
         }
 
+        s.setWorkerToken(workerToken);
+        s.setLeaseUntil(leaseUntil);
         boolean persisted = false;
         try {
             Question q = questionMapper.selectById(s.getQuestionId());
-            if (q == null || !ReplayDecision.CONVERT_OK.equals(q.getConvertStatus())) {
-                finishWithoutCases(s, FailureReason.CONVERT_BROKEN);
+            if (q == null) {
+                finishWithoutCases(s, FailureReason.SYSTEM_ERROR, workerToken);
+                return;
+            }
+            if (!ReplayDecision.CONVERT_OK.equals(q.getConvertStatus())) {
+                finishWithoutCases(s, FailureReason.CONVERT_BROKEN, workerToken);
                 return;
             }
             List<JudgeCase> cases = judgeCaseMapper.selectList(
                     JudgeCaseService.trustedCases(s.getQuestionId()));
             if (cases.isEmpty()) {
-                finishWithoutCases(s, FailureReason.NO_TEST_CASE);
+                finishWithoutCases(s, FailureReason.NO_TEST_CASE, workerToken);
                 return;
             }
             List<CaseInput> inputs = cases.stream()
@@ -80,28 +96,56 @@ public class JudgeTaskProcessor {
                     .toList();
             JudgeReport report = judgeEngine.judge(
                     languageRegistry.resolve(s.getLanguage()), s.getCode(), inputs);
-            judgeResultWriter.persist(s, report, cases);
+            judgeResultWriter.persist(s, report, cases, workerToken);
             persisted = true;
             questionService.evictAll();
         } catch (Exception e) {
             if (!persisted) {
                 log.error("judge failed: submissionId={}", submissionId, e);
-                s.setStatus(JudgeConstants.STATUS_DONE);
-                s.setVerdict(null);
-                s.setFailureReason(FailureReason.SYSTEM_ERROR.name());
-                submissionMapper.updateById(s);
+                releaseClaim(submissionId, workerToken);
             } else {
                 log.error("cache evict failed after judge: submissionId={}", submissionId, e);
+                return;
             }
+            // 保留 queued，让 Kafka 的 DefaultErrorHandler 或本地 dispatcher 重试；
+            // 不把一次基础设施抖动写成用户可见的终态。
+            throw new IllegalStateException("judge task failed: submissionId=" + submissionId, e);
         }
     }
 
     /** 平台侧没跑成：只写 failure_reason，verdict 保持为空（两者互斥）。 */
-    private void finishWithoutCases(Submission s, FailureReason reason) {
+    private void finishWithoutCases(Submission s, FailureReason reason, String workerToken) {
         s.setStatus(JudgeConstants.STATUS_DONE);
         s.setVerdict(null);
         s.setFailureReason(reason.name());
-        submissionMapper.updateById(s);
+        s.setWorkerToken(null);
+        s.setLeaseUntil(null);
+        completeOwned(s, workerToken);
+    }
+
+    private void releaseClaim(Long submissionId, String workerToken) {
+        submissionMapper.update(null, new UpdateWrapper<Submission>()
+                .eq("id", submissionId)
+                .eq("status", JudgeConstants.STATUS_RUNNING)
+                .eq("worker_token", workerToken)
+                .set("status", JudgeConstants.STATUS_QUEUED)
+                .set("worker_token", null)
+                .set("lease_until", null));
+    }
+
+    private void completeOwned(Submission s, String workerToken) {
+        int updated = submissionMapper.update(null, new UpdateWrapper<Submission>()
+                .eq("id", s.getId())
+                .eq("status", JudgeConstants.STATUS_RUNNING)
+                .eq("worker_token", workerToken)
+                .set("status", s.getStatus())
+                .set("verdict", s.getVerdict())
+                .set("failure_reason", s.getFailureReason())
+                .set("worker_token", null)
+                .set("lease_until", null));
+        if (updated != 1) {
+            throw new IllegalStateException("判题租约已丢失：submission=" + s.getId());
+        }
     }
 
     /**

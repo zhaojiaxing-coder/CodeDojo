@@ -11,10 +11,7 @@ public class SubmissionVO {
     private Long questionId;
     private String slug;
     private String questionTitle;
-    /**
-     * 用户代码的判定结果；平台侧失败（{@link #failureReason} 非空）时回落到 failureReason，
-     * 以便现有前端继续显示。新代码请读 failureReason 以区分「代码没过」和「平台没跑成」。
-     */
+    /** 用户代码的判定结果；平台侧失败时为空。 */
     private String verdict;
     /** 平台侧没能产出结果的原因（NO_TEST_CASE / CONVERT_BROKEN / SYSTEM_ERROR）。 */
     private String failureReason;

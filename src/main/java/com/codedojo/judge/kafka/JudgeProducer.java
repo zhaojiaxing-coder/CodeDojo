@@ -13,6 +13,7 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
+import java.time.LocalDateTime;
 
 /**
  * 判题任务生产者：submit 后发布 {submissionId} 消息；启动时兜底重扫未完成的提交。
@@ -48,15 +49,18 @@ public class JudgeProducer implements com.codedojo.judge.JudgeTaskDispatcher {
     }
 
     /**
-     * 启动兜底：先把卡在 running 的提交重置为 queued（旧进程已死，running 必然是无主任务），
-     * 再统一重投 queued 消息。消费端用 queued→running 原子抢占保证同一提交只被认领一次。
+     * 启动兜底：只把没有租约或租约已过期的 running 提交重置为 queued，
+     * 再统一重投 queued 消息。有效租约不会被滚动发布误抢，消费端再用 token 做最终保护。
      */
     @EventListener(ApplicationReadyEvent.class)
     public void requeuePending() {
         Submission reset = new Submission();
         reset.setStatus(JudgeConstants.STATUS_QUEUED);
+        reset.setWorkerToken(null);
+        reset.setLeaseUntil(null);
         submissionMapper.update(reset, new QueryWrapper<Submission>()
-                .eq("status", JudgeConstants.STATUS_RUNNING));
+                .eq("status", JudgeConstants.STATUS_RUNNING)
+                .and(w -> w.isNull("lease_until").or().le("lease_until", LocalDateTime.now())));
         List<Submission> pending = submissionMapper.selectList(new QueryWrapper<Submission>()
                 .eq("status", JudgeConstants.STATUS_QUEUED));
         if (!pending.isEmpty()) {

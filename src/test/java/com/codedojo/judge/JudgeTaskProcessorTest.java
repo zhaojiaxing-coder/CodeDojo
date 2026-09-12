@@ -1,0 +1,97 @@
+package com.codedojo.judge;
+
+import com.codedojo.judge.engine.JudgeEngine;
+import com.codedojo.judge.language.JavaLanguage;
+import com.codedojo.judge.language.LanguageRegistry;
+import com.codedojo.mapper.JudgeCaseMapper;
+import com.codedojo.mapper.QuestionMapper;
+import com.codedojo.mapper.SubmissionMapper;
+import com.codedojo.model.entity.judge.Submission;
+import com.codedojo.model.entity.question.JudgeCase;
+import com.codedojo.model.entity.question.Question;
+import com.codedojo.service.judge.impl.JudgeResultWriter;
+import com.codedojo.service.question.QuestionService;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+class JudgeTaskProcessorTest {
+    private final JudgeEngine judgeEngine = mock(JudgeEngine.class);
+    private final SubmissionMapper submissionMapper = mock(SubmissionMapper.class);
+    private final JudgeCaseMapper judgeCaseMapper = mock(JudgeCaseMapper.class);
+    private final QuestionMapper questionMapper = mock(QuestionMapper.class);
+    private final QuestionService questionService = mock(QuestionService.class);
+    private final JudgeResultWriter judgeResultWriter = mock(JudgeResultWriter.class);
+    private JudgeTaskProcessor processor;
+
+    @BeforeEach
+    void setUp() {
+        processor = new JudgeTaskProcessor(judgeEngine, new LanguageRegistry(List.of(new JavaLanguage())),
+                submissionMapper, judgeCaseMapper, questionMapper, questionService, judgeResultWriter);
+    }
+
+    @Test
+    void infrastructureFailureReleasesClaimAndPropagatesForRetry() {
+        Submission submission = submission("queued");
+        when(submissionMapper.selectById(1L)).thenReturn(submission);
+        when(submissionMapper.update(any(), any())).thenReturn(1);
+        when(questionMapper.selectById(2L)).thenReturn(question());
+        when(judgeCaseMapper.selectList(any())).thenReturn(List.of(testCase()));
+        when(judgeEngine.judge(any(), any(), any()))
+                .thenThrow(new JudgeInfrastructureException("runtime unavailable"));
+
+        assertThatThrownBy(() -> processor.process(1L))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("judge task failed");
+
+        // 一次 claim + 一次释放；任务保持 queued，Kafka/local 才能继续重试。
+        verify(submissionMapper, org.mockito.Mockito.times(2)).update(any(), any());
+        verify(judgeResultWriter, never()).persist(any(), any(), any(), any());
+    }
+
+    @Test
+    void liveLeaseCannotBeStolenByDuplicateMessage() {
+        Submission submission = submission("running");
+        submission.setLeaseUntil(LocalDateTime.now().plusMinutes(1));
+        when(submissionMapper.selectById(1L)).thenReturn(submission);
+        when(submissionMapper.update(any(), any())).thenReturn(0);
+
+        processor.process(1L);
+
+        verify(judgeEngine, never()).judge(any(), any(), any());
+    }
+
+    private Submission submission(String status) {
+        Submission s = new Submission();
+        s.setId(1L);
+        s.setQuestionId(2L);
+        s.setLanguage("Java");
+        s.setCode("class Main {}");
+        s.setStatus(status);
+        return s;
+    }
+
+    private Question question() {
+        Question q = new Question();
+        q.setId(2L);
+        q.setConvertStatus("ok");
+        return q;
+    }
+
+    private JudgeCase testCase() {
+        JudgeCase c = new JudgeCase();
+        c.setId(3L);
+        c.setInputText("1 2");
+        c.setExpectedOutput("3");
+        return c;
+    }
+}

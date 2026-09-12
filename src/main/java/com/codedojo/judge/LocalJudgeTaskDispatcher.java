@@ -16,6 +16,7 @@ import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import java.util.List;
+import java.time.LocalDateTime;
 
 /** 本地模式的轻量异步派发器，保持提交接口与部署模式一致。 */
 @Slf4j
@@ -29,6 +30,8 @@ public class LocalJudgeTaskDispatcher implements JudgeTaskDispatcher {
         thread.setDaemon(false);
         return thread;
     });
+    private static final int MAX_ATTEMPTS = 3;
+    private static final long RETRY_DELAY_MS = 500L;
 
     public LocalJudgeTaskDispatcher(JudgeTaskProcessor processor, SubmissionMapper submissionMapper) {
         this.processor = processor;
@@ -38,12 +41,15 @@ public class LocalJudgeTaskDispatcher implements JudgeTaskDispatcher {
     @Override
     public void dispatch(Long submissionId) {
         try {
-            executor.submit(() -> processor.process(submissionId));
+            executor.submit(() -> processWithRetry(submissionId));
         } catch (RejectedExecutionException e) {
             Submission submission = submissionMapper.selectById(submissionId);
             if (submission != null) {
                 submission.setStatus(JudgeConstants.STATUS_DONE);
-                submission.setVerdict("SYSTEM_ERROR");
+                submission.setVerdict(null);
+                submission.setFailureReason(com.codedojo.model.enums.FailureReason.SYSTEM_ERROR.name());
+                submission.setWorkerToken(null);
+                submission.setLeaseUntil(null);
                 submissionMapper.updateById(submission);
             }
             throw new IllegalStateException("本地判题队列已关闭", e);
@@ -54,11 +60,34 @@ public class LocalJudgeTaskDispatcher implements JudgeTaskDispatcher {
     public void requeuePending() {
         Submission reset = new Submission();
         reset.setStatus(JudgeConstants.STATUS_QUEUED);
+        reset.setWorkerToken(null);
+        reset.setLeaseUntil(null);
         submissionMapper.update(reset, new QueryWrapper<Submission>()
-                .eq("status", JudgeConstants.STATUS_RUNNING));
+                .eq("status", JudgeConstants.STATUS_RUNNING)
+                .and(w -> w.isNull("lease_until").or().le("lease_until", LocalDateTime.now())));
         List<Submission> pending = submissionMapper.selectList(new QueryWrapper<Submission>()
                 .eq("status", JudgeConstants.STATUS_QUEUED));
         pending.forEach(submission -> dispatch(submission.getId()));
+    }
+
+    private void processWithRetry(Long submissionId) {
+        for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+            try {
+                processor.process(submissionId);
+                return;
+            } catch (RuntimeException e) {
+                if (attempt == MAX_ATTEMPTS) {
+                    log.error("local judge failed after retries: submissionId={}", submissionId, e);
+                    return;
+                }
+                try {
+                    Thread.sleep(RETRY_DELAY_MS * attempt);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    return;
+                }
+            }
+        }
     }
 
     @PreDestroy

@@ -188,7 +188,7 @@ class SubmitEndToEndTest {
     }
 
     @Test
-    @DisplayName("平台侧原因（无可信用例）不落成用户结果：verdict 为 NO_TEST_CASE 且题目状态不被改成 tried")
+    @DisplayName("平台侧原因（无可信用例）不落成用户结果：failureReason 独立记录且题目状态不被改成 tried")
     void platformSideFailureDoesNotTouchQuestionStatus() {
         Question q = newQuestion();
         Submission s = new Submission();

@@ -1,6 +1,8 @@
 package com.codedojo.model.dto.judge;
 
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 
@@ -13,5 +15,7 @@ public class RunRequest {
     private String input;
     private String language;
     /** official（默认，跑官方示例用例）/ single（用 input 调试） */
-    private String mode;
+    @NotNull(message = "运行模式不能为空")
+    @Pattern(regexp = "official|single", message = "运行模式只能是 official 或 single")
+    private String mode = "official";
 }

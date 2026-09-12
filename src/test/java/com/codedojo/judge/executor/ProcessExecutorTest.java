@@ -2,6 +2,7 @@ package com.codedojo.judge.executor;
 
 import com.codedojo.judge.model.ExecutionRequest;
 import com.codedojo.judge.model.ExecutionResult;
+import com.codedojo.judge.model.ExecutionFailureReason;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -43,6 +44,16 @@ class ProcessExecutorTest {
                 new String[]{"sh", "-c", "read x; echo got:$x"},
                 "hi", 5000, 1024 * 1024));
         assertThat(r.getStdout()).contains("got:hi");
+    }
+
+    @Test
+    void reportsProcessStartFailureSeparatelyFromUserRuntimeError() {
+        ExecutionResult r = executor.execute(new ExecutionRequest(
+                dir.toString(), new String[]{"command-that-does-not-exist"}, "", 5000, 1024));
+
+        assertThat(r.isInfrastructureFailure()).isTrue();
+        assertThat(r.getFailureReason()).isEqualTo(ExecutionFailureReason.PROCESS_START_FAILED);
+        assertThat(r.getExitCode()).isEqualTo(-1);
     }
 
     /**
