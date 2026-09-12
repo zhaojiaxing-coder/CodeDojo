@@ -2,6 +2,7 @@
   "code": 0,
   "data": {
     "verdict": "OK",
+    "failureReason": null,
     "stdout": "8\n",
     "stderr": "",
     "timeMs": 83,

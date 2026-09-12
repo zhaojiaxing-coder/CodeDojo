@@ -148,6 +148,7 @@ frontend/
 | `pnpm test` | `vitest run`：跑一次全部单测/契约测试 |
 | `pnpm test:watch` | `vitest`：watch 模式 |
 | `pnpm test:coverage` | `vitest run --coverage`：带 v8 覆盖率报告，产物落在 `coverage/` |
+| `pnpm e2e` | `node e2e/main-flow.mjs`：真实浏览器端到端（**可选，不进 CI**，需本机 Chrome + 在跑的后端） |
 
 ---
 
@@ -159,6 +160,11 @@ frontend/
    只有 `:root { --bg / --panel / --border / --text / --muted / --brand / --run /
    --easy / --medium / --hard / --accepted / --wrong / --code / --code-bg }` 这些
    CSS 变量，没有选择器、没有具体组件样式。改主题色只改这一个文件。
+   另有一组**按角色命名**的变量（`--surface-*` 表面层级、`--text-soft`/`--muted-*`
+   文本层级、`--brand-hover`/`--brand-disabled`、`--star*`），它们是从 `index.css`
+   里重复出现的写死色值收口来的，**值保持原样**（收口不改视觉，已用计算样式快照对比验证）。
+   `index.css` 仍剩约 32 处一次性色值，它们需要一次真正的配色设计（把几十个近似色
+   有意收敛成色阶），不是机械替换，见评估报告第六节。
 
 2. **`src/styles/reset.css` —— 最小重置。**
    它是**主动替代 Tailwind preflight** 的那一层：逐条写下项目真正依赖的重置
@@ -207,8 +213,7 @@ import './index.css';
 
 - 前端 `Verdict` 联合类型漏了 `'OK'`，而后端单输入调试跑通时返回的正是 `"OK"`
   → 最常用的调试路径被渲染成**红色「OK」**；
-- 前端 `RunResult` 凭空声明了 `memory` / `compileError`，后端根本没有这两个字段
-  → `compileError` 恒为 `undefined`，编译错误面板没有任何信息。
+- 平台侧失败与用户代码 Verdict 混在一个字段里，导致用户把题目/服务故障当成自己的代码错误。
 
 `decode.ts` 里的 `isSubmissionDetail()` 还有一个易错点：判据是
 `passedCount` / `totalCount` 是否非空，**不能**用 `results` 是否数组——
@@ -306,10 +311,13 @@ fixture 位于 `src/test/fixtures/*.json`，由仓库根目录的
    刻意的：请求的开始与结束本来就是由 effect 拥有的外部状态同步。
    其余规则（含类型感知的 `typescript/no-floating-promises`、`no-base-to-string`）
    保持开启，所以关闭的只是这一条，不是整个规则集。
-3. **代码编辑器依赖第三方 CDN。** `@monaco-editor/react` 默认从
-   `cdn.jsdelivr.net/npm/monaco-editor@0.55.1` 拉取 Monaco 内核（打开题目页会发出
-   11 个外部请求）。实测把该域名的请求全部阻断后，编辑器永久停在 `Loading...`：
-   `.monaco-host` 里没有 textarea、`window.monaco` 为 `undefined`，而「运行 / 提交」
-   按钮照常渲染——**离线 / 内网部署下平台无法写代码**。
-   要自托管需要引入 `monaco-editor` 依赖并配置 `loader.config({ monaco })` 与 worker，
-   属于需要单独决策的改动，本轮未做（见 `docs/frontend-review-2026-09-10.md`）。
+3. **代码编辑器已改为随包发布，不再依赖 CDN。**
+   `@monaco-editor/react` 原本默认从 `cdn.jsdelivr.net/npm/monaco-editor@0.55.1`
+   拉取内核（打开题目页发出 11 个外部请求）；实测阻断该域名后编辑器永久停在
+   `Loading...`，`.monaco-host` 里连 textarea 都没有，而「运行 / 提交」照常渲染——
+   内网 / 离线部署下无法写代码。现在 `src/lib/monaco.ts` 用 `loader.config({ monaco })`
+   + 本地 `editor.worker` 指向随包发布的 `monaco-editor`，`pnpm e2e` 里有专门的
+   「阻断一切外部请求」用例守住这条。
+   代价：`dist` 从约 0.3 MB 涨到约 14 MB（Monaco 本体 + 各语言 worker）。
+   Monaco 落在 `ProblemDetailPage` 的懒加载 chunk 里，只有打开题目时才下载。
+   其中 `ts.worker`（6.6 MB）等语言服务 worker 本项目用不到，属于可继续优化项。

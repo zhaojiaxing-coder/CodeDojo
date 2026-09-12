@@ -2,6 +2,7 @@
   "code": 0,
   "data": {
     "verdict": "WA",
+    "failureReason": null,
     "stdout": null,
     "stderr": null,
     "timeMs": 49,

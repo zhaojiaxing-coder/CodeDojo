@@ -30,9 +30,9 @@ function submission(over: Partial<SubmissionVO> = {}): SubmissionVO {
     slug: 'longest-substring-without-repeating-characters',
     questionTitle: '无重复字符的最长子串',
     verdict: null,
+    failureReason: null,
     status: 'queued',
     timeMs: null,
-    memory: null,
     createdAt: null,
     ...over,
   };
@@ -153,6 +153,7 @@ describe('useJudge', () => {
     mockGet.mockReturnValueOnce(late.promise);
     mockRun.mockResolvedValue({
       verdict: 'OK',
+      failureReason: null,
       stdout: '3\n',
       stderr: '',
       timeMs: 12,
@@ -248,6 +249,7 @@ describe('useJudge', () => {
   it('「运行」跑通（后端返回 OK）被判为成功', async () => {
     mockRun.mockResolvedValue({
       verdict: 'OK',
+      failureReason: null,
       stdout: '8\n',
       stderr: '',
       timeMs: 83,

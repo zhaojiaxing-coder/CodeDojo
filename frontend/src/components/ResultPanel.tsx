@@ -1,10 +1,10 @@
+import type { SubmissionResultVO } from '../api/types';
 import type { ResultView } from '../lib/resultView';
 import {
-  isAccepted,
-  isPlatformVerdict,
   isRunAccepted,
   runVerdictLabel,
   verdictLabel,
+  verdictTone,
 } from '../lib/verdict';
 
 /**
@@ -19,6 +19,23 @@ import {
 export interface ResultPanelProps {
   data: ResultView;
   onClose: () => void;
+}
+
+/** 一次判题最多内联展开多少个未通过用例的明细，避免 50 个用例把面板刷屏 */
+const MAX_INLINE_CASES = 8;
+
+/**
+ * 选出要展开明细的用例：只要未通过的，最多 `MAX_INLINE_CASES` 个。
+ *
+ * 全通过时返回空数组（面板上方的总览条已经说明了结果）。
+ */
+function shownCases(
+  results: SubmissionResultVO[],
+): Array<{ result: SubmissionResultVO; index: number }> {
+  return results
+    .map((result, index) => ({ result, index }))
+    .filter(({ result }) => result.verdict !== 'AC')
+    .slice(0, MAX_INLINE_CASES);
 }
 
 function CloseButton({ onClose }: { onClose: () => void }) {
@@ -92,16 +109,16 @@ export default function ResultPanel({ data, onClose }: ResultPanelProps) {
     );
   }
 
-  const ok =
+  const tone =
     data.kind === 'run-single'
       ? isRunAccepted(data.verdict)
-      : isAccepted(data.verdict);
+        ? 'ac'
+        : 'wa'
+      : verdictTone(data.verdict);
   const label =
     data.kind === 'run-single'
       ? runVerdictLabel(data.verdict)
       : verdictLabel(data.verdict);
-  const platformIssue =
-    data.kind !== 'run-single' && isPlatformVerdict(data.verdict);
   const meta =
     data.kind === 'submit'
       ? [
@@ -117,21 +134,10 @@ export default function ResultPanel({ data, onClose }: ResultPanelProps) {
   return (
     <div className="result" data-testid="result-panel">
       <div className="r-head">
-        <span
-          className={`r-verdict ${platformIssue ? 'sys' : ok ? 'ac' : 'wa'}`}
-        >
-          {label}
-        </span>
+        <span className={`r-verdict ${tone}`}>{label}</span>
         {meta && <span className="r-meta">{meta}</span>}
         <CloseButton onClose={onClose} />
       </div>
-
-      {platformIssue && (
-        <div className="r-platform">
-          该判定来自题目/平台侧（用例缺失、题目转换异常或服务内部错误），
-          不是你的代码没过。
-        </div>
-      )}
 
       {data.compileError && <CompileError text={data.compileError} />}
 
@@ -160,20 +166,63 @@ export default function ResultPanel({ data, onClose }: ResultPanelProps) {
         <CaseGrid input={data.input} output={data.output} />
       )}
 
-      {data.kind === 'submit' && data.failedCase && (
-        <div className="r-case fail">
-          <span className="s bad">✗</span> 用例未通过
-          <CaseGrid
-            input={data.failedCase.input}
-            expected={data.failedCase.expected}
-            output={data.failedCase.actualOutput}
-          />
-        </div>
+      {data.kind === 'submit' && data.results.length > 0 && (
+        <>
+          {/* 全部用例的通过/失败总览：后端本来就返回 results[]，原来只用到了第一个失败用例 */}
+          <div className="r-case-strip" data-testid="case-strip">
+            {data.results.map((r, i) => (
+              <span
+                key={r.judgeCaseId ?? i}
+                className={`case-chip ${r.verdict === 'AC' ? 'ok' : 'bad'}`}
+                title={`用例 ${i + 1}：${verdictLabel(r.verdict)}`}
+              >
+                {i + 1} {r.verdict === 'AC' ? '✓' : '✗'}
+              </span>
+            ))}
+          </div>
+
+          <div className="r-cases">
+            {shownCases(data.results).map(({ result, index }) => (
+              <div key={result.judgeCaseId ?? index} className="r-case fail">
+                <span className="s bad">✗</span> 用例 {index + 1} 未通过
+                <CaseGrid
+                  input={result.input}
+                  expected={result.expected}
+                  output={result.actualOutput}
+                />
+              </div>
+            ))}
+          </div>
+
+          {data.results.length > MAX_INLINE_CASES &&
+            data.results.some((r) => r.verdict !== 'AC') && (
+              <div className="r-meta">
+                共 {data.results.length} 个用例，只展开前 {MAX_INLINE_CASES}{' '}
+                个未通过的明细
+              </div>
+            )}
+        </>
       )}
+
+      {/* 兼容 results 为空的形态（列表接口 / 旧数据）：退回只展示首个失败用例 */}
+      {data.kind === 'submit' &&
+        data.results.length === 0 &&
+        data.failedCase && (
+          <div className="r-case fail">
+            <span className="s bad">✗</span> 用例未通过
+            <CaseGrid
+              input={data.failedCase.input}
+              expected={data.failedCase.expected}
+              output={data.failedCase.actualOutput}
+            />
+          </div>
+        )}
 
       {data.kind === 'submit' && !data.failedCase && data.totalCount > 0 && (
         <div className="r-case">
-          <span className={`s ${ok ? 'ok' : 'bad'}`}>{ok ? '✓' : '✗'}</span>{' '}
+          <span className={`s ${tone === 'ac' ? 'ok' : 'bad'}`}>
+            {tone === 'ac' ? '✓' : '✗'}
+          </span>{' '}
           {data.passedCount}/{data.totalCount} 用例通过
         </div>
       )}

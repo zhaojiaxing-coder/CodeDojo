@@ -9,6 +9,7 @@ import {
   setToken,
 } from './client';
 import { ContractError, decodeSubmission, isSubmissionDetail } from './decode';
+import { decodeRunResult } from './decode';
 import { getNeighbors, listQuestions } from './questions';
 import { getSubmission, runQuestion, submitQuestion } from './submissions';
 import { buildRunResultView } from '../lib/resultView';
@@ -67,7 +68,14 @@ describe('「运行」判定：OK 不是 AC，但必须被当成成功', () => {
   it('解码结果不含后端没有的幻影字段', async () => {
     const res = await runQuestion('x', { code: 'x', mode: 'single' });
     expect(Object.keys(res).sort()).toEqual(
-      ['cases', 'stderr', 'stdout', 'timeMs', 'verdict'].sort(),
+      [
+        'cases',
+        'failureReason',
+        'stderr',
+        'stdout',
+        'timeMs',
+        'verdict',
+      ].sort(),
     );
     expect('memory' in res).toBe(false);
     expect('compileError' in res).toBe(false);
@@ -108,6 +116,19 @@ describe('official 模式的编译错误必须可见', () => {
     }
   });
 
+  it('运行平台失败时 verdict 为空，failureReason 独立解码', () => {
+    const result = decodeRunResult({
+      verdict: null,
+      failureReason: 'NO_TEST_CASE',
+      stdout: '',
+      stderr: '暂无官方示例',
+      timeMs: 0,
+      cases: [],
+    });
+    expect(result.verdict).toBeNull();
+    expect(result.failureReason).toBe('NO_TEST_CASE');
+  });
+
   it('single CE：编译错误从 stderr 取出，前端不再读不存在的 compileError 字段', async () => {
     server.use(
       http.post('*/api/questions/:slug/run', () =>
@@ -136,8 +157,7 @@ describe('SubmissionVO：一个后端 VO 只允许一份前端类型', () => {
     expect(s.totalCount).toBe(1);
     expect(s.failedCase?.verdict).toBe('WA');
     expect(s.results).toHaveLength(1);
-    // 后端目前从不写 memory 列，前端必须如实反映「没有这个数据」
-    expect(s.memory).toBeNull();
+    expect(s.failureReason).toBeNull();
     expect(isSubmissionDetail(s)).toBe(true);
   });
 
@@ -159,7 +179,7 @@ describe('SubmissionVO：一个后端 VO 只允许一份前端类型', () => {
       verdict: null,
       status: 'queued',
       timeMs: null,
-      memory: null,
+      failureReason: null,
       createdAt: null,
       code: null,
       results: [],
@@ -170,6 +190,37 @@ describe('SubmissionVO：一个后端 VO 只允许一份前端类型', () => {
     });
     expect(queued.verdict).toBeNull();
     expect(queued.status).toBe('queued');
+  });
+
+  it('平台侧失败走 failureReason，不能伪装成 Verdict', () => {
+    const failed = decodeSubmission({
+      id: 2,
+      questionId: 3,
+      slug: 's',
+      questionTitle: 't',
+      verdict: null,
+      failureReason: 'SYSTEM_ERROR',
+      status: 'done',
+      timeMs: null,
+      createdAt: null,
+    });
+    expect(failed.verdict).toBeNull();
+    expect(failed.failureReason).toBe('SYSTEM_ERROR');
+  });
+
+  it('OLE 是用户代码判定且可以被解码', () => {
+    const result = decodeSubmission({
+      id: 3,
+      questionId: 3,
+      slug: 's',
+      questionTitle: 't',
+      verdict: 'OLE',
+      failureReason: null,
+      status: 'done',
+      timeMs: 1,
+      createdAt: null,
+    });
+    expect(result.verdict).toBe('OLE');
   });
 
   it('未知 verdict 会被抓成 ContractError，而不是静默显示成别的判定', () => {

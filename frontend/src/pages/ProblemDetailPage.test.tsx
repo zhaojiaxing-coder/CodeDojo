@@ -14,8 +14,14 @@ import runOfficial from '../test/fixtures/run-official.json';
 import runSingleOk from '../test/fixtures/run-single-ok.json';
 import submissionsByQuestion from '../test/fixtures/submissions-by-question.json';
 
-/** Monaco 在 jsdom 里会去 CDN 加载编辑器内核，测不到也不该测；换成等价的可输入文本域 */
-vi.mock('@monaco-editor/react', () => ({
+/**
+ * 直接替换掉 MonacoEditor 组件本身。
+ *
+ * 不能只 mock `@monaco-editor/react`：MonacoEditor 还会 import `../lib/monaco`
+ * 做「用随包发布的 monaco 取代 CDN」的配置，那会把整个 monaco-editor 拉进 jsdom
+ * （它依赖真实的 DOM API，例如 `document.queryCommandSupported`）。
+ */
+vi.mock('../components/MonacoEditor', () => ({
   default: ({
     value,
     onChange,

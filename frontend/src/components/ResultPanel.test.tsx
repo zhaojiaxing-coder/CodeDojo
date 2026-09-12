@@ -107,20 +107,13 @@ describe('ResultPanel', () => {
 
   it('平台侧判定与「你的代码没过」在视觉上分开', () => {
     const data: ResultView = {
-      kind: 'submit',
-      verdict: 'NO_TEST_CASE',
-      timeMs: null,
-      passedCount: 0,
-      totalCount: 0,
-      results: [],
-      failedCase: null,
-      stderr: null,
-      compileError: null,
+      kind: 'platform-error',
+      message: '暂无测试用例',
     };
     render(<ResultPanel data={data} onClose={() => {}} />);
 
-    expect(screen.getByText('暂无测试用例').className).toContain('sys');
-    expect(screen.getByText(/不是你的代码没过/)).toBeInTheDocument();
+    expect(screen.getByText('平台异常').className).toContain('sys');
+    expect(screen.getByText('暂无测试用例')).toBeInTheDocument();
   });
 
   it('平台异常（轮询超时/网络故障）单独成一种面板', () => {
@@ -132,5 +125,91 @@ describe('ResultPanel', () => {
 
     expect(screen.getByText('平台异常')).toBeInTheDocument();
     expect(screen.getByText(/已停止轮询/)).toBeInTheDocument();
+  });
+  it('提交结果展示全部用例的通过/失败总览（后端已返回 results[]）', () => {
+    const data: ResultView = {
+      kind: 'submit',
+      verdict: 'WA',
+      timeMs: 40,
+      passedCount: 2,
+      totalCount: 4,
+      results: [
+        {
+          judgeCaseId: 1,
+          input: 'a',
+          expected: '1',
+          verdict: 'AC',
+          actualOutput: '1',
+          timeMs: 3,
+        },
+        {
+          judgeCaseId: 2,
+          input: 'b',
+          expected: '2',
+          verdict: 'AC',
+          actualOutput: '2',
+          timeMs: 3,
+        },
+        {
+          judgeCaseId: 3,
+          input: 'cc',
+          expected: '3',
+          verdict: 'WA',
+          actualOutput: '9',
+          timeMs: 4,
+        },
+        {
+          judgeCaseId: 4,
+          input: 'ddd',
+          expected: '4',
+          verdict: 'RE',
+          actualOutput: '',
+          timeMs: 5,
+        },
+      ],
+      failedCase: null,
+      stderr: null,
+      compileError: null,
+    };
+    render(<ResultPanel data={data} onClose={() => {}} />);
+
+    const strip = screen.getByTestId('case-strip');
+    expect(strip.children).toHaveLength(4);
+    expect(strip.textContent).toContain('1 ✓');
+    expect(strip.textContent).toContain('3 ✗');
+    // 未通过的用例展开明细
+    expect(screen.getByText('用例 3 未通过')).toBeInTheDocument();
+    expect(screen.getByText('用例 4 未通过')).toBeInTheDocument();
+    // 通过的不展开
+    expect(screen.queryByText('用例 1 未通过')).not.toBeInTheDocument();
+    expect(screen.getByText('cc')).toBeInTheDocument();
+  });
+
+  it('用例很多时只展开前 8 个未通过的并说明', () => {
+    const results = Array.from({ length: 12 }, (_, i) => ({
+      judgeCaseId: i + 1,
+      input: `in${i}`,
+      expected: 'x',
+      verdict: 'WA' as const,
+      actualOutput: 'y',
+      timeMs: 1,
+    }));
+    const data: ResultView = {
+      kind: 'submit',
+      verdict: 'WA',
+      timeMs: 40,
+      passedCount: 0,
+      totalCount: 12,
+      results,
+      failedCase: null,
+      stderr: null,
+      compileError: null,
+    };
+    render(<ResultPanel data={data} onClose={() => {}} />);
+
+    expect(screen.getByTestId('case-strip').children).toHaveLength(12);
+    expect(screen.getByText('用例 8 未通过')).toBeInTheDocument();
+    expect(screen.queryByText('用例 9 未通过')).not.toBeInTheDocument();
+    expect(screen.getByText(/只展开前 8 个未通过的明细/)).toBeInTheDocument();
   });
 });

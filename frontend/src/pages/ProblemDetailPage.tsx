@@ -242,7 +242,7 @@ export default function ProblemDetailPage() {
           ) : pending ? (
             <div className="result">
               <div className="r-head">
-                <span className="r-verdict wa">判题中…</span>
+                <span className="r-verdict pending">判题中…</span>
                 <span className="r-meta">提交已排队，正在判题</span>
               </div>
             </div>

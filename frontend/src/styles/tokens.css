@@ -15,4 +15,26 @@
   --wrong: #ff375f;
   --code: #1f2430;
   --code-bg: #fffefb;
+
+  /* —— 表面层级：暖白主题里 5 个非常接近的底色，按「谁在谁上面」命名。
+     值保持原样（本轮不改视觉），命名只为让这套色阶可被审计、后续能被有意收敛。 —— */
+  --surface-sunk: #fbfaf6;
+  --surface-input: #faf9f5;
+  --surface-code: #f8f7f2;
+  --surface-chip: #f4f3ee;
+  --surface-field: #f2f1ec;
+
+  /* —— 文本层级 —— */
+  --text-soft: #374151;
+  --muted-strong: #8a8a82;
+  --muted-faint: #b3b3aa;
+
+  /* —— 品牌色状态 —— */
+  --on-brand: #fff;
+  --brand-hover: #25a952;
+  --brand-disabled: #9fd8b6;
+
+  /* —— 星标（收藏）琥珀 —— */
+  --star: #d98e00;
+  --star-border: #f0d9a6;
 }

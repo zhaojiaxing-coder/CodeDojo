@@ -25,7 +25,14 @@ describe('submissions api', () => {
     fetchMock.mockResolvedValue(
       jsonResponse({
         code: 0,
-        data: { verdict: 'AC', cases: [] },
+        data: {
+          verdict: 'AC',
+          failureReason: null,
+          stdout: null,
+          stderr: null,
+          timeMs: 0,
+          cases: [],
+        },
         message: 'ok',
       }),
     );

@@ -1,4 +1,5 @@
 import type {
+  FailureReason,
   RunCase,
   RunResult,
   RunVerdict,
@@ -6,6 +7,7 @@ import type {
   SubmissionVO,
   Verdict,
 } from '../api/types';
+import { failureReasonLabel } from './verdict';
 
 /**
  * 结果视图模型（wire → view 的唯一转换处）。
@@ -61,6 +63,15 @@ export function buildRunResultView(
   mode: 'single' | 'official',
   ctx: { input: string },
 ): ResultView {
+  if (result.failureReason != null) {
+    return {
+      kind: 'platform-error',
+      message: failureReasonMessage(result.failureReason, result.stderr),
+    };
+  }
+  if (result.verdict == null) {
+    return { kind: 'platform-error', message: '运行结果缺少判定' };
+  }
   if (mode === 'single') {
     return {
       kind: 'run-single',
@@ -72,34 +83,44 @@ export function buildRunResultView(
       compileError: result.verdict === 'CE' ? result.stderr : null,
     };
   }
+  if (result.verdict === 'OK') {
+    return {
+      kind: 'platform-error',
+      message: 'official 模式收到了无效的运行判定 OK',
+    };
+  }
   return {
     kind: 'run-official',
-    // official 模式的判定来自后端 Verdict 枚举，正常情况下不会出现 'OK'（'OK' 只属于
-    // 单输入调试）。真出现了说明契约变了：不静默当成通过，落到「系统错误」并留下痕迹。
-    verdict: officialVerdict(result.verdict),
+    verdict: result.verdict,
     timeMs: result.timeMs,
     cases: result.cases,
     compileError: result.verdict === 'CE' ? result.stderr : null,
   };
 }
 
-function officialVerdict(verdict: RunVerdict): Verdict {
-  if (verdict === 'OK') {
-    console.warn(
-      'official 模式收到了单输入调试专用判定 "OK"，后端 RunResult 契约可能已变更',
-    );
-    return 'SYSTEM_ERROR';
-  }
-  return verdict;
+function failureReasonMessage(
+  reason: FailureReason,
+  detail: string | null,
+): string {
+  const label = failureReasonLabel(reason);
+  return detail ? `${label}：${detail}` : label;
 }
 
 /** 提交结果 → 视图模型；非终态（仍在排队/判题）返回 `null` */
 export function buildSubmitResultView(s: SubmissionVO): ResultView | null {
-  if (s.status !== 'done' && s.verdict == null) return null;
+  if (s.status !== 'done') return null;
+  if (s.failureReason != null) {
+    return {
+      kind: 'platform-error',
+      message: failureReasonMessage(s.failureReason, null),
+    };
+  }
+  if (s.verdict == null) {
+    return { kind: 'platform-error', message: '提交结果缺少判定' };
+  }
   return {
     kind: 'submit',
-    // 终态提交的 verdict 一定存在；后端若给不出结果，按平台故障展示而不是假装判题中
-    verdict: s.verdict ?? 'SYSTEM_ERROR',
+    verdict: s.verdict,
     timeMs: s.timeMs,
     passedCount: s.passedCount ?? 0,
     totalCount: s.totalCount ?? 0,

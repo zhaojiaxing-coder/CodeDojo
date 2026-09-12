@@ -7,6 +7,7 @@
       "slug": "longest-substring-without-repeating-characters",
       "questionTitle": "无重复字符的最长子串",
       "verdict": "WA",
+      "failureReason": null,
       "status": "done",
       "timeMs": 39,
       "memory": null,

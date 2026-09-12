@@ -2,7 +2,7 @@ import { useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { listAllSubmissions } from '../api/submissions';
 import { useResource } from '../hooks/useResource';
-import { isAccepted, verdictLabel } from '../lib/verdict';
+import { verdictLabel, verdictTone } from '../lib/verdict';
 
 export default function SubmissionsPage() {
   /**
@@ -38,14 +38,12 @@ export default function SubmissionsPage() {
       ) : (
         state.data.map((s) => (
           <div key={s.id} className="sub-row">
-            {/* verdict 排队中为 null，verdictLabel 会渲染成「判题中」 */}
+            {/* verdict 排队中为 null；verdictTone 会给它「未出结果」的中性色，而不是红色 */}
             <span
-              className={`r-verdict ${
-                s.verdict != null && isAccepted(s.verdict) ? 'ac' : 'wa'
-              }`}
+              className={`r-verdict ${verdictTone(s.verdict, s.status, s.failureReason)}`}
               style={{ minWidth: 64 }}
             >
-              {verdictLabel(s.verdict)}
+              {verdictLabel(s.verdict, s.failureReason)}
             </span>
             {/* 列表接口的 slug 可空：为空时不给死链（/questions/null），只显示标题 */}
             {s.slug ? (
@@ -57,7 +55,6 @@ export default function SubmissionsPage() {
             )}
             <span className="r-meta">
               {s.timeMs != null ? `${s.timeMs} ms` : ''}
-              {s.memory != null ? ` · ${s.memory} MB` : ''}
             </span>
             <span className="r-meta" style={{ marginLeft: 'auto' }}>
               {s.createdAt}

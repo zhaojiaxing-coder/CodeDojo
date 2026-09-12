@@ -4,17 +4,18 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
     "build": "tsc -b && vite build",
-    "typecheck": "tsc -b",
-    "lint": "oxlint",
-    "lint:ci": "oxlint --deny-warnings",
+    "dev": "vite",
+    "e2e": "node e2e/main-flow.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "lint": "oxlint",
+    "lint:ci": "oxlint --deny-warnings",
     "preview": "vite preview",
     "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
     "test:watch": "vitest",
-    "test:coverage": "vitest run --coverage"
+    "typecheck": "tsc -b"
   },
   "dependencies": {
     "@monaco-editor/react": "^4.7.0",
@@ -37,6 +38,7 @@
     "msw": "^2.15.0",
     "oxlint": "^1.79.0",
     "oxlint-tsgolint": "^7.0.2001",
+    "playwright-core": "^1.63.0",
     "postcss": "^8.5.26",
     "prettier": "^3.9.6",
     "typescript": "~6.0.2",

@@ -1,5 +1,10 @@
 import Editor from '@monaco-editor/react';
 import type { BeforeMount } from '@monaco-editor/react';
+import {
+  THEME_NAME,
+  defineCodeDojoTheme,
+  setupLocalMonaco,
+} from '../lib/monaco';
 
 export interface MonacoEditorProps {
   value: string;
@@ -7,22 +12,13 @@ export interface MonacoEditorProps {
   language?: string;
 }
 
-const THEME_NAME = 'codedojo-light';
+// 模块加载即完成「用随包发布的 monaco 取代 CDN」的配置。
+// 放在模块作用域而不是组件里：loader 的配置必须在 <Editor> 挂载之前生效。
+setupLocalMonaco();
 
 const beforeMount: BeforeMount = (monaco) => {
-  monaco.editor.defineTheme(THEME_NAME, {
-    base: 'vs',
-    inherit: true,
-    rules: [],
-    colors: {
-      'editor.background': '#fffefb',
-      'editor.lineHighlightBackground': '#f6f5f1',
-      'editorLineNumber.foreground': '#b3b3aa',
-      'editorLineNumber.activeForeground': '#262626',
-      'editorIndentGuide.background': '#f1f0ea',
-      'editorCursor.foreground': '#0a84ff',
-    },
-  });
+  // 主题颜色全部来自 tokens.css（见 lib/monaco.ts），不再写死色值
+  defineCodeDojoTheme(monaco as unknown as typeof import('monaco-editor'));
 };
 
 export default function MonacoEditor({

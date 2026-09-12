@@ -1,4 +1,9 @@
-import type { RunVerdict, Verdict } from '../api/types';
+import type {
+  FailureReason,
+  RunVerdict,
+  SubmissionPhase,
+  Verdict,
+} from '../api/types';
 
 /**
  * 判定结果的展示与谓词。
@@ -18,6 +23,10 @@ export const VERDICT_LABEL: Record<Verdict, string> = {
   CE: '编译错误',
   RE: '运行错误',
   MLE: '内存超限',
+  OLE: '输出超限',
+};
+
+export const FAILURE_REASON_LABEL: Record<FailureReason, string> = {
   SYSTEM_ERROR: '系统错误',
   NO_TEST_CASE: '暂无测试用例',
   CONVERT_BROKEN: '题目转换异常',
@@ -50,16 +59,54 @@ export function isRunAccepted(v: RunVerdict): boolean {
 }
 
 /** 该判定表达的是平台/题目侧问题，而不是用户代码的问题 */
-export function isPlatformVerdict(
-  v: Verdict,
-): v is 'SYSTEM_ERROR' | 'NO_TEST_CASE' | 'CONVERT_BROKEN' {
-  return v === 'SYSTEM_ERROR' || v === 'NO_TEST_CASE' || v === 'CONVERT_BROKEN';
+export function isPlatformFailure(
+  v: FailureReason | null | undefined,
+): v is FailureReason {
+  return v != null;
+}
+
+/**
+ * 判定色调 —— 让「谁的问题」在视觉上可区分。
+ *
+ * 原来的实现只有「AC 绿、其它一律红」，于是：
+ * - 排队中（`verdict` 为 `null`）的提交被渲染成**红色**，看起来像失败；
+ * - `SYSTEM_ERROR` / `NO_TEST_CASE` / `CONVERT_BROKEN` 是单独的 failureReason，
+ *   不应和用户代码 Verdict 共用同一色彩分支。
+ */
+export type VerdictTone =
+  /** 通过 */
+  | 'ac'
+  /** 用户代码没过（WA/TLE/CE/RE/MLE） */
+  | 'wa'
+  /** 平台 / 题目侧问题 */
+  | 'sys'
+  /** 还没有结果（排队中/判题中） */
+  | 'pending';
+
+export function verdictTone(
+  verdict: Verdict | null | undefined,
+  phase?: SubmissionPhase,
+  failureReason?: FailureReason | null,
+): VerdictTone {
+  if (phase != null && phase !== 'done') return 'pending';
+  if (failureReason != null) return 'sys';
+  if (verdict == null) return 'pending';
+  if (verdict === 'AC') return 'ac';
+  return 'wa';
 }
 
 /** 提交判定文案 */
-export function verdictLabel(v: Verdict | null | undefined): string {
+export function verdictLabel(
+  v: Verdict | null | undefined,
+  failureReason?: FailureReason | null,
+): string {
+  if (failureReason != null) return FAILURE_REASON_LABEL[failureReason];
   if (!v) return '判题中';
   return VERDICT_LABEL[v] ?? v;
+}
+
+export function failureReasonLabel(v: FailureReason): string {
+  return FAILURE_REASON_LABEL[v];
 }
 
 /** 「运行」判定文案 */

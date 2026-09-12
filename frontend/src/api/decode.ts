@@ -6,8 +6,7 @@
  *
  * - 前端 `Verdict` 联合类型缺 `'OK'`，而后端单输入运行跑通时返回 `"OK"`
  *   → 最常用的调试路径渲染成红色「OK」；
- * - 前端 `RunResult` 凭空声明了 `memory` / `compileError`，后端没有这两个字段
- *   → `compileError` 恒为 `undefined`，编译错误面板没有任何信息。
+ * - 平台侧失败与用户代码 Verdict 混在一个字段里，导致用户把题目/服务故障当成自己的代码错误。
  *
  * 策略：**在有控制流意义的字段上强制校验、失败即抛**，其余展示型字段尽力兼容。
  *
@@ -18,10 +17,12 @@
  */
 
 import {
+  FAILURE_REASON_VALUES,
   RUN_VERDICT_VALUES,
   SUBMISSION_PHASES,
   VERDICT_VALUES,
   type RunCase,
+  type FailureReason,
   type RunResult,
   type RunVerdict,
   type SubmissionPhase,
@@ -115,6 +116,20 @@ export function decodeVerdict(raw: unknown, path = 'verdict'): Verdict | null {
   return oneOf(VERDICT_VALUES, raw, path);
 }
 
+export function decodeFailureReason(
+  raw: unknown,
+  path = 'failureReason',
+): FailureReason | null {
+  if (raw == null) return null;
+  return oneOf(FAILURE_REASON_VALUES, raw, path);
+}
+
+function requireVerdict(raw: unknown, path: string): Verdict {
+  const verdict = decodeVerdict(raw, path);
+  if (verdict == null) fail(path, '不能为 null');
+  return verdict;
+}
+
 /** 「运行」判定结果：比 `Verdict` 多一个 `'OK'`（详见 types.ts 说明） */
 export function decodeRunVerdict(raw: unknown, path = 'verdict'): RunVerdict {
   return oneOf(RUN_VERDICT_VALUES, raw, path);
@@ -134,7 +149,7 @@ export function decodeSubmissionResult(
     judgeCaseId: requireNumber(o.judgeCaseId, `${path}.judgeCaseId`),
     input: optionalString(o.input) ?? '',
     expected: optionalString(o.expected) ?? '',
-    verdict: decodeVerdict(o.verdict, `${path}.verdict`) ?? 'SYSTEM_ERROR',
+    verdict: requireVerdict(o.verdict, `${path}.verdict`),
     actualOutput: optionalString(o.actualOutput) ?? '',
     timeMs: optionalNumber(o.timeMs, `${path}.timeMs`),
   };
@@ -153,15 +168,27 @@ export function decodeSubmission(raw: unknown): SubmissionVO {
         decodeSubmissionResult(r, `submission.results[${i}]`),
       )
     : null;
+  const verdict = decodeVerdict(o.verdict, 'submission.verdict');
+  const failureReason = decodeFailureReason(
+    o.failureReason,
+    'submission.failureReason',
+  );
+  const status = decodeStatus(o.status, 'submission.status');
+  if (verdict != null && failureReason != null) {
+    fail('submission', 'verdict 与 failureReason 不能同时存在');
+  }
+  if (status === 'done' && verdict == null && failureReason == null) {
+    fail('submission', 'done 状态必须包含 verdict 或 failureReason');
+  }
   return {
     id: requireNumber(o.id, 'submission.id'),
     questionId: requireNumber(o.questionId, 'submission.questionId'),
     slug: optionalString(o.slug),
     questionTitle: optionalString(o.questionTitle),
-    verdict: decodeVerdict(o.verdict, 'submission.verdict'),
-    status: decodeStatus(o.status, 'submission.status'),
+    verdict,
+    failureReason,
+    status,
     timeMs: optionalNumber(o.timeMs, 'submission.timeMs'),
-    memory: optionalNumber(o.memory, 'submission.memory'),
     createdAt: optionalString(o.createdAt),
     code: optionalString(o.code),
     results,
@@ -180,14 +207,24 @@ function decodeRunCase(raw: unknown, path: string): RunCase {
     input: optionalString(o.input) ?? '',
     expected: optionalString(o.expected) ?? '',
     actualOutput: optionalString(o.actualOutput) ?? '',
-    verdict: decodeVerdict(o.verdict, `${path}.verdict`) ?? 'SYSTEM_ERROR',
+    verdict: requireVerdict(o.verdict, `${path}.verdict`),
   };
 }
 
 export function decodeRunResult(raw: unknown): RunResult {
   const o = requireRecord(raw, 'runResult');
+  const verdict =
+    o.verdict == null ? null : decodeRunVerdict(o.verdict, 'runResult.verdict');
+  const failureReason = decodeFailureReason(
+    o.failureReason,
+    'runResult.failureReason',
+  );
+  if ((verdict == null) === (failureReason == null)) {
+    fail('runResult', 'verdict 与 failureReason 必须恰好有一个非空');
+  }
   return {
-    verdict: decodeRunVerdict(o.verdict, 'runResult.verdict'),
+    verdict,
+    failureReason,
     stdout: optionalString(o.stdout),
     stderr: optionalString(o.stderr),
     timeMs: optionalNumber(o.timeMs, 'runResult.timeMs') ?? 0,

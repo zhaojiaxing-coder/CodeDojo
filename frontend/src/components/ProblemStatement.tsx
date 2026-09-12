@@ -9,7 +9,7 @@ import DifficultyBadge from './DifficultyBadge';
 import StarButton from './StarButton';
 import StatusBadge from './StatusBadge';
 import { formatDateTime, formatTimeMs, joinMeta } from '../lib/format';
-import { verdictLabel } from '../lib/verdict';
+import { verdictLabel, verdictTone } from '../lib/verdict';
 
 export interface ProblemStatementProps {
   question: QuestionDetail;
@@ -137,9 +137,11 @@ export default function ProblemStatement({
           {history.map((s) => (
             <div
               key={s.id}
-              className={`sub-history-item ${s.verdict === 'AC' ? 'ok' : 'bad'}`}
+              className={`sub-history-item ${verdictTone(s.verdict, s.status, s.failureReason)}`}
             >
-              <span className="s">{verdictLabel(s.verdict)}</span>
+              <span className="s">
+                {verdictLabel(s.verdict, s.failureReason)}
+              </span>
               <span className="r-meta">
                 {joinMeta([
                   formatTimeMs(s.timeMs),

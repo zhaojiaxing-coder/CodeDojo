@@ -69,7 +69,7 @@ button {
   height: 22px;
   border-radius: 6px;
   background: var(--brand);
-  color: #fff;
+  color: var(--on-brand);
   font-size: 13px;
   display: flex;
   align-items: center;
@@ -94,7 +94,7 @@ button {
   flex: 1;
 }
 .nav input.search {
-  background: #f2f1ec;
+  background: var(--surface-field);
   border: 1px solid transparent;
   border-radius: 6px;
   padding: 6px 12px;
@@ -112,7 +112,7 @@ button {
   height: 28px;
   border-radius: 50%;
   background: var(--run);
-  color: #fff;
+  color: var(--on-brand);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -173,13 +173,13 @@ button {
   border-radius: 6px;
   padding: 5px 12px;
   font-size: 13px;
-  color: #8a8a82;
+  color: var(--muted-strong);
   cursor: pointer;
   white-space: nowrap;
 }
 .star.on {
-  color: #d98e00;
-  border-color: #f0d9a6;
+  color: var(--star);
+  border-color: var(--star-border);
   background: #fff9ef;
 }
 .chips {
@@ -204,7 +204,7 @@ button {
 }
 .status.tried {
   background: #fff4dc;
-  color: #d98e00;
+  color: var(--star);
 }
 .status.todo {
   background: #f2f2ee;
@@ -222,7 +222,7 @@ button {
 }
 .diff.medium {
   background: #fff4dc;
-  color: #d98e00;
+  color: var(--star);
 }
 .diff.hard {
   background: #fdecec;
@@ -230,12 +230,12 @@ button {
 }
 .freq {
   font-size: 12px;
-  color: #d98e00;
+  color: var(--star);
   font-weight: 600;
 }
 .tag {
   font-size: 12px;
-  background: #f4f3ee;
+  background: var(--surface-chip);
   color: #4b5563;
   padding: 2px 10px;
   border-radius: 16px;
@@ -263,16 +263,16 @@ button {
 .section p {
   font-size: 14px;
   line-height: 1.75;
-  color: #374151;
+  color: var(--text-soft);
 }
 .section p code {
-  background: #f4f3ee;
+  background: var(--surface-chip);
   padding: 1px 6px;
   border-radius: 4px;
   font-size: 13px;
 }
 .io {
-  background: #f8f7f2;
+  background: var(--surface-code);
   border: 1px solid var(--border);
   border-radius: 8px;
   padding: 10px 14px;
@@ -284,7 +284,7 @@ button {
   color: var(--run);
 }
 pre.example {
-  background: #f8f7f2;
+  background: var(--surface-code);
   border: 1px solid var(--border);
   border-radius: 8px;
   padding: 10px 14px;
@@ -308,19 +308,19 @@ pre.example {
 .problem-html {
   font-size: 14px;
   line-height: 1.75;
-  color: #374151;
+  color: var(--text-soft);
 }
 .problem-html p {
   margin: 8px 0;
 }
 .problem-html code {
-  background: #f4f3ee;
+  background: var(--surface-chip);
   padding: 1px 6px;
   border-radius: 4px;
   font-size: 13px;
 }
 .problem-html pre {
-  background: #f8f7f2;
+  background: var(--surface-code);
   border: 1px solid var(--border);
   border-radius: 8px;
   padding: 10px 14px;
@@ -356,7 +356,7 @@ pre.example {
   padding: 7px 16px;
   font-size: 13px;
   cursor: pointer;
-  color: #374151;
+  color: var(--text-soft);
 }
 .prevnext button:hover {
   border-color: var(--brand);
@@ -366,7 +366,7 @@ pre.example {
   opacity: 0.45;
   cursor: default;
   border-color: var(--border);
-  color: #b3b3aa;
+  color: var(--muted-faint);
 }
 
 /* ============ 右：编辑器区 ============ */
@@ -383,7 +383,7 @@ pre.example {
   display: flex;
   align-items: center;
   gap: 6px;
-  background: #f2f1ec;
+  background: var(--surface-field);
   border-radius: 6px;
   padding: 5px 12px;
   font-weight: 600;
@@ -395,7 +395,7 @@ pre.example {
   color: var(--muted);
 }
 .lang-select {
-  background: #f2f1ec;
+  background: var(--surface-field);
   border: 1px solid transparent;
   border-radius: 6px;
   padding: 5px 8px;
@@ -472,20 +472,20 @@ pre.example {
 }
 .btn-submit {
   background: var(--brand);
-  color: #fff;
+  color: var(--on-brand);
 }
 .btn-submit:hover {
-  background: #25a952;
+  background: var(--brand-hover);
 }
 .btn-submit:disabled {
-  background: #9fd8b6;
+  background: var(--brand-disabled);
   cursor: default;
 }
 
 /* 结果面板 */
 .result {
   border-top: 1px solid var(--border);
-  background: #fbfaf6;
+  background: var(--surface-sunk);
   padding: 12px 16px 16px;
   flex-shrink: 0;
   max-height: 45%;
@@ -511,12 +511,16 @@ pre.example {
 .r-verdict.sys {
   color: #b26a00;
 }
+/* 还没有结果（排队中/判题中）：中性色，绝不能用失败色 */
+.r-verdict.pending {
+  color: var(--muted);
+}
 .r-platform {
   font-size: 12.5px;
   line-height: 1.6;
   color: #8a5a00;
   background: #fff8e6;
-  border: 1px solid #f0d9a6;
+  border: 1px solid var(--star-border);
   border-radius: 6px;
   padding: 8px 12px;
   margin: 6px 0;
@@ -574,14 +578,41 @@ pre.example {
 }
 .kv code {
   font-size: 12.5px;
-  color: #262626;
-  background: #f4f3ee;
+  color: var(--text);
+  background: var(--surface-chip);
   padding: 3px 8px;
   border-radius: 4px;
   white-space: pre-wrap;
   word-break: break-word;
   line-height: 1.5;
 }
+/* 全部用例的通过/失败总览（一次判题几十个用例时比逐条展开更可读） */
+.r-case-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0;
+}
+.case-chip {
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  font-variant-numeric: tabular-nums;
+}
+.case-chip.ok {
+  color: var(--accepted);
+  border-color: #bfe6ca;
+  background: #f2fbf5;
+}
+.case-chip.bad {
+  color: var(--wrong);
+  border-color: #ffd3d3;
+  background: #fff6f5;
+}
+
 .r-console {
   margin-top: 8px;
   border: 1px solid var(--border);
@@ -592,7 +623,7 @@ pre.example {
   font-size: 11px;
   color: #9a9a92;
   padding: 4px 10px;
-  background: #f4f3ee;
+  background: var(--surface-chip);
   border-bottom: 1px solid var(--border);
 }
 .r-console pre {
@@ -605,7 +636,7 @@ pre.example {
   font-family: 'SF Mono', Menlo, monospace;
 }
 .r-empty {
-  color: #b3b3aa;
+  color: var(--muted-faint);
   font-size: 12px;
 }
 
@@ -646,7 +677,7 @@ pre.example {
   touch-action: none;
 }
 .splitter:hover {
-  background: #e9e7e0;
+  background: var(--border);
 }
 .tc-panel {
   flex-shrink: 0;
@@ -664,7 +695,7 @@ pre.example {
   padding: 4px 16px 6px;
   font-size: 13px;
   font-weight: 600;
-  color: #8a8a82;
+  color: var(--muted-strong);
   cursor: pointer;
   user-select: none;
   flex-shrink: 0;
@@ -686,7 +717,7 @@ pre.example {
 .tc-body textarea {
   width: 100%;
   height: 64px;
-  background: #faf9f5;
+  background: var(--surface-input);
   border: 1px solid #efede6;
   border-radius: 8px;
   padding: 9px 12px;
@@ -705,7 +736,7 @@ pre.example {
 }
 .tc-tip {
   font-size: 12px;
-  color: #b3b3aa;
+  color: var(--muted-faint);
   margin-top: 4px;
 }
 
@@ -810,7 +841,7 @@ pre.example {
   font-size: 12px;
   color: var(--muted);
   border-bottom: 1px solid var(--border);
-  background: #faf9f5;
+  background: var(--surface-input);
 }
 .p-row {
   font-size: 13.5px;
@@ -824,11 +855,11 @@ pre.example {
   border-bottom: none;
 }
 .p-row:hover {
-  background: #fbfaf6;
+  background: var(--surface-sunk);
 }
 .p-row .p-title {
   font-weight: 600;
-  color: #1f2430;
+  color: var(--code);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -882,7 +913,7 @@ pre.example {
   padding: 6px 12px;
   font-size: 13px;
   cursor: pointer;
-  color: #374151;
+  color: var(--text-soft);
 }
 .pagination button:hover:not(:disabled) {
   border-color: var(--brand);
@@ -924,7 +955,7 @@ pre.example {
   height: 30px;
   border-radius: 8px;
   background: var(--brand);
-  color: #fff;
+  color: var(--on-brand);
   font-size: 16px;
   display: flex;
   align-items: center;
@@ -951,7 +982,7 @@ pre.example {
 }
 .field input {
   width: 100%;
-  background: #faf9f5;
+  background: var(--surface-input);
   border: 1px solid #efede6;
   border-radius: 8px;
   padding: 10px 12px;
@@ -974,7 +1005,7 @@ pre.example {
 .btn-block {
   width: 100%;
   background: var(--brand);
-  color: #fff;
+  color: var(--on-brand);
   border: none;
   border-radius: 8px;
   padding: 11px;
@@ -983,10 +1014,10 @@ pre.example {
   cursor: pointer;
 }
 .btn-block:hover {
-  background: #25a952;
+  background: var(--brand-hover);
 }
 .btn-block:disabled {
-  background: #9fd8b6;
+  background: var(--brand-disabled);
   cursor: default;
 }
 .btn-ghost {
@@ -996,7 +1027,7 @@ pre.example {
   border-radius: 8px;
   padding: 10px;
   font-size: 13.5px;
-  color: #374151;
+  color: var(--text-soft);
   cursor: pointer;
   margin-top: 10px;
 }
@@ -1028,7 +1059,7 @@ pre.example {
   padding: 8px 18px;
   font-size: 13.5px;
   cursor: pointer;
-  color: #374151;
+  color: var(--text-soft);
 }
 .tag-chip:hover {
   border-color: var(--brand);
@@ -1066,11 +1097,17 @@ pre.example {
 .sub-history-item .s {
   font-weight: 700;
 }
-.sub-history-item.ok .s {
+.sub-history-item.ac .s {
   color: var(--accepted);
 }
-.sub-history-item.bad .s {
+.sub-history-item.wa .s {
   color: var(--wrong);
+}
+.sub-history-item.sys .s {
+  color: #b26a00;
+}
+.sub-history-item.pending .s {
+  color: var(--muted);
 }
 
 /* ============ 全局 loading / toast ============ */
@@ -1093,7 +1130,7 @@ pre.example {
 }
 .toast {
   background: #2b2b28;
-  color: #fff;
+  color: var(--on-brand);
   font-size: 13px;
   padding: 10px 14px;
   border-radius: 8px;
@@ -1129,7 +1166,7 @@ pre.example {
   border-radius: 6px;
   padding: 5px 12px;
   font-size: 13px;
-  color: #8a8a82;
+  color: var(--muted-strong);
   cursor: pointer;
   white-space: nowrap;
 }
@@ -1164,7 +1201,7 @@ pre.example {
   text-align: left;
 }
 .addlist-item:hover {
-  background: #f6f5f1;
+  background: var(--bg);
 }
 .addlist-item .addlist-name {
   overflow: hidden;
@@ -1214,7 +1251,7 @@ pre.example {
   color: var(--accepted);
 }
 .stat-card.tried .stat-value {
-  color: #d98e00;
+  color: var(--star);
 }
 .stat-card.todo .stat-value {
   color: #9a9a90;
@@ -1224,8 +1261,8 @@ pre.example {
 }
 .stat-streak {
   background: #fff9ef;
-  border: 1px solid #f0d9a6;
-  color: #d98e00;
+  border: 1px solid var(--star-border);
+  color: var(--star);
   font-size: 14px;
   font-weight: 600;
   border-radius: 10px;
@@ -1261,7 +1298,7 @@ pre.example {
   color: var(--easy);
 }
 .diff-bar-label.medium {
-  color: #d98e00;
+  color: var(--star);
 }
 .diff-bar-label.hard {
   color: var(--hard);
@@ -1269,7 +1306,7 @@ pre.example {
 .diff-bar-track {
   flex: 1;
   height: 12px;
-  background: #f2f1ec;
+  background: var(--surface-field);
   border-radius: 999px;
   overflow: hidden;
 }
@@ -1342,7 +1379,7 @@ pre.example {
 }
 .list-form button {
   background: var(--brand);
-  color: #fff;
+  color: var(--on-brand);
   border: none;
   border-radius: 8px;
   padding: 9px 18px;
@@ -1351,10 +1388,10 @@ pre.example {
   cursor: pointer;
 }
 .list-form button:hover {
-  background: #25a952;
+  background: var(--brand-hover);
 }
 .list-form button:disabled {
-  background: #9fd8b6;
+  background: var(--brand-disabled);
   cursor: default;
 }
 .list-grid {
@@ -1390,7 +1427,7 @@ pre.example {
 .list-delete {
   background: none;
   border: none;
-  color: #b3b3aa;
+  color: var(--muted-faint);
   font-size: 12.5px;
   cursor: pointer;
   flex-shrink: 0;
@@ -1406,7 +1443,7 @@ pre.example {
 }
 .list-progress-bar {
   height: 8px;
-  background: #f2f1ec;
+  background: var(--surface-field);
   border-radius: 999px;
   overflow: hidden;
 }
@@ -1429,7 +1466,7 @@ pre.example {
   border-radius: 6px;
   padding: 4px 10px;
   font-size: 12px;
-  color: #8a8a82;
+  color: var(--muted-strong);
   cursor: pointer;
 }
 .list-remove:hover {
@@ -1440,7 +1477,7 @@ pre.example {
   cursor: default;
 }
 .list-item-row:hover {
-  background: #fbfaf6;
+  background: var(--surface-sunk);
 }
 
 /* 分隔条可用键盘聚焦：焦点必须可见，否则键盘用户不知道自己在哪 */
@@ -1458,9 +1495,101 @@ pre.example {
   outline-offset: 1px;
 }
 
-/* 力扣原题外链：原来写死在内联 style 里（#0a84ff），改用设计令牌 */
+/* 力扣原题外链：原来写死在内联 style 里（var(--run)），改用设计令牌 */
 .leetcode-link {
   color: var(--run);
   text-decoration: underline;
   font-size: 14px;
+}
+
+/* ============ 响应式 ============
+   改造前整个 index.css 里 @media 数量是 0：这里是「力扣风格」的双栏刷题页，
+   在窄屏上两栏会互相挤压到不可用。下面只做**最小的安全退化**——
+   窄屏时把「左右两栏」变成「上下两段」，不做面向移动端的重新设计
+   （编辑器 + 拖拽分隔条本身是桌面优先的交互）。 */
+
+/* 平板及以下：题面与编辑区由左右改上下 */
+@media (max-width: 900px) {
+  .wrap {
+    flex-direction: column;
+    height: auto;
+    min-height: calc(100vh - 50px);
+  }
+  .left {
+    flex: none;
+    max-height: 45vh;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+  }
+  .right {
+    flex: none;
+    /* 编辑区给一个可用高度：铺满剩余视口 */
+    min-height: 60vh;
+  }
+  .result {
+    max-height: 40vh;
+  }
+}
+
+/* 顶栏：允许换行并把搜索框放到第二行，而不是把导航项挤成一行省略号 */
+@media (max-width: 760px) {
+  .nav {
+    height: auto;
+    min-height: 50px;
+    flex-wrap: wrap;
+    gap: 10px 16px;
+    padding: 8px 12px;
+  }
+  .nav input.search {
+    order: 10;
+    width: 100%;
+  }
+}
+
+/* 手机：顶栏收成整齐的两行。
+   - 搜索框隐藏：题库页自带搜索框（.plist-toolbar input），顶栏再放一个是重复入口，
+     而且它会把顶栏撑到 150px+；
+   - .links 变成单行横向滚动，避免 6 个导航项折成三行；
+   - .spacer 是 flex:1 的撑开元素，在换行布局里会让 avatar/logout 掉到奇怪的位置。 */
+@media (max-width: 560px) {
+  .nav {
+    gap: 8px 12px;
+  }
+  .nav input.search,
+  .nav .spacer {
+    display: none;
+  }
+  .nav .links {
+    order: 10;
+    width: 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 16px;
+    scrollbar-width: none;
+  }
+  .nav .links::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* 题库列表：窄屏隐藏「频次」和「标签」两列，保住状态/题号/难度/操作 */
+@media (max-width: 720px) {
+  .p-head,
+  .p-row {
+    grid-template-columns: 76px 1fr 72px auto;
+    gap: 8px;
+    padding: 10px 12px;
+  }
+  .p-head > :nth-child(4),
+  .p-head > :nth-child(5),
+  .p-row > :nth-child(4),
+  .p-row > :nth-child(5) {
+    display: none;
+  }
+  .plist-page,
+  .simple-page,
+  .stats-page {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
 }

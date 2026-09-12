@@ -1,6 +1,8 @@
 import * as monaco from 'monaco-editor';
 import { loader } from '@monaco-editor/react';
-import EditorWorker from 'monaco-editor/esm/vs/editor/editor.worker?worker';
+// 注意 specifier 里**不带** `esm/vs/` 前缀：monaco-editor 0.56 的 package.json
+// `exports` 把 `./*` 映射到 `./esm/vs/*.js`，写上前缀会解析成 `esm/vs/esm/vs/...`。
+import EditorWorker from 'monaco-editor/editor/editor.worker?worker';
 
 /**
  * 把 Monaco 从「运行时 CDN」改为「随包发布」。
@@ -34,6 +36,15 @@ export function setupLocalMonaco(): typeof monaco {
 
     // 关键一行：让 loader 直接用随包发布的这份 monaco，不再走 CDN
     loader.config({ monaco });
+
+    /*
+     * 把 monaco 挂到 window 上。
+     *
+     * 这不是给生产代码用的开关：AMD 版（也就是原来走 CDN 的那条路径）本来就会设
+     * `window.monaco`，改用直接注入后会丢掉这个副作用，导致调试时拿不到编辑器实例、
+     * 端到端测试也读不到 model。这里显式补回来，保持与改造前一致的对外行为。
+     */
+    (window as Window & { monaco?: typeof monaco }).monaco = monaco;
   }
   return monaco;
 }

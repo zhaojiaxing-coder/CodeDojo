@@ -34,16 +34,10 @@ export type QuestionStatus = 'todo' | 'tried' | 'solved';
  * 后端枚举是这个联合类型的唯一真源：后端 `Verdict` 增删一项，这里必须同步，
  * 否则 UI 的判定分支（`lib/verdict.ts`）会漏项。
  */
-export type Verdict =
-  | 'AC'
-  | 'WA'
-  | 'TLE'
-  | 'CE'
-  | 'RE'
-  | 'MLE'
-  | 'SYSTEM_ERROR'
-  | 'NO_TEST_CASE'
-  | 'CONVERT_BROKEN';
+export type Verdict = 'AC' | 'WA' | 'TLE' | 'CE' | 'RE' | 'MLE' | 'OLE';
+
+/** 平台侧没有产出用户代码判定的原因；与 Verdict 互斥。 */
+export type FailureReason = 'NO_TEST_CASE' | 'CONVERT_BROKEN' | 'SYSTEM_ERROR';
 
 /**
  * 「运行」判定结果。
@@ -65,10 +59,14 @@ export const VERDICT_VALUES = [
   'CE',
   'RE',
   'MLE',
-  'SYSTEM_ERROR',
+  'OLE',
+] as const satisfies readonly Verdict[];
+
+export const FAILURE_REASON_VALUES = [
   'NO_TEST_CASE',
   'CONVERT_BROKEN',
-] as const satisfies readonly Verdict[];
+  'SYSTEM_ERROR',
+] as const satisfies readonly FailureReason[];
 
 /** 运行时校验用：`RunVerdict` 的全部取值 */
 export const RUN_VERDICT_VALUES = [
@@ -162,13 +160,13 @@ export interface RunCase {
 /**
  * 「运行」接口返回体。
  *
- * 注意：后端**没有** `memory` 和 `compileError` 字段——曾经前端凭空声明了这两个，
- * 导致 `ProblemDetailPage` 读到的 `compileError` 永远是 `undefined`，
- * 于是「编译错误」面板只剩一句没有任何信息量的红字。
- * 编译错误文本在后端的 `stderr` 里。
+ * 后端将平台侧失败放在 `failureReason`，编译错误文本仍在 `stderr` 中；
+ * 两者都不再伪装成用户代码的 Verdict。
  */
 export interface RunResult {
-  verdict: RunVerdict;
+  verdict: RunVerdict | null;
+  /** 平台侧未完成运行时的原因；与 verdict 互斥 */
+  failureReason: FailureReason | null;
   /** 单输入调试模式的 stdout */
   stdout: string | null;
   /** 编译错误 / System.err 调试输出都在这里 */
@@ -202,10 +200,10 @@ export interface SubmissionVO {
   questionTitle: string | null;
   /** 排队中/判题中为 null */
   verdict: Verdict | null;
+  /** 平台侧没有产出判定时填写；与 verdict 互斥 */
+  failureReason: FailureReason | null;
   status: SubmissionPhase;
   timeMs: number | null;
-  /** 后端目前从不写入该列，恒为 null（见 docs/design-review §1.3） */
-  memory: number | null;
   createdAt: string | null;
   /** 仅详情接口返回 */
   code?: string | null;
