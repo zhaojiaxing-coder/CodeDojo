@@ -1,22 +1,15 @@
 package com.codedojo.judge.kafka;
 
-import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
-import com.codedojo.mapper.SubmissionMapper;
-import com.codedojo.model.entity.judge.Submission;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.context.event.EventListener;
-import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
-import java.util.List;
-import java.time.LocalDateTime;
-
 /**
- * 判题任务生产者：submit 后发布 {submissionId} 消息；启动时兜底重扫未完成的提交。
+ * 判题任务生产者：submit 后发布 {submissionId} 消息。
+ * 未完成提交的启动兜底与周期回收不在这里，统一由 {@code StuckSubmissionReaper} 负责。
  */
 @Slf4j
 @Component
@@ -25,13 +18,11 @@ public class JudgeProducer implements com.codedojo.judge.JudgeTaskDispatcher {
 
     private final KafkaTemplate<String, String> kafkaTemplate;
     private final ObjectMapper objectMapper;
-    private final SubmissionMapper submissionMapper;
 
     public JudgeProducer(KafkaTemplate<String, String> kafkaTemplate,
-                         ObjectMapper objectMapper, SubmissionMapper submissionMapper) {
+                         ObjectMapper objectMapper) {
         this.kafkaTemplate = kafkaTemplate;
         this.objectMapper = objectMapper;
-        this.submissionMapper = submissionMapper;
     }
 
     @Override
@@ -49,23 +40,8 @@ public class JudgeProducer implements com.codedojo.judge.JudgeTaskDispatcher {
     }
 
     /**
-     * 启动兜底：只把没有租约或租约已过期的 running 提交重置为 queued，
-     * 再统一重投 queued 消息。有效租约不会被滚动发布误抢，消费端再用 token 做最终保护。
+     * 启动兜底与周期回收已统一由 {@code StuckSubmissionReaper} 承担：以前 local 与 deploy
+     * 各写一份 requeuePending，逻辑会漂移，而且用实体做 UPDATE 时 worker_token/lease_until
+     * 在 MyBatis-Plus 默认字段策略下压根没被写回 NULL。
      */
-    @EventListener(ApplicationReadyEvent.class)
-    public void requeuePending() {
-        Submission reset = new Submission();
-        reset.setStatus(JudgeConstants.STATUS_QUEUED);
-        reset.setWorkerToken(null);
-        reset.setLeaseUntil(null);
-        submissionMapper.update(reset, new QueryWrapper<Submission>()
-                .eq("status", JudgeConstants.STATUS_RUNNING)
-                .and(w -> w.isNull("lease_until").or().le("lease_until", LocalDateTime.now())));
-        List<Submission> pending = submissionMapper.selectList(new QueryWrapper<Submission>()
-                .eq("status", JudgeConstants.STATUS_QUEUED));
-        if (!pending.isEmpty()) {
-            log.info("requeue pending submissions: {}", pending.size());
-            pending.forEach(s -> send(s.getId()));
-        }
-    }
 }
