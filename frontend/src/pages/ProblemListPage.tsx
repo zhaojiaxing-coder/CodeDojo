@@ -237,6 +237,11 @@ export default function ProblemListPage() {
       const q = await getRandomQuestion({
         status: isStatus(randomStatus) ? randomStatus : null,
       });
+      if (q == null) {
+        // 后端返回 null 是「这个筛选条件下没有题」，属于正常结果，不该冒成异常
+        push('当前筛选条件下没有题目，换个条件再试', 'error');
+        return;
+      }
       void navigate(`/questions/${q.slug}`);
     } catch (err) {
       push(err instanceof Error ? err.message : '抽取失败', 'error');

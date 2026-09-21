@@ -78,18 +78,24 @@ export interface RandomQuestionParams {
   status?: QuestionStatus | null;
 }
 
-/** 随机一题：GET /api/questions/random */
+/**
+ * 随机一题：GET /api/questions/random
+ *
+ * `null` 表示「当前筛选条件下没有候选题」——后端 tag 未命中与筛完无题两条路径都返回
+ * `data: null`，那是正常结果不是错误。声明成非空会让调用方直接 `q.slug` 抛 TypeError，
+ * 再被 catch 原样吐成英文提示。
+ */
 export function getRandomQuestion(
   params: RandomQuestionParams = {},
   signal?: AbortSignal,
-): Promise<QuestionDetail> {
+): Promise<QuestionDetail | null> {
   const qs = new URLSearchParams();
   if (params.difficulty != null)
     qs.set('difficulty', String(params.difficulty));
   if (params.tag) qs.set('tag', params.tag);
   if (params.status) qs.set('status', params.status);
   const query = qs.toString();
-  return apiFetch<QuestionDetail>(
+  return apiFetch<QuestionDetail | null>(
     `/questions/random${query ? `?${query}` : ''}`,
     { signal },
   );
