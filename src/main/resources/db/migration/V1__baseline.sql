@@ -15,7 +15,15 @@
 -- 已知的历史遗留（故意冻结，不在这里顺手改）：
 --   question.heat_boost       —— Java 侧无任何引用，删它是独立的一次改动
 --   convert_status            —— 取值混排中英（'pending' / 'ok' / '待修复'）
---   judge_case                —— 缺可见性列、审核轨迹与唯一约束
+--   judge_case                —— 缺唯一键：存量数据里 (question_id, input_text) 有重复，
+--                                加上去会让「dump → 重建 → 回灌」直接失败，得先清重复
+--
+-- 本轮新加、但**暂时没有消费方**的四列（不是遗漏，是刻意的：先备好结构，消费方下一轮做）：
+--   reference_solution.language —— 转换状态判定的唯一依据是参考解，而判定需要知道它是什么语言；
+--                                 写参考解的 Python 管线本轮冻结，所以这一列暂时没有生产者
+--   question.time_limit_ms      —— 题目级时限；判题现在用的是全局 judge.case-timeout-ms
+--   app_user.status             —— 账号状态；JwtAuthFilter 只回查 role，尚未据此封号
+--   judge_case.reviewed_by/at   —— 审核轨迹；目前只有 confidence 一个字段表达审核结果
 
 CREATE TABLE IF NOT EXISTS app_user (
     id BIGINT PRIMARY KEY AUTO_INCREMENT,
@@ -23,6 +31,9 @@ CREATE TABLE IF NOT EXISTS app_user (
     email VARCHAR(128),
     password_hash VARCHAR(255) NOT NULL,
     role VARCHAR(16) NOT NULL DEFAULT 'USER',
+    -- 账号状态。目前没有消费方：JwtAuthFilter 只回查 role，deleted/disabled 的账号仍会通过；
+    -- 要真正封号得让过滤器一并检查这一列。
+    status VARCHAR(16) NOT NULL DEFAULT 'ACTIVE',
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -38,7 +49,10 @@ CREATE TABLE IF NOT EXISTS question (
     input_format TEXT,
     output_format TEXT,
     main_template TEXT,
-    convert_status VARCHAR(16) DEFAULT 'pending'
+    convert_status VARCHAR(16) DEFAULT 'pending',
+    -- 题目级时限。目前没有消费方：判题用的是 judge.case-timeout-ms 那个全局值，
+    -- 所以「运行过得去、提交却 TLE」这类差异还没有按题治理。
+    time_limit_ms INT
 );
 
 CREATE TABLE IF NOT EXISTS tag (
@@ -62,6 +76,9 @@ CREATE TABLE IF NOT EXISTS judge_case (
     source VARCHAR(16) NOT NULL DEFAULT 'official',
     confidence VARCHAR(16) DEFAULT 'official',
     enabled TINYINT NOT NULL DEFAULT 1,
+    -- 审核轨迹：谁在什么时候把这条用例审过（confidence 变成 approved 的依据）
+    reviewed_by BIGINT,
+    reviewed_at DATETIME,
     INDEX idx_judge_case_question (question_id)
 );
 
@@ -69,6 +86,10 @@ CREATE TABLE IF NOT EXISTS reference_solution (
     id BIGINT PRIMARY KEY AUTO_INCREMENT,
     question_id BIGINT NOT NULL,
     kind VARCHAR(16) NOT NULL,
+    -- 参考解自身的语言。判定转换状态时要按它分派到对应的语言实现，
+    -- 此前无论什么语言都当 Java 跑（Python 参考解因此恒判失败）。
+    -- 注意：把参考解写进来的导入管线本轮冻结，所以这一列暂时没有生产者。
+    language VARCHAR(16),
     code TEXT,
     INDEX idx_ref_question (question_id)
 );
