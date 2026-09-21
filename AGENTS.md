@@ -53,7 +53,9 @@ check-surface                               # 改动面检查（也可只看 --s
 mysqldump -uroot --single-transaction --complete-insert \
   --ignore-table=codedojo.flyway_schema_history codedojo > /tmp/codedojo-data.sql
 # 2. 空库上跑 Flyway（不起 Docker：设了 CODEDOJO_* 时 TestDatabaseInitializer 会跳过容器）
-mysql -uroot -e "CREATE DATABASE codedojo_new"
+#    字符集必须显式 utf8mb4：MySQL 8.4 里 `CHARACTER SET utf8` 是 utf8mb3，中文会变乱码；
+#    灌数据时连接字符集同样要是 utf8mb4（src/test/resources/sql/seed-e2e.sql 自带 SET NAMES）
+mysql -uroot -e "CREATE DATABASE codedojo_new DEFAULT CHARACTER SET utf8mb4"
 CODEDOJO_DB_NAME=codedojo_new ./mvnw -B -ntp test -Dtest=SchemaMigrationTest
 # 3. 灌数据后换名而不是 DROP——换名可回退，DROP 不可
 mysql -uroot codedojo_new < /tmp/codedojo-data.sql
