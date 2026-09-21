@@ -179,8 +179,12 @@ export interface RunResult {
 /** 单条用例的判题明细（既用于 `results[]`，也用于 `failedCase`） */
 export interface SubmissionResultVO {
   judgeCaseId: number;
-  input: string;
-  expected: string;
+  /**
+   * `null` = 平台刻意不下发（隐藏用例的输入/期望属于泄题面）；
+   * `''` = 这条用例的输入本来就是空。两者不能塌缩成一个值。
+   */
+  input: string | null;
+  expected: string | null;
   verdict: Verdict;
   actualOutput: string;
   timeMs: number | null;

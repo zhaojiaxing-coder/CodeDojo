@@ -273,7 +273,11 @@ public class SubmissionServiceImpl implements SubmissionService {
             v.setActualOutput(r.getActualOutput());
             v.setTimeMs(r.getTimeMs());
             JudgeCase tc = caseMap.get(r.getJudgeCaseId());
-            if (tc != null) {
+            // 只有官方示例可以把输入与期望输出回给提交者。隐藏用例（共识/已审核）连同
+            // expected 一起下发等于泄题：判题遇到第一个非 AC 就退出，用户「改一处、提交一次」
+            // 就能一条不落地把整套隐藏数据拖出来。口径与 GET /api/questions/{slug}/judge-cases
+            // 对普通用户只给 publicCases 保持一致。
+            if (tc != null && JudgeCaseService.SOURCE_OFFICIAL.equals(tc.getSource())) {
                 v.setInput(tc.getInputText());
                 v.setExpected(tc.getExpectedOutput());
             }

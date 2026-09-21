@@ -13,6 +13,8 @@ import com.codedojo.mapper.SubmissionMapper;
 import com.codedojo.mapper.SubmissionResultMapper;
 import com.codedojo.model.dto.judge.SubmissionVO;
 import com.codedojo.model.entity.judge.Submission;
+import com.codedojo.model.entity.judge.SubmissionResult;
+import com.codedojo.model.entity.question.JudgeCase;
 import com.codedojo.model.entity.question.Question;
 import com.codedojo.service.judge.impl.SubmissionServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
@@ -53,6 +55,63 @@ class SubmissionServiceImplUnitTest {
         LanguageRegistry registry = new LanguageRegistry(List.of(new JavaLanguage()));
         service = new SubmissionServiceImpl(questionMapper, submissionMapper, submissionResultMapper,
                 judgeCaseMapper, judgeEngine, registry, judgeTaskDispatcher);
+    }
+
+    /**
+     * 隐藏用例（共识/已审核）的输入与期望输出不能下发给提交者本人：判题遇到第一个非 AC
+     * 就退出，于是「改一处、提交一次」就能把整套隐藏数据一条不落地拖出来。
+     * 口径与 GET /api/questions/{slug}/judge-cases 一致——那里普通用户也只看得到官方示例。
+     */
+    @Test
+    void hiddenCaseInputAndExpectedAreNotSentToTheOwner() {
+        Submission s = new Submission();
+        s.setId(7L);
+        s.setUserId(42L);
+        s.setQuestionId(1L);
+        s.setStatus("done");
+        when(submissionMapper.selectById(7L)).thenReturn(s);
+        Question q = new Question();
+        q.setId(1L);
+        q.setSlug("two-sum");
+        when(questionMapper.selectById(1L)).thenReturn(q);
+
+        SubmissionResult passed = new SubmissionResult();
+        passed.setJudgeCaseId(101L);
+        passed.setVerdict("AC");
+        SubmissionResult failed = new SubmissionResult();
+        failed.setJudgeCaseId(102L);
+        failed.setVerdict("WA");
+        failed.setActualOutput("107");
+        when(submissionResultMapper.selectList(any())).thenReturn(List.of(passed, failed));
+
+        JudgeCase officialCase = new JudgeCase();
+        officialCase.setId(101L);
+        officialCase.setInputText("1 2");
+        officialCase.setExpectedOutput("3");
+        officialCase.setSource("official");
+        JudgeCase hiddenCase = new JudgeCase();
+        hiddenCase.setId(102L);
+        hiddenCase.setInputText("9 99");
+        hiddenCase.setExpectedOutput("108");
+        hiddenCase.setSource("ai");
+        hiddenCase.setConfidence("consensus");
+        when(judgeCaseMapper.selectList(any())).thenReturn(List.of(officialCase, hiddenCase));
+
+        SubmissionVO vo = service.getSubmission(7L, 42L);
+
+        assertThat(vo.getResults()).hasSize(2);
+        assertThat(vo.getResults().get(0).getInput()).as("官方示例仍应可见")
+                .isEqualTo("1 2");
+        assertThat(vo.getResults().get(0).getExpected()).isEqualTo("3");
+
+        assertThat(vo.getResults().get(1).getInput())
+                .as("隐藏用例的输入不能下发给提交者").isNull();
+        assertThat(vo.getResults().get(1).getExpected())
+                .as("隐藏用例的期望输出不能下发给提交者").isNull();
+        // 但用户必须还能定位到自己错在哪：判定与实际输出照常给
+        assertThat(vo.getResults().get(1).getVerdict()).isEqualTo("WA");
+        assertThat(vo.getResults().get(1).getActualOutput()).isEqualTo("107");
+        assertThat(vo.getFailedCase()).isNotNull();
     }
 
     private void stubQuestion(String convertStatus) {

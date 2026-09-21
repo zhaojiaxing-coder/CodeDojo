@@ -48,6 +48,31 @@ describe('ResultPanel', () => {
     expect(screen.getByText(/0\/1 用例通过/)).toBeInTheDocument();
   });
 
+  it('隐藏用例失败时说明「不提供输入与期望」，而不是留一个没解释的空格', () => {
+    const data: ResultView = {
+      kind: 'submit',
+      verdict: 'WA',
+      timeMs: 39,
+      passedCount: 2,
+      totalCount: 3,
+      results: [],
+      failedCase: {
+        judgeCaseId: 99,
+        input: null,
+        expected: null,
+        verdict: 'WA',
+        actualOutput: '41',
+        timeMs: 39,
+      },
+      stderr: null,
+      compileError: null,
+    };
+    render(<ResultPanel data={data} onClose={() => {}} />);
+
+    expect(screen.getAllByText(/隐藏用例，不提供输入与期望输出/).length).toBe(2);
+    expect(screen.getByText('41')).toBeInTheDocument();
+  });
+
   it('× 点击触发 onClose', () => {
     const onClose = vi.fn();
     const data: ResultView = {

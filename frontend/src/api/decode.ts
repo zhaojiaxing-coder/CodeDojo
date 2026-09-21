@@ -147,8 +147,8 @@ export function decodeSubmissionResult(
   const o = requireRecord(raw, path);
   return {
     judgeCaseId: requireNumber(o.judgeCaseId, `${path}.judgeCaseId`),
-    input: optionalString(o.input) ?? '',
-    expected: optionalString(o.expected) ?? '',
+    input: optionalString(o.input) ?? null,
+    expected: optionalString(o.expected) ?? null,
     verdict: requireVerdict(o.verdict, `${path}.verdict`),
     actualOutput: optionalString(o.actualOutput) ?? '',
     timeMs: optionalNumber(o.timeMs, `${path}.timeMs`),

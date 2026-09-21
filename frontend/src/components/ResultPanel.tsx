@@ -56,19 +56,21 @@ function CaseGrid({
   expected,
   output,
 }: {
-  input?: string;
-  expected?: string;
+  input?: string | null;
+  expected?: string | null;
   output?: string;
 }) {
+  // null = 后端刻意不下发（隐藏用例）；空串 = 这条用例的输入本来就是空。两者不能都渲染成空白。
+  const hidden = '（隐藏用例，不提供输入与期望输出）';
   return (
     <div className="r-grid">
       <div className="kv">
         <label>输入</label>
-        <code>{input ?? ''}</code>
+        <code>{input ?? hidden}</code>
       </div>
       <div className="kv">
         <label>期望</label>
-        <code>{expected ?? ''}</code>
+        <code>{expected ?? hidden}</code>
       </div>
       <div className="kv">
         <label>你的输出</label>
