@@ -79,6 +79,23 @@ mysql -uroot -e "RENAME TABLE codedojo.x TO codedojo_new.x, ...; "   # 逐表换
    `frontend-review-*.md` 等被 `.gitignore` 排除）。它们不在仓库里，但依然是理解
    「这块为什么长这样」最直接的材料，改对应模块前值得先翻。
 
+## 已知的现状与风险（核实过，但刻意不动）
+
+- **鉴权实际是四套机制，不是三套**：`SecurityConfig` 的 matcher 只管「登录没登录」，
+  不管角色；角色判定只有 `SecurityUtil.requireAdmin()`（3 个管理端点）；
+  用例可见性靠一个布尔参数（1 个端点）；而**主力是按 userId 的归属过滤**（10+ 个端点，
+  分散在各 controller）。没有 `@PreAuthorize`，也没有任何角色 matcher。
+  收敛它是设计题（要决定「授权到底写在哪一层」），风险低但收益也低，别顺手改。
+- **同一个语言有 3 种拼法、5 处产生点**：库里 `submission.language` 存 `'Java'`、
+  `question_draft.language` 存 `'java'`，`JavaLanguage.name()` 是 `"Java"`，
+  `QuestionDraftServiceImpl` 归一化成小写，`LanguageRegistry` 用小写 key 解析，
+  前端 `lib/languages.ts` 混用。**当前没有实际 bug**（解析大小写无关、界面也不显示这个值），
+  但改「存的值」是数据迁移量级且会动 `/api/languages` 契约——要动就单独一轮。
+- **参考解是转换状态判定的唯一依据**（`main_template` 已退出对错判定，只是编辑器初值）。
+  而写参考解的 Python 管线冻结着，所以 `reference_solution` 目前是空表，
+  结合「证据不足拒写」，re-audit 在拿到参考解之前是安全空转：它不会写 convert_status。
+  这不是坏掉了，是刻意让它「宁可少不能多」。
+
 ## 仓库习惯
 
 - 提交信息：`<英文类型>: <中文描述>`，类型限
