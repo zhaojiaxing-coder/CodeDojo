@@ -1,19 +1,19 @@
 -- ============================================================================
--- V1 基线：迁移制之前由 db/schema.sql 创建的表结构（原样冻结）
+-- V1：表结构的唯一真相源（本项目只有一个迁移文件）
 -- ============================================================================
 --
--- 背景（见 docs/design-review-2026-09-10.md 第 9 节 / 11.5 节）：
--- 此前表结构由 spring.sql.init.mode=always 每次启动重跑 db/schema.sql 维护，脚本里用
--- information_schema 探测 + PREPARE/EXECUTE 做条件 DDL，还夹着全表回填与索引重建。
--- 结果是：没有版本表、失败不回滚、每次启动都尝试重放全部迁移，而且脚本已经不是任何
--- 真实库的忠实描述（例如 question.heat_boost 是手工 ALTER 加的，脚本里没有对应迁移）。
+-- 为什么只有一个版本：这个项目的数据库不做长期演进，结构变更的方式是**改这个文件 +
+-- 重建库**。所以历史上那些增量迁移（曾有的 V2 拆 verdict 三维度、V3 加 worker 租约）
+-- 已压平进下面的建表语句，不再单独留版本号——版本号只在「同一份 schema 要在多个长期
+-- 存在的库上逐级演进」时才有价值，那种场景这里不存在。
 --
--- 现在：本文件是「已经存在于所有环境」的表结构快照，对已有库由 Flyway 打基线跳过执行，
--- 对空库正常执行。此后任何结构变更都必须新增 V2、V3…，不允许再改这个文件。
+-- 代价（必须知道的部分）：Flyway 只会对**空库**执行本文件。任何已经建过表、又不在
+-- 本文件描述的结构上的库，都不受支持——所以 spring.flyway.baseline-on-migrate 是
+-- false：这类库上启动会**直接报错**，而不是静默跳过后建不起表。
+-- 改结构之后，每个环境都要重建（见 AGENTS.md「改表结构怎么做」）。
 --
--- 已知的历史遗留（留给后续迁移处理，不在基线里顺手改）：
---   question.heat_boost       —— Java 侧无任何引用
---   submission.memory         —— 从未被写入
+-- 已知的历史遗留（故意冻结，不在这里顺手改）：
+--   question.heat_boost       —— Java 侧无任何引用，删它是独立的一次改动
 --   convert_status            —— 取值混排中英（'pending' / 'ok' / '待修复'）
 --   judge_case                —— 缺可见性列、审核轨迹与唯一约束
 
@@ -73,6 +73,9 @@ CREATE TABLE IF NOT EXISTS reference_solution (
     INDEX idx_ref_question (question_id)
 );
 
+-- status / verdict / failure_reason 三者互斥的语义约定见 Submission 实体：
+-- status 只管生命周期（queued/running/done），verdict 只管用户代码的结果，
+-- failure_reason 只管平台侧没跑成的原因（正常判题时为 NULL）。
 CREATE TABLE IF NOT EXISTS submission (
     id BIGINT PRIMARY KEY AUTO_INCREMENT,
     user_id BIGINT NOT NULL,
@@ -81,17 +84,20 @@ CREATE TABLE IF NOT EXISTS submission (
     language VARCHAR(16) NOT NULL DEFAULT 'Java',
     status VARCHAR(16) NOT NULL DEFAULT 'queued',
     verdict VARCHAR(32),
+    failure_reason VARCHAR(32),
     time_ms BIGINT,
-    memory BIGINT,
     compile_error TEXT,
     passed_count INT,
     total_count INT,
+    worker_token VARCHAR(64),
+    lease_until DATETIME(3),
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     INDEX idx_submission_question (question_id),
     INDEX idx_submission_user (user_id),
     INDEX idx_submission_user_question (user_id, question_id),
     INDEX idx_submission_status (status),
-    INDEX idx_submission_verdict (verdict)
+    INDEX idx_submission_verdict (verdict),
+    INDEX idx_submission_lease (status, lease_until)
 );
 
 CREATE TABLE IF NOT EXISTS submission_result (

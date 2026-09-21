@@ -8,13 +8,12 @@ spring:
     username: root
     password: root
   flyway:
-    # 表结构由 db/migration 下的版本化迁移拥有（V1 是迁移制之前 schema.sql 的冻结快照）。
-    # 老库已经有表但没有迁移历史，第一次启动按 baseline-version 打一个基线、不重跑 V1；
-    # 空库（例如 Testcontainers 起的那个）则正常执行 V1 建全部表。
-    # 此后任何结构变更都必须新增 V2、V3…，不允许再改 V1。
-    baseline-on-migrate: true
-    baseline-version: 1
-    baseline-description: "迁移制之前由 db/schema.sql 创建的表结构"
+    # 表结构只有一个真相源：db/migration/V1__baseline.sql。本项目不做增量版本演进——
+    # 改结构的方式是改 V1 然后重建库（原因见该文件头注释；已建过表的老库不受支持）。
+    # baseline-on-migrate 必须是 false：只剩一个 V1 时，对非空老库打基线会让 Flyway 跳过
+    # V1（版本号不高于基线的迁移不执行），得到「启动成功但一张表都没有」的静默半坏状态。
+    # 关掉之后这类库直接报错，而不是骗过后面的启动检查。
+    baseline-on-migrate: false
     validate-on-migrate: true
 mybatis-plus:
   configuration:
