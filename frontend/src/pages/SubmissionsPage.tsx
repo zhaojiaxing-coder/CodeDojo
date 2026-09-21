@@ -2,6 +2,7 @@ import { useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { listAllSubmissions } from '../api/submissions';
 import { useResource } from '../hooks/useResource';
+import { formatDateTime } from '../lib/format';
 import { verdictLabel, verdictTone } from '../lib/verdict';
 
 export default function SubmissionsPage() {
@@ -57,7 +58,7 @@ export default function SubmissionsPage() {
               {s.timeMs != null ? `${s.timeMs} ms` : ''}
             </span>
             <span className="r-meta" style={{ marginLeft: 'auto' }}>
-              {s.createdAt}
+              {formatDateTime(s.createdAt)}
             </span>
           </div>
         ))

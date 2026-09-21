@@ -5,6 +5,8 @@ export interface CasePanelProps {
   collapsed: boolean;
   input: string;
   onInputChange: (value: string) => void;
+  /** 整面板收起后恢复展开；收起时空 div 会让鼠标用户没有恢复入口 */
+  onRestore: () => void;
 }
 
 /**
@@ -18,12 +20,24 @@ export default function CasePanel({
   collapsed,
   input,
   onInputChange,
+  onRestore,
 }: CasePanelProps) {
   const [open, setOpen] = useState(true);
   const bodyId = useId();
 
   if (collapsed) {
-    return <div className="tc-panel" style={{ height: 0 }} />;
+    // 收起时保留一个可点的恢复条：此前这里是个高度 0 的空 div，鼠标用户没有任何入口
+    return (
+      <button
+        type="button"
+        className="tc-head"
+        onClick={onRestore}
+        aria-label="展开测试用例面板"
+        style={{ display: 'block', width: '100%', height: 28 }}
+      >
+        测试用例（点击展开）
+      </button>
+    );
   }
 
   return (

@@ -58,6 +58,8 @@ export default function ProblemDetailPage() {
   );
   // 提交历史是非关键信息：拉不到就不显示，不该打挂整页
   const history = useResource(loadHistory, { fallback: [] });
+  /** 稳定别名：effect 依赖它可以精确表达「只在需要时重新拉历史」 */
+  const reloadHistory = history.reload;
 
   const judge = useJudge(slug);
   const favorite = useFavorite(question?.id ?? 0, question?.favorite ?? false, {
@@ -96,12 +98,14 @@ export default function ProblemDetailPage() {
       return;
     }
     handledSubmissionRef.current = submissionId;
+    // 左栏的提交历史此前从不刷新：交完看不到这次记录，得刷新页面才出现
+    reloadHistory();
     if (result.verdict === 'AC') {
       setStatus('solved');
     } else if (question?.status !== 'solved') {
       setStatus('tried');
     }
-  }, [phase, result, submissionId, question?.status, setStatus]);
+  }, [phase, result, submissionId, question?.status, setStatus, reloadHistory]);
 
   const runnable = question != null && question.convertStatus === CONVERT_OK;
 
@@ -278,6 +282,7 @@ export default function ProblemDetailPage() {
           collapsed={drag.collapsed}
           input={input}
           onInputChange={setInputOverride}
+          onRestore={drag.toggle}
         />
       </div>
     </div>

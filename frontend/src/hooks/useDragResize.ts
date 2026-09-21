@@ -31,7 +31,9 @@ export interface DragResizeState {
  *    没有键盘处理，键盘用户完全无法调整面板；
  * 2. `toggle` 有文档却从未接线，而 `CasePanel` 自己又维护了一份独立的 `open` 状态 ——
  *    于是「拖动收起」和「点击标题收起」是两套互不知晓的收起机制，状态会打架。
- *    现在收起状态只有这一处，`toggle` 由标题按钮调用。
+ *    现在整面板的收起状态只有这一处（`collapsed`），`toggle` 由分隔条的键盘
+ *    Enter/Space 调用（见 onSplitterKeyDown）；CasePanel 里那份 `open` 只管用例体的
+ *    展开/收起，不再与整面板收起打架。
  */
 export function useDragResize(
   containerRef: RefObject<HTMLElement | null>,

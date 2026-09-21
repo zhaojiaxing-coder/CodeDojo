@@ -50,7 +50,9 @@ describe('SubmissionsPage', () => {
       '/questions/longest-substring-without-repeating-characters',
     );
     expect(screen.getByText('39 ms')).toBeInTheDocument();
-    expect(screen.getByText('2026-09-10T13:36:50')).toBeInTheDocument();
+    // 此前这里断言的是后端原样返回的 ISO 串（2026-09-10T13:36:50），那是「时间没格式化」
+    // 这个缺陷被测试固化下来的样子；现在走已有的 formatDateTime
+    expect(screen.getByText('2026-09-10 13:36')).toBeInTheDocument();
     // fixture 里 memory 是 null（后端从不写这一列）：界面不该凭空显示 MB
     expect(screen.queryByText(/MB/)).not.toBeInTheDocument();
   });
