@@ -200,4 +200,26 @@ describe('useCodeWorkspace', () => {
     );
     expect(result.current.code).toBe('// 下一题的草稿');
   });
+
+  it('卸载时把未到期的编辑落盘（SPA 内切页不触发 pagehide）', async () => {
+    const { result, unmount } = render();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    await act(async () => {
+      result.current.setCode('// 刚敲的字，还没等到防抖');
+    });
+
+    mockSaveDraft.mockClear();
+    await act(async () => {
+      unmount();
+    });
+
+    expect(mockSaveDraft).toHaveBeenCalledWith(
+      SLUG,
+      '// 刚敲的字，还没等到防抖',
+      'java',
+      expect.anything(),
+    );
+  });
 });

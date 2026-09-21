@@ -223,6 +223,19 @@ export function useCodeWorkspace({
     return () => window.removeEventListener('pagehide', onPageHide);
   }, [persist]);
 
+  /**
+   * 组件卸载：SPA 内切页（顶栏是 NavLink）不会触发 pagehide，而防抖 effect 的 cleanup
+   * 只是 clearTimeout——没到期的编辑就这么没了。这里在卸载时补一次落盘。
+   *
+   * persist 内部对「内容没变」会直接返回，所以正常切页不会多出请求；真正会发出去的
+   * 只有「刚敲了字还没来得及等防抖到期」这一种情况。
+   */
+  useEffect(() => {
+    return () => {
+      void persist(true);
+    };
+  }, [persist]);
+
   const setCode = useCallback((value: string) => {
     codeRef.current = value;
     setCodeState(value);
