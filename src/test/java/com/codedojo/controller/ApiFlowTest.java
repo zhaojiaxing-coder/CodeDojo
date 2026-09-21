@@ -10,6 +10,7 @@ import com.codedojo.mapper.SubmissionMapper;
 import com.codedojo.mapper.SubmissionResultMapper;
 import com.codedojo.mapper.TagMapper;
 import com.codedojo.mapper.JudgeCaseMapper;
+import com.codedojo.mapper.ReferenceSolutionMapper;
 import com.codedojo.model.entity.auth.AppUser;
 import com.codedojo.model.entity.plan.Favorite;
 import com.codedojo.model.entity.question.Question;
@@ -19,6 +20,7 @@ import com.codedojo.model.entity.judge.Submission;
 import com.codedojo.model.entity.judge.SubmissionResult;
 import com.codedojo.model.entity.question.Tag;
 import com.codedojo.model.entity.question.JudgeCase;
+import com.codedojo.model.entity.question.ReferenceSolution;
 import com.codedojo.security.JwtUtil;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.AfterEach;
@@ -56,6 +58,8 @@ class ApiFlowTest {
 
     @Autowired
     private MockMvc mockMvc;
+    @Autowired
+    private ReferenceSolutionMapper referenceSolutionMapper;
     @Autowired
     private ObjectMapper objectMapper;
     @Autowired
@@ -126,12 +130,23 @@ class ApiFlowTest {
         tc.setConfidence("official");
         tc.setEnabled(1);
         judgeCaseMapper.insert(tc);
+
+        // re-audit 的转换状态判定只认参考解（起步模板不再参与），所以要验「apply 会不会写」
+        // 就必须真的放两条能通过官方用例的参考解
+        for (int i = 0; i < 2; i++) {
+            ReferenceSolution ref = new ReferenceSolution();
+            ref.setQuestionId(questionId);
+            ref.setKind("test");
+            ref.setCode(AC_CODE);
+            referenceSolutionMapper.insert(ref);
+        }
     }
 
     @AfterEach
     void cleanup() {
         if (questionId != null) {
             judgeCaseMapper.delete(new QueryWrapper<JudgeCase>().eq("question_id", questionId));
+            referenceSolutionMapper.delete(new QueryWrapper<ReferenceSolution>().eq("question_id", questionId));
             questionTagMapper.delete(new QueryWrapper<QuestionTag>().eq("question_id", questionId));
             favoriteMapper.delete(new QueryWrapper<Favorite>().eq("question_id", questionId));
             questionStatusMapper.delete(new QueryWrapper<QuestionStatus>().eq("question_id", questionId));

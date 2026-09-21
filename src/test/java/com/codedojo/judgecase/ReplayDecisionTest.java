@@ -1,23 +1,22 @@
 package com.codedojo.judgecase;
 
-import com.codedojo.model.enums.Verdict;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * 回放校验判定（纯函数，不依赖 Spring/MySQL/编译器）。
+ * 转换状态判定（纯函数，不依赖 Spring/MySQL/编译器）。
  *
- * <p>这组测试是 re-audit 改造的地基：此前「该不该算转换通过」写死在
- * {@code ReplayValidator.validate()} 里，只能连着数据库一起测。
+ * <p>判定依据**只有参考解**：起步模板是给编辑器用的空骨架，拿它当 oracle 会让几乎每道题
+ * 都判成「待修复」，而那是不可恢复的（判题拒绝非 ok 的题目，Java 侧又没有编辑题目的端点）。
  */
 class ReplayDecisionTest {
 
     @Test
-    @DisplayName("没有官方用例时不写 convert_status：既不判通过，也不锁死题目")
+    @DisplayName("没有官方用例 → 不写 convert_status：既不判通过，也不锁死题目")
     void noOfficialCasesLeavesStatusUntouched() {
-        ReplayDecision d = ReplayDecision.of(false, true, Verdict.AC);
+        ReplayDecision d = ReplayDecision.noOfficialCases();
 
         assertThat(d.converted()).isFalse();
         assertThat(d.convertStatus()).isNull();
@@ -25,43 +24,24 @@ class ReplayDecisionTest {
     }
 
     @Test
-    @DisplayName("缺起步模板 → 待修复")
-    void missingTemplateIsBroken() {
-        ReplayDecision d = ReplayDecision.of(true, false, Verdict.AC);
+    @DisplayName("参考解不足 2 条 → 不写 convert_status，理由里说清差多少")
+    void insufficientReferencesLeavesStatusUntouched() {
+        for (int anchored = 0; anchored < 2; anchored++) {
+            ReplayDecision d = ReplayDecision.noUsableOracle(anchored);
 
-        assertThat(d.converted()).isFalse();
-        assertThat(d.convertStatus()).isEqualTo(ReplayDecision.CONVERT_BROKEN);
-        assertThat(d.reason()).contains("起步模板");
-    }
-
-    @Test
-    @DisplayName("模板跑过全部官方用例 → ok")
-    void passingTemplateIsOk() {
-        ReplayDecision d = ReplayDecision.of(true, true, Verdict.AC);
-
-        assertThat(d.converted()).isTrue();
-        assertThat(d.convertStatus()).isEqualTo(ReplayDecision.CONVERT_OK);
-    }
-
-    @Test
-    @DisplayName("模板 WA / CE / TLE 都算转换失败")
-    void failingVerdictsAreBroken() {
-        for (Verdict v : new Verdict[]{Verdict.WA, Verdict.CE, Verdict.TLE, Verdict.RE, Verdict.MLE}) {
-            ReplayDecision d = ReplayDecision.of(true, true, v);
-
-            assertThat(d.converted()).as("verdict=%s", v).isFalse();
-            assertThat(d.convertStatus()).as("verdict=%s", v).isEqualTo(ReplayDecision.CONVERT_BROKEN);
-            assertThat(d.reason()).as("verdict=%s", v).contains(v.name());
+            assertThat(d.converted()).as("anchored=%s", anchored).isFalse();
+            assertThat(d.convertStatus()).as("anchored=%s", anchored).isNull();
+            assertThat(d.reason()).as("anchored=%s", anchored).contains("参考解");
         }
     }
 
     @Test
-    @DisplayName("判题没产出结果（verdict 为 null）绝不能被当成通过")
-    void missingVerdictIsNeverOk() {
-        ReplayDecision d = ReplayDecision.of(true, true, null);
+    @DisplayName("参考解齐了且都通过官方用例 → ok")
+    void enoughReferencesIsOk() {
+        ReplayDecision d = ReplayDecision.oraclePassed(3);
 
-        assertThat(d.converted()).isFalse();
-        assertThat(d.convertStatus()).isEqualTo(ReplayDecision.CONVERT_BROKEN);
-        assertThat(d.reason()).contains("未产出结果");
+        assertThat(d.converted()).isTrue();
+        assertThat(d.convertStatus()).isEqualTo(ReplayDecision.CONVERT_OK);
+        assertThat(d.reason()).contains("3 条参考解");
     }
 }

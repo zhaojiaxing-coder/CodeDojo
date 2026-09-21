@@ -4,7 +4,6 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.codedojo.judge.engine.JudgeEngine;
 import com.codedojo.judge.language.JavaLanguage;
 import com.codedojo.judge.model.CaseInput;
-import com.codedojo.judge.model.JudgeReport;
 import com.codedojo.judge.model.OutputNormalizer;
 import com.codedojo.judge.model.RunReport;
 import com.codedojo.mapper.JudgeCaseMapper;
@@ -51,11 +50,11 @@ public class ReAuditPlanner {
         List<JudgeCase> officials = casesWithSource(questionId, CaseSource.OFFICIAL);
         List<JudgeCase> aiCases = casesWithSource(questionId, CaseSource.AI);
 
-        ReplayDecision replay = replayDecision(question, officials);
-
         List<ReferenceSolution> refs = referenceSolutionMapper.selectList(
                 new QueryWrapper<ReferenceSolution>().eq("question_id", questionId));
         List<ReferenceSolution> anchored = anchor(refs, officials);
+
+        ReplayDecision replay = replayDecision(officials, anchored);
 
         List<String> blocked = new ArrayList<>();
         if (anchored.size() < 2) {
@@ -74,18 +73,22 @@ public class ReAuditPlanner {
                 replay.reason(), projections, anchored.size(), blocked);
     }
 
-    private ReplayDecision replayDecision(Question question, List<JudgeCase> officials) {
-        boolean hasOfficials = !officials.isEmpty();
-        String template = question.getMainTemplate();
-        boolean templatePresent = template != null && !template.isBlank();
-        if (!hasOfficials) {
+    /**
+     * 转换状态只由参考解决定，起步模板不参与。
+     *
+     * <p>起步模板（{@code question.main_template}）的真实内容是给编辑器用的空骨架，拿它当
+     * 正确性 oracle 等于用一个从未打算解出题目的程序去判题，结论必然是「跑不过」——而
+     * 「跑不过」会被写成 {@code 待修复}，判题随即拒绝该题，Java 侧又没有编辑题目的端点，
+     * 一次 apply 就不可恢复。锚定参考解（能通过全部官方用例的那批）才是可用的证据。
+     */
+    private ReplayDecision replayDecision(List<JudgeCase> officials, List<ReferenceSolution> anchored) {
+        if (officials.isEmpty()) {
             return ReplayDecision.noOfficialCases();
         }
-        if (!templatePresent) {
-            return ReplayDecision.missingTemplate();
+        if (anchored.size() < 2) {
+            return ReplayDecision.noUsableOracle(anchored.size());
         }
-        JudgeReport report = judgeEngine.judge(javaLanguage, template, inputsOf(officials));
-        return ReplayDecision.of(true, true, report.verdict());
+        return ReplayDecision.oraclePassed(anchored.size());
     }
 
     /** 参考解锚定：必须全部官方示例 AC；没有任何官方示例时全部视为锚定（沿用旧行为）。 */

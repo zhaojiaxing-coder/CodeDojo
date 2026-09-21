@@ -246,16 +246,32 @@ class ReAuditDryRunTest {
     }
 
     @Test
-    @DisplayName("起步模板跑不过官方用例 → 待修复（而不是静默可用）")
-    void brokenTemplateIsMarkedBroken() {
+    @DisplayName("起步模板不参与判定：模板是错代码，只要参考解齐了仍判 ok")
+    void brokenTemplateDoesNotDecideConvertStatus() {
+        Question q = newQuestion(SUM_WRONG, "ok");
+        insertOfficial(q.getId(), "1 2", "3");
+        insertRef(q.getId(), SUM_AC);
+        insertRef(q.getId(), SUM_AC);
+
+        ReAuditResult plan = judgeCaseService.reAudit(q.getSlug(), true);
+
+        assertThat(plan.isConvertOk()).isTrue();
+        assertThat(plan.getProjectedConvertStatus()).isEqualTo(ReplayDecision.CONVERT_OK);
+    }
+
+    @Test
+    @DisplayName("一条参考解都没有 → 不写 convert_status：起步模板再烂也不能把题锁死")
+    void noReferenceSolutionsLeavesConvertStatusUntouched() {
+        // 起步模板是一段错代码、官方用例也在，但没有任何参考解可用作判定依据
         Question q = newQuestion(SUM_WRONG, "ok");
         insertOfficial(q.getId(), "1 2", "3");
 
         ReAuditResult plan = judgeCaseService.reAudit(q.getSlug(), true);
 
+        assertThat(plan.getProjectedConvertStatus())
+                .as("没有参考解就没有判定依据，不得写 convert_status").isNull();
         assertThat(plan.isConvertOk()).isFalse();
-        assertThat(plan.getProjectedConvertStatus()).isEqualTo(ReplayDecision.CONVERT_BROKEN);
-        assertThat(plan.getConvertReason()).contains("官方用例");
+        assertThat(plan.getConvertReason()).contains("参考解");
     }
 
     @Test
