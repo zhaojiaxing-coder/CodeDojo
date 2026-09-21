@@ -17,10 +17,12 @@ import org.testcontainers.containers.MySQLContainer;
  *
  * <p><b>显式配置优先</b>：只要设置了 {@code CODEDOJO_TEST_DB_*} 或 {@code CODEDOJO_DB_*} 中
  * 任意一个环境变量，就完全跳过容器，交给配置文件/环境变量决定数据源。这样 CI 里挂一个
- * MySQL service、或本机想手动指定一个库时，都不会被容器悄悄顶掉。
+ * MySQL service、或本机想手动指定一个库时，都不会被容器悄悄顶掉。开发机没有容器运行时
+ * 时，{@code CODEDOJO_DB_NAME=codedojo_test ./mvnw test} 就是走这条分支跑起来的。
  *
- * <p>容器只在第一次需要数据库时启动，整个 JVM 内复用；表结构由应用自己创建
- * （{@code spring.sql.init.mode=always} + {@code classpath:db/schema.sql}）。
+ * <p>容器只在第一次需要数据库时启动，整个 JVM 内复用；表结构由 Flyway 拥有
+ * （{@code db/migration/V1__baseline.sql}——本项目只有这一个迁移文件，见该文件头注释），
+ * 不再靠每次启动重跑脚本。
  */
 public class TestDatabaseInitializer implements ApplicationContextInitializer<ConfigurableApplicationContext> {
 

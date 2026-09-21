@@ -1,0 +1,87 @@
+# CodeDojo 项目约定
+
+判断类的规矩（取舍要交代、交付带证据、测试标注断言来源）全部在全局 `~/.dsh/AGENTS.md` 里，
+不在这里重复。**本文件只放「换个项目就不成立」的事实**——这也是它应该很短的原因。
+
+## 出事就麻烦的地方
+
+完整清单（含机器可判定的 glob）在 **`.surface-rules`**——那同时是 `check-surface`
+在 commit 时读取的文件，一处维护、两个消费者，避免两份清单漂移。
+
+动这些路径之前先读它们对应的 `git log` 和相关 docs，不要猜。
+
+摘出三条最容易踩的：
+
+- `src/main/java/com/codedojo/judge/**` —— 执行用户提交的任意代码，改的是安全边界，
+  这里出错不是 bug 是漏洞
+- `src/main/java/com/codedojo/service/judge/**` —— 判题状态机 + Kafka 原子抢占 +
+  `requeuePending`，并发态的数据损坏**回退代码救不回来**
+- `src/main/resources/db/migration/**` —— **只有一个 `V1__baseline.sql`**，它是表结构的
+  唯一真相源。改它不会传播到任何已有的库，所以改完必须重建每个库（见下「改表结构怎么做」）；
+  漏重建的环境下次启动直接失败。故意冻结的历史遗留字段就写在该文件头部
+
+## 命令
+
+```bash
+./mvnw -B -ntp verify                       # 后端：编译 + 全部测试 + 打包
+pnpm -C frontend typecheck lint test build  # 前端
+check-surface                               # 改动面检查（也可只看 --staged）
+```
+
+后端集成测试默认由 **Testcontainers 起真实 MySQL**（`pom.xml` + 全局注册的
+`support/TestDatabaseInitializer`）。**设了 `CODEDOJO_DB_*` 或 `CODEDOJO_TEST_DB_URL`
+就跳过容器**，改用指定库——这也是本机没有容器运行时时唯一的跑法：
+`CODEDOJO_DB_NAME=codedojo_test ./mvnw -B -ntp test`。CI 走 service 容器 + `CODEDOJO_DB_PASSWORD`。
+
+两个本轮踩过的坑：
+
+- **改过 `db/migration/` 必须 `clean verify`。** Flyway 扫的是 classpath，`git rm` 掉源文件
+  不会让 `target/classes/db/migration/` 里的旧副本消失，实测会把已删除的 V2 重放一遍，
+  报 `Duplicate column name`，而汇总里只有一串 `ApplicationContext failure threshold exceeded`
+  的连带噪音，真异常埋在第一个 surefire 报告里。
+- **判断成败看退出码和第一个失败报告，别信 `| tail`。** 管道的退出码是 `tail` 的，
+  一次全红的 verify 会被你打印成绿的。
+
+## 改表结构怎么做
+
+改 `V1__baseline.sql`，然后**重建**库——已有库不会因为改了 V1 而自动跟上（Flyway 只对
+空库执行它，`baseline-on-migrate` 是 false 所以也打不了基线）。本机三步：
+
+```bash
+# 1. 导出：--complete-insert 必需（裸 INSERT ... VALUES 按列位置灌，新库列序与实库不同会错位）；
+#    flyway_schema_history 不导出，让新库自己生成
+mysqldump -uroot --single-transaction --complete-insert \
+  --ignore-table=codedojo.flyway_schema_history codedojo > /tmp/codedojo-data.sql
+# 2. 空库上跑 Flyway（不起 Docker：设了 CODEDOJO_* 时 TestDatabaseInitializer 会跳过容器）
+mysql -uroot -e "CREATE DATABASE codedojo_new"
+CODEDOJO_DB_NAME=codedojo_new ./mvnw -B -ntp test -Dtest=SchemaMigrationTest
+# 3. 灌数据后换名而不是 DROP——换名可回退，DROP 不可
+mysql -uroot codedojo_new < /tmp/codedojo-data.sql
+mysql -uroot -e "RENAME TABLE codedojo.x TO codedojo_new.x, ...; "   # 逐表换，留 codedojo 作回退
+```
+
+数据迁移逻辑（比如历史上 V2 把 `verdict` 里的平台侧原因挪到 `failure_reason` 那种
+`UPDATE`）**不能写进 V1**：V1 建表时表是空的，它只会在新库上原地空转，真正需要它的
+是已经建好的库——而那些库本项目不再支持，所以它随之消失。
+
+## 两个已经踩过的坑
+
+1. **`.githooks/pre-commit` 目前是死代码。** 本机 `~/.gitconfig` 设了
+   `core.hooksPath = ~/.git-hooks`，而仓库没有 `--local` 覆盖，`core.hooksPath` 生效时
+   `.git/hooks` 被完全忽略、仓库内配置又会整体覆盖全局值——两头不落地，所以那个钩子从没跑过。
+   它的注释里其实已经写了这个坑。
+   现状：前端那几项检查由 CI 兜着；全局钩子（改动面检查）在本仓库正常生效。
+   要启用仓库钩子，先想清楚要不要牺牲全局钩子，或者让仓库钩子显式转调
+   `/Users/zhao/.git-hooks/pre-commit`。
+2. **部分 `docs/*.md` 是本地文件**（`design-review-*.md`、`static-analysis-report-*.md`、
+   `frontend-review-*.md` 等被 `.gitignore` 排除）。它们不在仓库里，但依然是理解
+   「这块为什么长这样」最直接的材料，改对应模块前值得先翻。
+
+## 仓库习惯
+
+- 提交信息：`<英文类型>: <中文描述>`，类型限
+  `feat / fix / docs / style / refactor / perf / test / build / ci / chore / revert`
+  （由 `~/.git-hooks/commit-msg` 强制，`--no-verify` 可绕过）
+- 注释写「为什么」，不写「是什么」。这个仓库的注释密度是刻意维持的，别顺手精简掉
+- 用例可信模型：官方 + AI 共识 + 管理员审核三类才参与判题；AI 生成走
+  「暴力解与优化解输出一致才入库」——**宁可少，不能多**
