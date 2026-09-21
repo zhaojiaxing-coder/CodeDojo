@@ -1,8 +1,10 @@
 package com.codedojo.judge;
 
+import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.codedojo.judge.kafka.JudgeConstants;
 import com.codedojo.mapper.SubmissionMapper;
 import com.codedojo.model.entity.judge.Submission;
+import com.codedojo.model.enums.FailureReason;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
@@ -59,6 +61,7 @@ public class LocalJudgeTaskDispatcher implements JudgeTaskDispatcher {
             } catch (RuntimeException e) {
                 if (attempt == MAX_ATTEMPTS) {
                     log.error("local judge failed after retries: submissionId={}", submissionId, e);
+                    markSystemFailure(submissionId);
                     return;
                 }
                 try {
@@ -69,6 +72,27 @@ public class LocalJudgeTaskDispatcher implements JudgeTaskDispatcher {
                 }
             }
         }
+    }
+
+    /**
+     * 重试耗尽：结算成平台侧失败。
+     *
+     * <p>不这么做行会一直停在 queued，而 {@code StuckSubmissionReaper} 每 60 秒重投一次、
+     * 每一轮又失败三次——永不收敛，用户端只看到「排队中」。守卫
+     * {@code status='queued' AND worker_token IS NULL} 保证只结算确实无人持有的行，
+     * 不会覆盖别的 worker 正在判的任务。
+     *
+     * <p>必须用 {@code UpdateWrapper.set} 而不是实体：实体里的 null 会被 MyBatis-Plus
+     * 默认字段策略整列丢掉（本轮在真库上验证过这个坑）。
+     */
+    private void markSystemFailure(Long submissionId) {
+        submissionMapper.update(null, new UpdateWrapper<Submission>()
+                .eq("id", submissionId)
+                .eq("status", JudgeConstants.STATUS_QUEUED)
+                .isNull("worker_token")
+                .set("status", JudgeConstants.STATUS_DONE)
+                .set("verdict", null)
+                .set("failure_reason", FailureReason.SYSTEM_ERROR.name()));
     }
 
     @PreDestroy
