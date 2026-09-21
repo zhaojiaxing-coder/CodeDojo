@@ -6,9 +6,12 @@ import com.codedojo.judge.model.ExecutionFailureReason;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.IOException;
 import java.nio.file.Path;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 class ProcessExecutorTest {
     @TempDir
@@ -54,6 +57,93 @@ class ProcessExecutorTest {
         assertThat(r.isInfrastructureFailure()).isTrue();
         assertThat(r.getFailureReason()).isEqualTo(ExecutionFailureReason.PROCESS_START_FAILED);
         assertThat(r.getExitCode()).isEqualTo(-1);
+    }
+
+    /**
+     * 判题子进程执行的是用户提交的任意代码，绝不能继承判题 JVM 的环境——
+     * 那里头有数据库口令和 JWT 密钥，`env` 一条就全泄露了。
+     * 刻意保留的两条：PATH（找不到工具链所有语言都会退化成启动失败）与
+     * HOME（`go build` 没有 HOME/GOCACHE 会拒绝编译），且 HOME 必须落在本次的沙箱目录里。
+     */
+    @Test
+    void childProcessInheritsNoHostEnvironmentButKeepsPathAndSandboxHome() {
+        ExecutionResult r = executor.execute(new ExecutionRequest(
+                dir.toString(),
+                new String[]{"sh", "-c", "printf 'HOME=[%s]\\nUSER=[%s]\\nLOGNAME=[%s]\\n"
+                        + "JAVA_HOME=[%s]\\nGOCACHE=[%s]\\nDBPW=[%s]\\nJWT=[%s]\\nPATHLEN=%d\\n' "
+                        + "\"$HOME\" \"$USER\" \"$LOGNAME\" \"$JAVA_HOME\" \"$GOCACHE\" "
+                        + "\"$CODEDOJO_DB_PASSWORD\" \"$JWT_SECRET\" \"${#PATH}\""},
+                "", 5000, 1024 * 1024));
+
+        assertThat(r.getExitCode()).isZero();
+        assertThat(r.getStdout())
+                .as("用户代码不应看到宿主环境与任何凭据")
+                .contains("USER=[]")
+                .contains("LOGNAME=[]")
+                .contains("JAVA_HOME=[]")
+                .contains("GOCACHE=[]")
+                .contains("DBPW=[]")
+                .contains("JWT=[]");
+        assertThat(r.getStdout())
+                .as("HOME 必须指向本次判题目录，不能是宿主家目录")
+                .contains("HOME=[" + dir + "]")
+                .doesNotContain(System.getProperty("user.home"));
+        assertThat(r.getStdout())
+                .as("PATH 必须留着，否则所有语言都找不到解释器/编译器")
+                .doesNotContain("PATHLEN=0");
+    }
+
+    /**
+     * 用户代码 fork 出继承 stdout 的后台进程、自身正常退出：这是**用户**的正常行为，
+     * 不是平台故障。后台进程不关管道就取不到输出，早先会被误判成 PROCESS_IO_FAILED
+     * 触发整轮重投，一份 AC 代码因此变成基础设施错误。
+     */
+    @Test
+    void normalExitIsNotBrokenByBackgroundProcessHoldingThePipe() {
+        ExecutionResult r = executor.execute(new ExecutionRequest(
+                dir.toString(),
+                new String[]{"sh", "-c", "sleep 8 & echo done"},
+                "", 5000, 1024 * 1024));
+
+        assertThat(r.isInfrastructureFailure())
+                .as("后台进程占住管道不能被当成基础设施故障：%s", r.getStderr())
+                .isFalse();
+        assertThat(r.getExitCode()).isZero();
+        assertThat(r.getStdout().trim()).isEqualTo("done");
+    }
+
+    /**
+     * Go 判题以前实际上靠「继承了宿主 HOME」才能跑：环境清空后 `go build` 会因为
+     * 找不到编译缓存而直接拒绝编译（GOCACHE 与 HOME 都没定义）。Go 这条路径在仓库里
+     * 原本没有任何自动化覆盖，所以这个回归会静默发生 —— 这里钉住「沙箱环境本身就够编译」。
+     */
+    @Test
+    void compilesAndRunsGoWithSandboxEnvironmentOnly() throws Exception {
+        assumeTrue(goAvailable(), "本机没有 go 工具链，跳过");
+        java.nio.file.Files.writeString(dir.resolve("main.go"),
+                "package main\nimport \"fmt\"\nfunc main(){fmt.Println(\"hi\")}\n");
+
+        ExecutionResult build = executor.execute(new ExecutionRequest(
+                dir.toString(), new String[]{"go", "build", "-o", "main", "main.go"},
+                "", 120000, 1024 * 1024));
+        assertThat(build.getExitCode())
+                .as("沙箱环境必须能编译 Go，否则 Go 用户全部变成编译失败：%s", build.getStderr())
+                .isZero();
+
+        ExecutionResult run = executor.execute(new ExecutionRequest(
+                dir.toString(), new String[]{"./main"}, "", 10000, 1024 * 1024));
+        assertThat(run.getStdout().trim()).isEqualTo("hi");
+    }
+
+    private boolean goAvailable() {
+        try {
+            return new ProcessBuilder("go", "version").start().waitFor(10, TimeUnit.SECONDS);
+        } catch (IOException | InterruptedException e) {
+            if (e instanceof InterruptedException) {
+                Thread.currentThread().interrupt();
+            }
+            return false;
+        }
     }
 
     /**
