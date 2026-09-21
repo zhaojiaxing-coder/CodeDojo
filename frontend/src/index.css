@@ -239,7 +239,6 @@ button {
   color: #4b5563;
   padding: 2px 10px;
   border-radius: 16px;
-  cursor: pointer;
   white-space: nowrap;
 }
 .tag {
@@ -248,7 +247,12 @@ button {
   border: none;
   line-height: 1.6;
 }
-.tag:hover {
+/* 只有题面页的标签是按钮（点了按标签筛选）；列表里的标签是死 <span>，
+   给它 cursor/hover 等于告诉用户可以点，点了却没有任何反应。 */
+button.tag {
+  cursor: pointer;
+}
+button.tag:hover {
   background: #ecebe5;
 }
 
@@ -378,21 +382,6 @@ pre.example {
   border-bottom: 1px solid var(--border);
   font-size: 13px;
   flex-shrink: 0;
-}
-.lang {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  background: var(--surface-field);
-  border-radius: 6px;
-  padding: 5px 12px;
-  font-weight: 600;
-  cursor: pointer;
-}
-.lang::after {
-  content: '▾';
-  font-size: 10px;
-  color: var(--muted);
 }
 .lang-select {
   background: var(--surface-field);
@@ -620,10 +609,6 @@ pre.example {
   word-break: break-word;
   font-family: 'SF Mono', Menlo, monospace;
 }
-.r-empty {
-  color: var(--muted-faint);
-  font-size: 12px;
-}
 
 /* ============ 错误边界 ============ */
 .error-boundary {
@@ -772,13 +757,69 @@ pre.example {
   border-radius: 10px;
   overflow: hidden;
 }
-.p-head,
-.p-row {
-  display: grid;
-  grid-template-columns: 92px 1fr 72px 76px auto 92px;
-  gap: 12px;
-  align-items: center;
-  padding: 10px 18px;
+/* 这三张列表用原生表格：列宽由浏览器对整张表算一次。
+   它们原来是「表头 + 每行各一个 grid 容器」，共享同一串 grid-template-columns，
+   而容器各算各的轨道；第 5 列又是 auto，于是「fr = 总宽 − 固定列 − auto 列」
+   把每行标签的宽度差传导给了它左边的所有列——实测同一页六行的「难度」列 left
+   分别是 577/611/668/600/668/611，表头是 728，谁也对不上谁。
+   外层 .p-table 保持 div：overflow 与圆角对 display: table 不生效。 */
+.p-table > table {
+  width: 100%;
+  /* fixed：列宽由首行（thead）决定。auto 会让 .p-title 的省略号失效——
+     表格算法不会把列压到内容的 min-content 以下。 */
+  table-layout: fixed;
+}
+.p-table th,
+.p-table td {
+  /* content-box：让下面的宽度数字与旧 grid 轨道一一对应
+     （旧：92px 轨道 + 12px gap；新：92px 内容 + 左右各 6px 内边距） */
+  box-sizing: content-box;
+  padding: 10px 6px;
+  text-align: left;
+  vertical-align: middle;
+  font-weight: inherit; /* th 默认加粗居中，这里按普通单元格渲染 */
+  border-bottom: 1px solid #f1f0ea;
+}
+.p-table th:first-child,
+.p-table td:first-child {
+  padding-left: 18px;
+}
+.p-table th:last-child,
+.p-table td:last-child {
+  padding-right: 18px;
+}
+.p-table .p-head > th {
+  font-size: 12px;
+  color: var(--muted);
+  background: var(--surface-input);
+  border-bottom: 1px solid var(--border);
+}
+.p-row:last-child > td {
+  border-bottom: none;
+}
+.p-th-right {
+  text-align: right;
+}
+/* 列宽按**页面的列集**声明：状态/难度/操作三列在三个页面里同义，都是第 1/3/末列；
+   频次与标签只有 6 列页有——若把它们也写进共用规则，题单页的第 4 格（「移除」）
+   就会拿到 76px 的频次宽度，正是原来那个 bug 的同一类错误。 */
+.p-list-6col .p-head > :nth-child(1),
+.p-list-4col .p-head > :nth-child(1) {
+  width: 92px; /* 状态 */
+}
+.p-list-6col .p-head > :nth-child(3),
+.p-list-4col .p-head > :nth-child(3) {
+  width: 72px; /* 难度 */
+}
+.p-list-6col .p-head > :last-child,
+.p-list-4col .p-head > :last-child {
+  width: 92px; /* 操作 */
+}
+.p-list-6col .p-head > :nth-child(4) {
+  width: 76px; /* 频次 */
+}
+.p-list-6col .p-head > :nth-child(5) {
+  width: 240px; /* 标签：实测最宽一行需要 221px */
 }
 .p-actions {
   display: flex;
@@ -822,25 +863,11 @@ pre.example {
   opacity: 0.6;
   cursor: default;
 }
-.p-head {
-  font-size: 12px;
-  color: var(--muted);
-  border-bottom: 1px solid var(--border);
-  background: var(--surface-input);
-}
+/* 行本身不可点（每一格都是普通单元格，只有标题是链接），所以不给整行 cursor 与 hover：
+   那是假 affordance——看上去整行可点，点上去没有任何反应。
+   反馈落在真正可交互的链接上。 */
 .p-row {
   font-size: 13.5px;
-  border-bottom: 1px solid #f1f0ea;
-  cursor: pointer;
-  text-decoration: none;
-  color: inherit;
-  display: grid;
-}
-.p-row:last-child {
-  border-bottom: none;
-}
-.p-row:hover {
-  background: var(--surface-sunk);
 }
 .p-row .p-title {
   font-weight: 600;
@@ -849,8 +876,9 @@ pre.example {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.p-row:hover .p-title {
+.p-row .p-title-link:hover {
   color: var(--run);
+  text-decoration: underline;
 }
 .p-row .p-id {
   color: var(--muted);
@@ -1401,6 +1429,9 @@ pre.example {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+  /* 给绝对定位在右上角的「删除」让位（它现在是 <Link> 的兄弟，不在这行里），
+     否则长标题会钻到按钮下面 */
+  padding-right: 40px;
 }
 .list-card-head h3 {
   font-size: 15.5px;
@@ -1410,12 +1441,14 @@ pre.example {
   white-space: nowrap;
 }
 .list-delete {
+  position: absolute;
+  top: 15px;
+  right: 16px;
   background: none;
   border: none;
   color: var(--muted-faint);
   font-size: 12.5px;
   cursor: pointer;
-  flex-shrink: 0;
 }
 .list-delete:hover {
   color: var(--wrong);
@@ -1457,12 +1490,6 @@ pre.example {
 .list-remove:hover {
   color: var(--wrong);
   border-color: var(--wrong);
-}
-.list-item-row {
-  cursor: default;
-}
-.list-item-row:hover {
-  background: var(--surface-sunk);
 }
 
 /* 分隔条可用键盘聚焦：焦点必须可见，否则键盘用户不知道自己在哪 */
@@ -1559,17 +1586,28 @@ pre.example {
 
 /* 题库列表：窄屏隐藏「频次」和「标签」两列，保住状态/题号/难度/操作 */
 @media (max-width: 720px) {
-  .p-head,
-  .p-row {
-    grid-template-columns: 76px 1fr 72px auto;
-    gap: 8px;
-    padding: 10px 12px;
+  .p-table th,
+  .p-table td {
+    padding: 10px 4px;
   }
-  .p-head > :nth-child(4),
-  .p-head > :nth-child(5),
-  .p-row > :nth-child(4),
-  .p-row > :nth-child(5) {
+  .p-table th:first-child,
+  .p-table td:first-child {
+    padding-left: 12px;
+  }
+  .p-table th:last-child,
+  .p-table td:last-child {
+    padding-right: 12px;
+  }
+  /* 隐藏第 4 列起的中间列，但**永不隐藏最后一列**：题单页只有 4 列，它的第 4 格
+     就是「移除」，按位置写死 :nth-child(4) 会让这页的主操作在手机上消失。 */
+  .p-head > :nth-child(n + 4):not(:last-child),
+  .p-row > :nth-child(n + 4):not(:last-child) {
     display: none;
+  }
+  /* 首列与末列（三页都是「状态」和「操作」）收窄，难度保持桌面值 */
+  .p-table .p-head > :nth-child(1),
+  .p-table .p-head > :last-child {
+    width: 76px;
   }
   .plist-page,
   .simple-page,
@@ -1577,4 +1615,27 @@ pre.example {
     padding-left: 16px;
     padding-right: 16px;
   }
+}
+
+/* ============ 工具类 ============ */
+
+/* 只给读屏的内容。
+   三张表格最后一列是纯操作列（收藏/移除），之前写成空 <th scope="col" />，
+   读屏播报的是一个没有名字的表头。给它一个不出现在视觉里的名字。 */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* 题单卡片：删除按钮必须是 <Link> 的兄弟（<button> 嵌在 <a> 里是非法 HTML），
+   所以由外层壳负责定位，把按钮放回卡片右上角。 */
+.list-card-wrap {
+  position: relative;
 }

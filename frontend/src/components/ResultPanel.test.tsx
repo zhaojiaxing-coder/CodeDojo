@@ -281,7 +281,7 @@ describe('ResultPanel', () => {
       results: [],
       failedCase: null,
       stderr: null,
-      compileError: 'Main.java:3: error: \';\' expected',
+      compileError: "Main.java:3: error: ';' expected",
     };
     render(<ResultPanel data={data} onClose={() => {}} />);
 

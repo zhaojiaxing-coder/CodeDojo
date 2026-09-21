@@ -1,6 +1,7 @@
 import { useCallback } from 'react';
 import { getStats } from '../api/questions';
 import type { Stats } from '../api/types';
+import AsyncStateBlock from '../components/AsyncStateBlock';
 import { useResource } from '../hooks/useResource';
 
 function StatCard({
@@ -30,25 +31,24 @@ export default function StatsPage() {
   const loadStats = useCallback((signal: AbortSignal) => getStats(signal), []);
   const { state } = useResource(loadStats);
 
-  if (state.status === 'loading') return <div className="loading">加载中…</div>;
-  if (state.status === 'error') {
-    // 复用已有类名（index.css 不在本次改动范围）
-    return (
-      <div className="p-empty">
-        统计加载失败：{state.message}
-        <div className="pagination">
-          <button type="button" onClick={state.retry}>
-            重试
-          </button>
-        </div>
-      </div>
-    );
-  }
+  return (
+    <div className="simple-page stats-page">
+      <h1>统计</h1>
+      <AsyncStateBlock state={state} errorLabel="统计加载失败">
+        {(stats) =>
+          stats ? (
+            <StatsBody stats={stats} />
+          ) : (
+            // 后端若回 `data: null`（契约不符）仍要兜住，不白屏
+            <div className="p-empty">暂无统计</div>
+          )
+        }
+      </AsyncStateBlock>
+    </div>
+  );
+}
 
-  const stats: Stats | null = state.data;
-  // 后端若回 `data: null`（契约不符）仍要兜住，不白屏
-  if (!stats) return <div className="loading">暂无统计</div>;
-
+function StatsBody({ stats }: { stats: Stats }) {
   const byDiff = stats.solvedByDifficulty ?? {};
   const easy = byDiff['1'] ?? 0;
   const medium = byDiff['2'] ?? 0;
@@ -58,9 +58,7 @@ export default function StatsPage() {
   const maxCount = Math.max(1, ...days.map((d) => d.count));
 
   return (
-    <div className="simple-page stats-page">
-      <h1>统计</h1>
-
+    <>
       <div className="stat-grid">
         <StatCard label="已解决" value={stats.solved} tone="solved" />
         <StatCard label="尝试过" value={stats.tried} tone="tried" />
@@ -134,6 +132,6 @@ export default function StatsPage() {
           <span>多</span>
         </div>
       </section>
-    </div>
+    </>
   );
 }

@@ -56,4 +56,28 @@ describe('ListDetailPage', () => {
     expect(await screen.findByText('无重复字符的最长子串')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: '题单' })).toBeInTheDocument();
   });
+
+  it('只有 4 列：行是 <tr>、四格 td，且「移除」这一格没被当成频次列', async () => {
+    server.use(
+      http.get('*/api/lists', () => HttpResponse.error()),
+      http.get('*/api/lists/7/items', () =>
+        HttpResponse.json({ code: 0, data: items, message: 'ok' }),
+      ),
+    );
+
+    renderPage();
+
+    const title = await screen.findByRole('link', {
+      name: '无重复字符的最长子串',
+    });
+    const row = title.closest('.p-row');
+    expect(row?.tagName).toBe('TR');
+    // 这一页只有 4 格。它原来套着 6 列的 grid 模板，「移除」掉进了 76px 的频次列。
+    expect(row?.querySelectorAll('td')).toHaveLength(4);
+    const header = row?.closest('table')?.querySelector('.p-head');
+    expect(header?.children).toHaveLength(4);
+    // 「移除」落在行里最后一格，而不是原来那个 76px 的「频次」格
+    const removeButton = screen.getByRole('button', { name: '移除' });
+    expect(row?.children[3]?.contains(removeButton)).toBe(true);
+  });
 });

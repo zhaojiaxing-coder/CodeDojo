@@ -12,14 +12,6 @@ export function formatTimeMs(value: number | null | undefined): string | null {
   return value == null ? null : `${value} ms`;
 }
 
-/**
- * 内存；后端 `submission.memory` 列目前从不写入，恒为 null。
- * 与其显示 "null MB"，不如如实不显示。
- */
-export function formatMemory(value: number | null | undefined): string | null {
-  return value == null ? null : `${value} MB`;
-}
-
 /** 把若干可空片段拼成 `a · b · c`，自动丢掉空片段 */
 export function joinMeta(
   parts: Array<string | null | undefined>,

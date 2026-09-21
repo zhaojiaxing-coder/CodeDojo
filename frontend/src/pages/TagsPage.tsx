@@ -1,6 +1,7 @@
 import { useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { listTags } from '../api/questions';
+import AsyncStateBlock from '../components/AsyncStateBlock';
 import { useResource } from '../hooks/useResource';
 
 export default function TagsPage() {
@@ -19,38 +20,24 @@ export default function TagsPage() {
   return (
     <div className="simple-page">
       <h1>标签</h1>
-      {state.status === 'loading' ? (
-        <div className="p-empty">加载中…</div>
-      ) : state.status === 'error' ? (
-        // 复用已有类名（index.css 不在本次改动范围）：.pagination 只是给「重试」按钮
-        // 提供一个居中、带边框的行内容器
-        <div className="p-empty">
-          标签加载失败：{state.message}
-          <div className="pagination">
-            <button type="button" onClick={state.retry}>
-              重试
-            </button>
+      <AsyncStateBlock state={state} errorLabel="标签加载失败" empty="暂无标签">
+        {(tags) => (
+          <div className="tag-grid">
+            {tags.map((t) => (
+              <button
+                key={t.slug}
+                type="button"
+                className="tag-chip"
+                onClick={() =>
+                  navigate(`/questions?tag=${encodeURIComponent(t.slug)}`)
+                }
+              >
+                {t.name}
+              </button>
+            ))}
           </div>
-        </div>
-      ) : state.data.length === 0 ? (
-        // 只有请求**成功**且结果为空才是「暂无标签」
-        <div className="p-empty">暂无标签</div>
-      ) : (
-        <div className="tag-grid">
-          {state.data.map((t) => (
-            <button
-              key={t.slug}
-              type="button"
-              className="tag-chip"
-              onClick={() =>
-                navigate(`/questions?tag=${encodeURIComponent(t.slug)}`)
-              }
-            >
-              {t.name}
-            </button>
-          ))}
-        </div>
-      )}
+        )}
+      </AsyncStateBlock>
     </div>
   );
 }

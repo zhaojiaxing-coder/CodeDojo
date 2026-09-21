@@ -285,7 +285,11 @@ async function nonOfficialFlow(browser) {
   await setCode(page, WRONG_JAVA);
   await page.getByRole('button', { name: '提交' }).click();
   const verdict = await waitVerdict(page);
-  ok('拿到终态判定，且不是通过', verdict.length > 0 && verdict !== '通过', verdict);
+  ok(
+    '拿到终态判定，且不是通过',
+    verdict.length > 0 && verdict !== '通过',
+    verdict,
+  );
 
   const badge = page.locator('[data-testid="case-source-badge"]').first();
   ok(
@@ -369,7 +373,7 @@ async function offlineFlow(browser) {
 // ------------------------------------------------------------ 响应式
 
 async function responsiveFlow(browser) {
-  section('响应式：窄屏无横向溢出、两栏退化为上下');
+  section('响应式：窄屏无横向溢出、两栏退化为上下、列表列对齐');
   const viewports = [
     { name: 'desktop-1440', width: 1440, height: 900 },
     { name: 'tablet-900', width: 900, height: 900 },
@@ -387,6 +391,55 @@ async function responsiveFlow(browser) {
 
     const listOverflow = await page.evaluate(
       () => document.documentElement.scrollWidth - window.innerWidth,
+    );
+
+    // 列几何。这张列表过去是「表头 + 每行各一个 grid 容器」，列宽逐行漂移
+    // （实测「难度」列 left 分布在 577..728）；改成原生表格后列宽对整张表算一次，
+    // 表头与所有行的同列左边界必须一致。jsdom 不做布局、vitest 又是 css:false，
+    // 所以这条只能在真实浏览器里量，任何「渲染出来了」式断言都挡不住它回退。
+    // 必须在 openProblem 之前量——那之后就离开列表页了。
+    const cols = await page.evaluate(() => {
+      const head = [...document.querySelectorAll('.p-head > *')];
+      const rows = [...document.querySelectorAll('.p-row')];
+      return head.map((h, i) => {
+        const cells = [h, ...rows.map((r) => r.children[i])].filter(
+          (el) => el && el.getBoundingClientRect().width > 0,
+        );
+        const lefts = cells.map((el) =>
+          Math.round(el.getBoundingClientRect().left),
+        );
+        return {
+          col: i + 1,
+          cells: cells.length,
+          spread: Math.max(...lefts) - Math.min(...lefts),
+        };
+      });
+    });
+    const measured = cols.filter((c) => c.cells >= 3);
+    ok(
+      `${vp.name} 列对齐：表头与每行同列左边界一致（≤1px）`,
+      measured.length > 0 && measured.every((c) => c.spread <= 1),
+      JSON.stringify(cols),
+    );
+
+    const heights = await page.evaluate(() =>
+      [...document.querySelectorAll('.p-row')].map((r) =>
+        Math.round(r.getBoundingClientRect().height),
+      ),
+    );
+    ok(
+      `${vp.name} 行高一致（没有哪一行因标签换行被撑高）`,
+      heights.length > 0 && Math.max(...heights) - Math.min(...heights) <= 1,
+      `${Math.min(...heights)}~${Math.max(...heights)}px`,
+    );
+
+    const cellDisplay = await page.evaluate(
+      () => getComputedStyle(document.querySelector('.p-row > *')).display,
+    );
+    ok(
+      `${vp.name} 单元格是真的 table-cell`,
+      cellDisplay === 'table-cell',
+      cellDisplay,
     );
 
     await openProblem(page);

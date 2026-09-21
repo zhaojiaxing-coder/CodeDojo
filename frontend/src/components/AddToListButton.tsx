@@ -77,6 +77,9 @@ export default function AddToListButton({
         type="button"
         className={variant === 'icon' ? 'addlist-icon' : 'addlist-pill'}
         title="加入题单"
+        // 图标态的可见内容只有一个「＋」，读屏会把它当成按钮名。
+        // title 只作为描述，不参与可访问名计算。
+        aria-label={variant === 'icon' ? '加入题单' : undefined}
         onClick={(e) => {
           e.preventDefault();
           e.stopPropagation();

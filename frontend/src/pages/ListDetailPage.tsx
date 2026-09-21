@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { errorMessage, isAborted } from '../api/client';
 import { listItems, listLists, removeListItem } from '../api/lists';
 import type { ListItem } from '../api/types';
+import AsyncStateBlock from '../components/AsyncStateBlock';
 import DifficultyBadge from '../components/DifficultyBadge';
 import StatusBadge from '../components/StatusBadge';
 import { useResource } from '../hooks/useResource';
@@ -67,49 +68,59 @@ export default function ListDetailPage() {
       )}
 
       <div className="p-table">
-        <div className="p-head">
-          <span>状态</span>
-          <span>题目</span>
-          <span>难度</span>
-          <span />
-        </div>
-        {itemsResource.state.status === 'loading' ? (
-          <div className="p-empty">加载中…</div>
-        ) : itemsResource.state.status === 'error' ? (
-          // 复用已有类名（index.css 不在本次改动范围）
-          <div className="p-empty">
-            题单内容加载失败：{itemsResource.state.message}
-            <div className="pagination">
-              <button type="button" onClick={itemsResource.state.retry}>
-                重试
-              </button>
-            </div>
-          </div>
-        ) : items.length === 0 ? (
-          <div className="p-empty">题单里还没有题目</div>
-        ) : (
-          items.map((item) => (
-            <div key={item.questionId} className="p-row list-item-row">
-              <StatusBadge status={item.status} />
-              <Link className="p-title" to={`/questions/${item.slug}`}>
-                {item.title}
-              </Link>
-              <DifficultyBadge difficulty={item.difficulty} />
-              <span
-                className="p-actions"
-                style={{ justifyContent: 'flex-end' }}
-              >
-                <button
-                  type="button"
-                  className="list-remove"
-                  onClick={() => void handleRemove(item)}
-                >
-                  移除
-                </button>
-              </span>
-            </div>
-          ))
-        )}
+        <table className="p-list-4col" aria-label="题单内容">
+          <thead>
+            <tr className="p-head">
+              <th scope="col">状态</th>
+              <th scope="col">题目</th>
+              <th scope="col">难度</th>
+              <th scope="col">
+                <span className="sr-only">操作</span>
+              </th>
+            </tr>
+          </thead>
+          {items.length > 0 && (
+            <tbody>
+              {items.map((item) => (
+                <tr key={item.questionId} className="p-row">
+                  <td>
+                    <StatusBadge status={item.status} />
+                  </td>
+                  <td className="p-title">
+                    <Link
+                      className="p-title-link"
+                      to={`/questions/${item.slug}`}
+                    >
+                      {item.title}
+                    </Link>
+                  </td>
+                  <td>
+                    <DifficultyBadge difficulty={item.difficulty} />
+                  </td>
+                  <td>
+                    <span className="p-actions">
+                      <button
+                        type="button"
+                        className="list-remove"
+                        onClick={() => void handleRemove(item)}
+                      >
+                        移除
+                      </button>
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          )}
+        </table>
+
+        {/* 状态块在 <table> 之外：放进 <table> 里会被 HTML 解析器「寄养」出去 */}
+        <AsyncStateBlock
+          state={itemsResource.state}
+          errorLabel="题单内容加载失败"
+          empty="题单里还没有题目"
+          isEmpty={() => items.length === 0}
+        />
       </div>
     </div>
   );

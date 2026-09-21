@@ -51,10 +51,6 @@ export class ApiError extends Error {
   }
 }
 
-export function isUnauthorized(err: unknown): boolean {
-  return err instanceof ApiError && err.status === 401;
-}
-
 /** 资源不存在（题目/提交/题单被删或链接写错） */
 export function isNotFound(err: unknown): boolean {
   return err instanceof ApiError && err.status === 404;

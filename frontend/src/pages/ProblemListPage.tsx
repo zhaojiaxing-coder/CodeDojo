@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { getRandomQuestion, listQuestions, listTags } from '../api/questions';
 import type { QuestionStatus, QuestionSummary } from '../api/types';
 import AddToListButton from '../components/AddToListButton';
+import AsyncStateBlock from '../components/AsyncStateBlock';
 import DifficultyBadge from '../components/DifficultyBadge';
 import StatusBadge from '../components/StatusBadge';
 import StarButton from '../components/StarButton';
@@ -72,39 +73,48 @@ function ProblemRow({
   }, [favorite, question.id, onFavoriteChange]);
 
   return (
-    // 行本身不再是链接：原来整行是 <Link>，里面还嵌着 <StarButton> 和
-    // <AddToListButton> 两个 <button>——<button> 嵌进 <a> 是非法 HTML，
-    // 而且点收藏会被外层链接抢走导航。
-    <div className="p-row">
-      <StatusBadge status={question.status} />
-      <div className="p-title">
-        {/* 可导航区域只有标题，链接仍是 .p-row 网格里的第 2 列（CSS 未改） */}
+    // 行本身不是链接：整行当 <Link> 时里面还嵌着 <StarButton> 和 <AddToListButton>
+    // 两个 <button>——<button> 嵌进 <a> 是非法 HTML，而且点收藏会被外层链接抢走导航。
+    <tr className="p-row">
+      <td>
+        <StatusBadge status={question.status} />
+      </td>
+      <td className="p-title">
+        {/* 可导航区域只有标题 */}
         <Link className="p-title-link" to={`/questions/${question.slug}`}>
           <span className="p-id">
             {question.frontendId ? `${question.frontendId}.` : ''}
           </span>{' '}
           {question.title}
         </Link>
-      </div>
-      <DifficultyBadge difficulty={question.difficulty} />
-      <span className="freq">🔥 {question.frequency}</span>
-      <span className="p-tags">
-        {question.tags.slice(0, 3).map((t) => (
-          <span key={t} className="tag">
-            {t}
-          </span>
-        ))}
-      </span>
-      <span className="p-actions">
-        <StarButton
-          variant="icon"
-          favorited={favorite}
-          disabled={pending}
-          onToggle={() => void toggle()}
-        />
-        <AddToListButton variant="icon" questionId={question.id} />
-      </span>
-    </div>
+      </td>
+      <td>
+        <DifficultyBadge difficulty={question.difficulty} />
+      </td>
+      <td>
+        <span className="freq">🔥 {question.frequency}</span>
+      </td>
+      <td>
+        <span className="p-tags">
+          {question.tags.slice(0, 3).map((t) => (
+            <span key={t} className="tag">
+              {t}
+            </span>
+          ))}
+        </span>
+      </td>
+      <td>
+        <span className="p-actions">
+          <StarButton
+            variant="icon"
+            favorited={favorite}
+            disabled={pending}
+            onToggle={() => void toggle()}
+          />
+          <AddToListButton variant="icon" questionId={question.id} />
+        </span>
+      </td>
+    </tr>
   );
 }
 
@@ -348,40 +358,44 @@ export default function ProblemListPage() {
       )}
 
       <div className="p-table">
-        <div className="p-head">
-          <span>状态</span>
-          <span>题目</span>
-          <span>难度</span>
-          <span>频次</span>
-          {/* index.css 里没有可复用的右对齐类，保持原内联样式（本次不改 CSS） */}
-          <span style={{ textAlign: 'right' }}>标签</span>
-          <span />
-        </div>
+        <table className="p-list-6col" aria-label="题目列表">
+          <thead>
+            <tr className="p-head">
+              <th scope="col">状态</th>
+              <th scope="col">题目</th>
+              <th scope="col">难度</th>
+              <th scope="col">频次</th>
+              <th scope="col" className="p-th-right">
+                标签
+              </th>
+              <th scope="col">
+                <span className="sr-only">操作</span>
+              </th>
+            </tr>
+          </thead>
+          {rows.length > 0 && (
+            <tbody>
+              {rows.map((q) => (
+                <ProblemRow
+                  key={q.id}
+                  question={q}
+                  onFavoriteChange={handleFavoriteChange}
+                  onFavoriteError={handleFavoriteError}
+                />
+              ))}
+            </tbody>
+          )}
+        </table>
 
-        {questions.state.status === 'loading' ? (
-          <div className="p-empty">加载中…</div>
-        ) : questions.state.status === 'error' ? (
-          // 失败要看得见、能重试，而不是一个 4 秒就消失的 toast
-          <div className="p-empty">
-            题目列表加载失败：{questions.state.message}
-            <div className="pagination">
-              <button type="button" onClick={questions.state.retry}>
-                重试
-              </button>
-            </div>
-          </div>
-        ) : rows.length === 0 ? (
-          <div className="p-empty">没有匹配的题目</div>
-        ) : (
-          rows.map((q) => (
-            <ProblemRow
-              key={q.id}
-              question={q}
-              onFavoriteChange={handleFavoriteChange}
-              onFavoriteError={handleFavoriteError}
-            />
-          ))
-        )}
+        {/* 状态块必须是 <table> 的**兄弟**：把 <div> 放进 <table> 里，真实浏览器的
+            HTML 解析器会把它「寄养」到表格外面，而 jsdom 用 createElement 构造、
+            不会走解析器，于是单元测试会假绿。 */}
+        <AsyncStateBlock
+          state={questions.state}
+          errorLabel="题目列表加载失败"
+          empty="没有匹配的题目"
+          isEmpty={() => rows.length === 0}
+        />
       </div>
 
       {total > 0 && (

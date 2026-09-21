@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { errorMessage, isAborted } from '../api/client';
 import { createList, deleteList, listLists } from '../api/lists';
 import type { ProblemList } from '../api/types';
+import AsyncStateBlock from '../components/AsyncStateBlock';
 import { useResource } from '../hooks/useResource';
 import { useToast } from '../hooks/useToast';
 
@@ -74,56 +75,51 @@ export default function ListsPage() {
         </button>
       </form>
 
-      {state.status === 'loading' ? (
-        <div className="p-empty">加载中…</div>
-      ) : state.status === 'error' ? (
-        // 复用已有类名（index.css 不在本次改动范围）
-        <div className="p-empty">
-          题单加载失败：{state.message}
-          <div className="pagination">
-            <button type="button" onClick={state.retry}>
-              重试
-            </button>
-          </div>
-        </div>
-      ) : state.data.length === 0 ? (
-        <div className="p-empty">还没有题单，新建一个开始规划吧</div>
-      ) : (
-        <div className="list-grid">
-          {state.data.map((l) => (
-            <Link key={l.id} to={`/lists/${l.id}`} className="list-card">
-              <div className="list-card-head">
-                <h3>{l.name}</h3>
+      <AsyncStateBlock
+        state={state}
+        errorLabel="题单加载失败"
+        empty="还没有题单，新建一个开始规划吧"
+      >
+        {(lists) => (
+          <div className="list-grid">
+            {lists.map((l) => (
+              // 删除按钮必须是 <Link> 的兄弟而不是子节点：<button> 嵌在 <a> 里是非法 HTML，
+              // 点击/键盘行为都只能靠 preventDefault 兜（题库列表两轮前刚踩过同一个坑）。
+              // 外层壳做相对定位，把按钮绝对定位回卡片右上角，整卡可点的行为保持不变。
+              <div key={l.id} className="list-card-wrap">
+                <Link to={`/lists/${l.id}`} className="list-card">
+                  <div className="list-card-head">
+                    <h3>{l.name}</h3>
+                  </div>
+                  {l.description && (
+                    <p className="list-card-desc">{l.description}</p>
+                  )}
+                  <div className="list-progress">
+                    <div className="list-progress-bar">
+                      <div
+                        style={{ width: `${Math.min(100, l.donePct ?? 0)}%` }}
+                      />
+                    </div>
+                  </div>
+                  <div className="list-meta">
+                    <span>
+                      已完成 {l.solved}/{l.total}
+                    </span>
+                    <span>剩余 {l.daysRemaining} 天</span>
+                  </div>
+                </Link>
                 <button
                   type="button"
                   className="list-delete"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    void handleDelete(l);
-                  }}
+                  onClick={() => void handleDelete(l)}
                 >
                   删除
                 </button>
               </div>
-              {l.description && (
-                <p className="list-card-desc">{l.description}</p>
-              )}
-              <div className="list-progress">
-                <div className="list-progress-bar">
-                  <div style={{ width: `${Math.min(100, l.donePct ?? 0)}%` }} />
-                </div>
-              </div>
-              <div className="list-meta">
-                <span>
-                  已完成 {l.solved}/{l.total}
-                </span>
-                <span>剩余 {l.daysRemaining} 天</span>
-              </div>
-            </Link>
-          ))}
-        </div>
-      )}
+            ))}
+          </div>
+        )}
+      </AsyncStateBlock>
     </div>
   );
 }

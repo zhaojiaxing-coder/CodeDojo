@@ -68,6 +68,9 @@ describe('ProblemListPage', () => {
     // 断言限定在首行内：「中等」「未做」在筛选下拉里也有同名选项
     const firstRow = titleLink.closest('.p-row');
     expect(firstRow).not.toBeNull();
+    // 行是真表格行：列宽由浏览器对整张表算一次，不再每行各算各的
+    expect((firstRow as HTMLElement).tagName).toBe('TR');
+    expect((firstRow as HTMLElement).closest('table')).not.toBeNull();
     const row = within(firstRow as HTMLElement);
     expect(row.getByText('3.')).toBeInTheDocument();
     expect(row.getByText('中等')).toBeInTheDocument();
@@ -146,6 +149,33 @@ describe('ProblemListPage', () => {
     expect(await screen.findByText('没有匹配的题目')).toBeInTheDocument();
     expect(screen.queryByText(/题目列表加载失败/)).not.toBeInTheDocument();
     expect(screen.queryByText('加载中…')).not.toBeInTheDocument();
+  });
+
+  it('状态块与 <table> 是兄弟：<div> 放进 <table> 会被解析器寄养出去', async () => {
+    server.use(
+      http.get('*/api/questions', () =>
+        HttpResponse.json({
+          code: 0,
+          data: { records: [], total: 0, page: 1, size: 20 },
+          message: 'ok',
+        }),
+      ),
+      http.get('*/api/tags', () => HttpResponse.json(tagsFixture)),
+    );
+
+    renderPage();
+
+    const empty = await screen.findByText('没有匹配的题目');
+    // 真实浏览器的 HTML 解析器会把 <table> 里的 <div> 移到表格**前面**（foster
+    // parenting），而 jsdom 用 createElement 构造、不走解析器，所以这个坑单元测试
+    // 默认看不见——这条断言是唯一能挡住它的东西。
+    expect(empty.closest('table')).toBeNull();
+    expect(empty.closest('.p-table')).not.toBeNull();
+    // 表头照常渲染（它在 <table> 里，还有可访问名）
+    expect(screen.getByRole('table', { name: '题目列表' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('columnheader', { name: '难度' }),
+    ).toBeInTheDocument();
   });
 
   it('点收藏星标不会跳转：星标不在行链接里，路由也不变', async () => {

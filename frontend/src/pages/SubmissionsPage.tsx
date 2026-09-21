@@ -1,6 +1,7 @@
 import { useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { listAllSubmissions } from '../api/submissions';
+import AsyncStateBlock from '../components/AsyncStateBlock';
 import { useResource } from '../hooks/useResource';
 import { formatDateTime } from '../lib/format';
 import { verdictLabel, verdictTone } from '../lib/verdict';
@@ -22,47 +23,39 @@ export default function SubmissionsPage() {
   return (
     <div className="simple-page">
       <h1>提交记录</h1>
-      {state.status === 'loading' ? (
-        <div className="p-empty">加载中…</div>
-      ) : state.status === 'error' ? (
-        // 复用已有类名（index.css 不在本次改动范围）
-        <div className="p-empty">
-          提交记录加载失败：{state.message}
-          <div className="pagination">
-            <button type="button" onClick={state.retry}>
-              重试
-            </button>
-          </div>
-        </div>
-      ) : state.data.length === 0 ? (
-        <div className="p-empty">暂无提交记录，去题目页运行或提交代码吧</div>
-      ) : (
-        state.data.map((s) => (
-          <div key={s.id} className="sub-row">
-            {/* verdict 排队中为 null；verdictTone 会给它「未出结果」的中性色，而不是红色 */}
-            <span
-              className={`r-verdict ${verdictTone(s.verdict, s.status, s.failureReason)}`}
-              style={{ minWidth: 64 }}
-            >
-              {verdictLabel(s.verdict, s.failureReason)}
-            </span>
-            {/* 列表接口的 slug 可空：为空时不给死链（/questions/null），只显示标题 */}
-            {s.slug ? (
-              <Link className="sub-title" to={`/questions/${s.slug}`}>
-                {s.questionTitle}
-              </Link>
-            ) : (
-              <span className="sub-title">{s.questionTitle}</span>
-            )}
-            <span className="r-meta">
-              {s.timeMs != null ? `${s.timeMs} ms` : ''}
-            </span>
-            <span className="r-meta" style={{ marginLeft: 'auto' }}>
-              {formatDateTime(s.createdAt)}
-            </span>
-          </div>
-        ))
-      )}
+      <AsyncStateBlock
+        state={state}
+        errorLabel="提交记录加载失败"
+        empty="暂无提交记录，去题目页运行或提交代码吧"
+      >
+        {(subs) =>
+          subs.map((s) => (
+            <div key={s.id} className="sub-row">
+              {/* verdict 排队中为 null；verdictTone 会给它「未出结果」的中性色，而不是红色 */}
+              <span
+                className={`r-verdict ${verdictTone(s.verdict, s.status, s.failureReason)}`}
+                style={{ minWidth: 64 }}
+              >
+                {verdictLabel(s.verdict, s.failureReason)}
+              </span>
+              {/* 列表接口的 slug 可空：为空时不给死链（/questions/null），只显示标题 */}
+              {s.slug ? (
+                <Link className="sub-title" to={`/questions/${s.slug}`}>
+                  {s.questionTitle}
+                </Link>
+              ) : (
+                <span className="sub-title">{s.questionTitle}</span>
+              )}
+              <span className="r-meta">
+                {s.timeMs != null ? `${s.timeMs} ms` : ''}
+              </span>
+              <span className="r-meta" style={{ marginLeft: 'auto' }}>
+                {formatDateTime(s.createdAt)}
+              </span>
+            </div>
+          ))
+        }
+      </AsyncStateBlock>
     </div>
   );
 }

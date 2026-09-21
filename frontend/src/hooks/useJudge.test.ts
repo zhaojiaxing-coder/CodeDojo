@@ -299,7 +299,12 @@ describe('useJudge 换题重置', () => {
   it('resetKey 变化后不再保留上一题的判题结果', async () => {
     mockSubmit.mockResolvedValue(1);
     mockGet.mockResolvedValue(
-      submission({ status: 'done', verdict: 'AC', passedCount: 1, totalCount: 1 }),
+      submission({
+        status: 'done',
+        verdict: 'AC',
+        passedCount: 1,
+        totalCount: 1,
+      }),
     );
 
     const { result, rerender } = renderHook(({ key }) => useJudge(key), {
@@ -307,7 +312,11 @@ describe('useJudge 换题重置', () => {
     });
 
     await act(async () => {
-      await result.current.submit({ slug: 'two-sum', code: 'c', language: 'Java' });
+      await result.current.submit({
+        slug: 'two-sum',
+        code: 'c',
+        language: 'Java',
+      });
     });
     expect(result.current.state.phase).toBe('done');
     expect(result.current.state.result).not.toBeNull();
