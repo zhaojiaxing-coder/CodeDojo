@@ -21,6 +21,10 @@
  *   E2E_USER / E2E_PASS 默认 contract_probe / Probe#20260910
  *   E2E_SKIP_OFFLINE=1  跳过离线模式检查
  *   E2E_SKIP_RESPONSIVE=1 跳过响应式检查
+ *   E2E_NONOFFICIAL_SLUG  非官方用例场景的题目 slug；不设就跳过那一段。
+ *                         需要该题在库里**只有非官方用例**（本机可用
+ *                         convert-binary-search-tree-to-sorted-doubly-linked-list），
+ *                         否则第一个用例反而是官方示例，徽章断言不成立。
  */
 
 import { chromium } from 'playwright-core';
@@ -40,6 +44,15 @@ public class Main {
     }
 }`;
 const BROKEN_JAVA = 'public class Main { this is not java }';
+/** 编译得过但一定错：恒定输出 0，用来撞上第一个用例 */
+const WRONG_JAVA = `import java.util.*;
+public class Main {
+    public static void main(String[] args) {
+        Scanner sc = new Scanner(System.in);
+        if (sc.hasNextLine()) sc.nextLine();
+        System.out.println("0");
+    }
+}`;
 
 let failures = 0;
 let checks = 0;
@@ -197,11 +210,20 @@ async function mainFlow(browser) {
   const submitVerdict = await waitVerdict(page);
   ok('提交拿到终态判定', submitVerdict.length > 0, submitVerdict);
   const panel = await page.locator('.result').innerText();
-  ok('提交后显示用例通过数', /用例通过/.test(panel));
   ok(
-    '提交后显示用例总览条（后端 results[]）',
-    (await page.locator('[data-testid="case-strip"]').count()) > 0,
+    '提交后不再暴露用例条数（没有 N/M 用例通过）',
+    !/\d+\/\d+ 用例通过/.test(panel),
+    panel.replace(/\s+/g, ' ').slice(0, 60),
   );
+  ok(
+    '用例总览条已移除（它唯一的用处是暴露「平台准备了多少条用例」）',
+    (await page.locator('[data-testid="case-strip"]').count()) === 0,
+  );
+  if (submitVerdict === '通过') {
+    ok('全通过只给判定与耗时，不展示任何用例内容', !panel.includes('已通过'));
+  } else {
+    ok('未通过给通过率百分比', /已通过 \d+% 的用例/.test(panel));
+  }
 
   section('键盘无障碍');
   const splitter = page.locator('.splitter');
@@ -212,10 +234,14 @@ async function mainFlow(browser) {
   );
   await page.keyboard.press('Home');
   await page.waitForTimeout(200);
+  // 收起后整个 .tc-panel 被换成一条可点的恢复条（此前是高度 0 的空 div，
+  // 鼠标用户没有恢复入口）。所以这里断言的是「面板消失 + 恢复入口出现」，
+  // 不再是「面板高度为 0」。
   ok(
-    'Home 收起用例面板',
-    (await page.locator('.tc-panel').evaluate((el) => el.style.height)) ===
-      '0px',
+    'Home 收起用例面板，并留下恢复入口',
+    (await page.locator('.tc-panel').count()) === 0 &&
+      (await page.getByRole('button', { name: '展开测试用例面板' }).count()) ===
+        1,
   );
   await page.keyboard.press('Enter');
   await page.waitForTimeout(200);
@@ -240,6 +266,44 @@ async function mainFlow(browser) {
 async function runAndWait(page) {
   await page.getByRole('button', { name: '运行' }).click();
   return waitVerdict(page);
+}
+
+// ------------------------------------------ 非官方用例：内容下发 + 来源徽章
+
+/**
+ * 回归「非官方用例不再隐藏」：判题遇到第一个非 AC 就返回，所以只要交一个必错的程序，
+ * 撞上的那一条就是第一个用例。这一段要证明的是它的**输入与期望确实下发了**，
+ * 并且带出了来源徽章——旧实现这里会渲染成「（隐藏用例，不提供输入与期望输出）」。
+ */
+async function nonOfficialFlow(browser) {
+  const slug = process.env.E2E_NONOFFICIAL_SLUG;
+  section(`非官方用例：内容照常下发 + 来源徽章（${slug}）`);
+  const page = await browser.newPage();
+  await login(page);
+  await page.goto(`${BASE}/questions/${slug}`, { waitUntil: 'networkidle' });
+  await page.waitForSelector('.stmt h1', { timeout: 20000 });
+  await setCode(page, WRONG_JAVA);
+  await page.getByRole('button', { name: '提交' }).click();
+  const verdict = await waitVerdict(page);
+  ok('拿到终态判定，且不是通过', verdict.length > 0 && verdict !== '通过', verdict);
+
+  const badge = page.locator('[data-testid="case-source-badge"]').first();
+  ok(
+    '非官方用例打出来源徽章',
+    (await badge.count()) > 0,
+    await badge.innerText().catch(() => '（没有徽章）'),
+  );
+  const grid = await page
+    .locator('.r-case.fail .r-grid')
+    .first()
+    .innerText()
+    .catch(() => '');
+  ok(
+    '非官方用例的输入与期望随结果下发（没有占位符）',
+    grid.length > 0 && !grid.includes('—'),
+    grid.replace(/\s+/g, ' ').slice(0, 60),
+  );
+  await page.close();
 }
 
 // ---------------------------------------------------- 离线 / 内网可用性
@@ -372,6 +436,7 @@ try {
 
 try {
   await mainFlow(browser);
+  if (process.env.E2E_NONOFFICIAL_SLUG) await nonOfficialFlow(browser);
   if (process.env.E2E_SKIP_OFFLINE !== '1') await offlineFlow(browser);
   if (process.env.E2E_SKIP_RESPONSIVE !== '1') await responsiveFlow(browser);
 } finally {

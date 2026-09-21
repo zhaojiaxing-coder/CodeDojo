@@ -29,7 +29,10 @@ public class JudgeCaseController {
     }
 
     /**
-     * 普通用户只拿得到题目自带的官方示例；隐藏用例（consensus/approved）与审核字段仅管理员可见。
+     * 普通用户只拿得到题目自带的官方示例；非官方用例与审核字段仅管理员可见。
+     *
+     * <p>提交结果那边会更宽（内容全下发 + 来源徽章），两边口径不同是刻意的，
+     * 原因写在 {@code JudgeCaseServiceImpl#list}。
      */
     @GetMapping("/api/questions/{slug}/judge-cases")
     public Result<List<JudgeCaseVO>> list(@PathVariable String slug,

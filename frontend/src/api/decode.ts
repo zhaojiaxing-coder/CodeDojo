@@ -147,6 +147,9 @@ export function decodeSubmissionResult(
   const o = requireRecord(raw, path);
   return {
     judgeCaseId: requireNumber(o.judgeCaseId, `${path}.judgeCaseId`),
+    // 展示型字段：它只决定徽章文案，不是判别式的输入。按 `optionalString` 解码，
+    // 后端漏发或换了取值最多让徽章退化成「补充用例」，不会让整页提交详情解码失败。
+    source: optionalString(o.source),
     input: optionalString(o.input) ?? null,
     expected: optionalString(o.expected) ?? null,
     verdict: requireVerdict(o.verdict, `${path}.verdict`),

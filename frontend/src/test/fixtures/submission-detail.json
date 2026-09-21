@@ -15,6 +15,7 @@
     "results": [
       {
         "judgeCaseId": 87,
+        "source": "official",
         "input": "abcabcbb",
         "expected": "3",
         "verdict": "WA",
@@ -27,6 +28,7 @@
     "compileError": null,
     "failedCase": {
       "judgeCaseId": 87,
+      "source": "official",
       "input": "abcabcbb",
       "expected": "3",
       "verdict": "WA",

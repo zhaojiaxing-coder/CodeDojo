@@ -114,3 +114,18 @@ export function runVerdictLabel(v: RunVerdict | null | undefined): string {
   if (!v) return '运行中';
   return RUN_VERDICT_LABEL[v] ?? v;
 }
+
+/**
+ * 用例来源徽章的文案；`null` 表示「不打徽章」。
+ *
+ * 只有题目自带的官方示例不打徽章——它是用户在做题页就能看到的材料，不需要再标一次。
+ * 其余来源（AI 补充、人工审核）都打：用户有权知道这条用例不是题目自带的示例。
+ *
+ * 不认识的来源退化成通用的「补充用例」而不是不打徽章：前者说的是「它不是示例」（为真），
+ * 后者会被读成「它是示例」（可能为假）。
+ */
+export function caseSourceBadge(source: string | null): string | null {
+  if (source == null || source === 'official') return null;
+  if (source === 'ai') return 'AI 补充用例';
+  return '补充用例';
+}

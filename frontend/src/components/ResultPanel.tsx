@@ -1,6 +1,7 @@
 import type { SubmissionResultVO } from '../api/types';
 import type { ResultView } from '../lib/resultView';
 import {
+  caseSourceBadge,
   isRunAccepted,
   runVerdictLabel,
   verdictLabel,
@@ -14,6 +15,16 @@ import {
  * 原来的实现用「`cases` 是不是数组」当模式判别式，而 official 模式恒有 `cases`
  * （可能是空数组），于是编译错误时既走 CE 分支（需要 `compileError`，而 run 接口
  * 从不返回该字段）又把 stderr 区块关掉 —— 用户只看到一句没有信息量的红色「编译错误」。
+ *
+ * 提交（`submit`）的展示口径：
+ *
+ * - **通过**只给判定与耗时。全通过时 `results[]` 是完整的，渲染它等于让用户一次拿到
+ *   全部用例的输入与期望；而全通过没有调试价值。
+ * - **未通过**给通过率百分比 + **那一条**未通过用例的完整明细。判题遇到第一个非 AC 就
+ *   返回，所以最多只有一条失败明细。
+ * - 非官方用例（AI 补充 / 人工审核）的内容照常展示，只用一枚徽章标出来源：「隐藏用例」
+ *   这个产品概念已经不存在了。
+ * - 不再展示用例总览条与「N/M 用例通过」：它们唯一的用处是告诉用户平台准备了多少条用例。
  */
 
 export interface ResultPanelProps {
@@ -21,21 +32,37 @@ export interface ResultPanelProps {
   onClose: () => void;
 }
 
-/** 一次判题最多内联展开多少个未通过用例的明细，避免 50 个用例把面板刷屏 */
-const MAX_INLINE_CASES = 8;
+type SubmitView = Extract<ResultView, { kind: 'submit' }>;
 
 /**
- * 选出要展开明细的用例：只要未通过的，最多 `MAX_INLINE_CASES` 个。
+ * 通过率百分比；`null` 表示这一段不显示。
  *
- * 全通过时返回空数组（面板上方的总览条已经说明了结果）。
+ * 三种情况不给：
+ * - 通过（AC）：全通过没有调试价值，「已通过 100%」只是一句废话，所以通过态只留判定与耗时；
+ * - 编译失败（CE）：一条用例都没跑，`totalCount` 是题目用例总数（分母存在），算出来是 0%，
+ *   等于凭空指责用户，说明在编译错误原文里；
+ * - 分母为 0。
  */
-function shownCases(
-  results: SubmissionResultVO[],
-): Array<{ result: SubmissionResultVO; index: number }> {
-  return results
-    .map((result, index) => ({ result, index }))
-    .filter(({ result }) => result.verdict !== 'AC')
-    .slice(0, MAX_INLINE_CASES);
+function passPercent(data: SubmitView): number | null {
+  if (data.verdict === 'AC' || data.verdict === 'CE') return null;
+  if (data.totalCount <= 0) return null;
+  return Math.round((data.passedCount / data.totalCount) * 100);
+}
+
+/**
+ * 展开明细的那一条用例；都没有就返回 `null`（例如全通过）。
+ *
+ * `results[]` 里最多只有一条非 AC —— 判题遇到第一个非 AC 就返回，后面的用例根本没跑，
+ * 所以「最多展开 8 条未通过用例」那套兜底连同它的提示一起删掉了。
+ * `failedCase` 是列表接口形态的兼容回退（列表不返回 `results[]`）。
+ */
+function failingCase(
+  data: SubmitView,
+): { result: SubmissionResultVO; index: number | null } | null {
+  const index = data.results.findIndex((r) => r.verdict !== 'AC');
+  if (index >= 0) return { result: data.results[index], index };
+  if (data.failedCase) return { result: data.failedCase, index: null };
+  return null;
 }
 
 function CloseButton({ onClose }: { onClose: () => void }) {
@@ -60,17 +87,18 @@ function CaseGrid({
   expected?: string | null;
   output?: string;
 }) {
-  // null = 后端刻意不下发（隐藏用例）；空串 = 这条用例的输入本来就是空。两者不能都渲染成空白。
-  const hidden = '（隐藏用例，不提供输入与期望输出）';
+  // null = 这条明细指向的用例已被删除，输入与期望都查不到了。它与空串不同（空串是这条
+  // 用例本来就没有输入），因此要渲染成一个看得见的占位符，而不是留空白让人猜「平台没给」。
+  const missing = '—';
   return (
     <div className="r-grid">
       <div className="kv">
         <label>输入</label>
-        <code>{input ?? hidden}</code>
+        <code>{input ?? missing}</code>
       </div>
       <div className="kv">
         <label>期望</label>
-        <code>{expected ?? hidden}</code>
+        <code>{expected ?? missing}</code>
       </div>
       <div className="kv">
         <label>你的输出</label>
@@ -81,11 +109,11 @@ function CaseGrid({
 }
 
 function CompileError({ text }: { text: string }) {
+  // 头部判定已经写着「编译错误」，明细里不再重复一遍同名标签——这里要给的就是原文。
   return (
     <div className="r-case fail" data-testid="compile-error">
       <div className="r-grid">
         <div className="kv">
-          <label>编译错误</label>
           <code>{text}</code>
         </div>
       </div>
@@ -121,17 +149,21 @@ export default function ResultPanel({ data, onClose }: ResultPanelProps) {
     data.kind === 'run-single'
       ? runVerdictLabel(data.verdict)
       : verdictLabel(data.verdict);
+  const percent = data.kind === 'submit' ? passPercent(data) : null;
   const meta =
     data.kind === 'submit'
       ? [
-          data.totalCount > 0
-            ? `${data.passedCount}/${data.totalCount} 用例通过`
-            : '',
-          data.timeMs != null ? `运行时间 ${data.timeMs} ms` : '',
+          percent != null ? `已通过 ${percent}% 的用例` : '',
+          // 走同一个 >0 守卫：编译失败时一条用例都没跑，timeMs 落库是 0，
+          // 直接渲染会印出「运行时间 0 ms」——那是个从没发生过的测量。
+          data.timeMs != null ? timeMeta(data.timeMs) : '',
         ]
           .filter(Boolean)
           .join(' · ')
       : timeMeta(data.timeMs);
+
+  const failed = data.kind === 'submit' ? failingCase(data) : null;
+  const failBadge = failed ? caseSourceBadge(failed.result.source) : null;
 
   return (
     <div className="result" data-testid="result-panel">
@@ -168,64 +200,22 @@ export default function ResultPanel({ data, onClose }: ResultPanelProps) {
         <CaseGrid input={data.input} output={data.output} />
       )}
 
-      {data.kind === 'submit' && data.results.length > 0 && (
-        <>
-          {/* 全部用例的通过/失败总览：后端本来就返回 results[]，原来只用到了第一个失败用例 */}
-          <div className="r-case-strip" data-testid="case-strip">
-            {data.results.map((r, i) => (
-              <span
-                key={r.judgeCaseId ?? i}
-                className={`case-chip ${r.verdict === 'AC' ? 'ok' : 'bad'}`}
-                title={`用例 ${i + 1}：${verdictLabel(r.verdict)}`}
-              >
-                {i + 1} {r.verdict === 'AC' ? '✓' : '✗'}
-              </span>
-            ))}
-          </div>
-
-          <div className="r-cases">
-            {shownCases(data.results).map(({ result, index }) => (
-              <div key={result.judgeCaseId ?? index} className="r-case fail">
-                <span className="s bad">✗</span> 用例 {index + 1} 未通过
-                <CaseGrid
-                  input={result.input}
-                  expected={result.expected}
-                  output={result.actualOutput}
-                />
-              </div>
-            ))}
-          </div>
-
-          {data.results.length > MAX_INLINE_CASES &&
-            data.results.some((r) => r.verdict !== 'AC') && (
-              <div className="r-meta">
-                共 {data.results.length} 个用例，只展开前 {MAX_INLINE_CASES}{' '}
-                个未通过的明细
-              </div>
-            )}
-        </>
-      )}
-
-      {/* 兼容 results 为空的形态（列表接口 / 旧数据）：退回只展示首个失败用例 */}
-      {data.kind === 'submit' &&
-        data.results.length === 0 &&
-        data.failedCase && (
-          <div className="r-case fail">
-            <span className="s bad">✗</span> 用例未通过
-            <CaseGrid
-              input={data.failedCase.input}
-              expected={data.failedCase.expected}
-              output={data.failedCase.actualOutput}
-            />
-          </div>
-        )}
-
-      {data.kind === 'submit' && !data.failedCase && data.totalCount > 0 && (
-        <div className="r-case">
-          <span className={`s ${tone === 'ac' ? 'ok' : 'bad'}`}>
-            {tone === 'ac' ? '✓' : '✗'}
-          </span>{' '}
-          {data.passedCount}/{data.totalCount} 用例通过
+      {failed && (
+        <div className="r-case fail">
+          <span className="s bad">✗</span>{' '}
+          {failed.index != null
+            ? `用例 ${failed.index + 1} 未通过`
+            : '用例未通过'}
+          {failBadge && (
+            <span className="src-badge" data-testid="case-source-badge">
+              {failBadge}
+            </span>
+          )}
+          <CaseGrid
+            input={failed.result.input}
+            expected={failed.result.expected}
+            output={failed.result.actualOutput}
+          />
         </div>
       )}
 

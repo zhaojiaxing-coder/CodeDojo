@@ -180,7 +180,15 @@ export interface RunResult {
 export interface SubmissionResultVO {
   judgeCaseId: number;
   /**
-   * `null` = 平台刻意不下发（隐藏用例的输入/期望属于泄题面）；
+   * 用例来源，对应后端 `CaseSource`（`official` / `ai` / `manual`）。
+   *
+   * 只用来决定「要不要打一枚来源徽章」——非官方用例的内容照常下发，界面上不作隐藏。
+   * 声明成 `string` 而不是联合类型是刻意的：后端将来新增来源值时，宁可退化成一句
+   * 通用的「补充用例」徽章，也不要因为一个展示字段让整个提交详情解码失败。
+   */
+  source: string | null;
+  /**
+   * `null` = 这条明细指向的用例已被删除（来源与内容都查不到了）；
    * `''` = 这条用例的输入本来就是空。两者不能塌缩成一个值。
    */
   input: string | null;

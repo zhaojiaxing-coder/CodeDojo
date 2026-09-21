@@ -40,8 +40,12 @@ public class JudgeCaseServiceImpl implements JudgeCaseService {
     }
 
     /**
-     * 隐藏用例（consensus/approved）不能下发给普通用户，否则可以针对隐藏数据写特判；
-     * 管理员需要全量用于审核。
+     * 普通用户只看得到题目自带的官方示例，管理员看全量（含审核字段）。
+     *
+     * <p>这条口径**刻意**比提交结果更窄：提交结果里所有用例的内容都下发（只用一枚来源徽章
+     * 标出非官方用例），而这里只给官方示例。理由是「用例不是题目材料」——做题前把整套判题数据
+     * 一次列全，等于取消判题「遇到第一个非 AC 就返回」带来的天然节流；而结果面板下发的是
+     * 用户**已经撞上**的那一条，性质是判题反馈。两者不要为了「看起来一致」而合并。
      */
     @Override
     public List<JudgeCaseVO> list(String slug, boolean includeHidden) {

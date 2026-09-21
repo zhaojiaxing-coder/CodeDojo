@@ -58,12 +58,14 @@ class SubmissionServiceImplUnitTest {
     }
 
     /**
-     * 隐藏用例（共识/已审核）的输入与期望输出不能下发给提交者本人：判题遇到第一个非 AC
-     * 就退出，于是「改一处、提交一次」就能把整套隐藏数据一条不落地拖出来。
-     * 口径与 GET /api/questions/{slug}/judge-cases 一致——那里普通用户也只看得到官方示例。
+     * 非官方用例（AI 共识 / 人工审核）的内容照常下发给提交者，只多一个来源标记。
+     *
+     * <p>这条断言原来断言的是反面（「隐藏用例的输入不能下发」）。翻转它是一次**规则变更**，
+     * 不是放宽断言：非官方用例的内容现在必须原样出现，且 {@code source} 必须带出来——
+     * 前端靠它决定要不要打徽章，少一个字段界面就会把 AI 补充用例冒充成题目自带的示例。
      */
     @Test
-    void hiddenCaseInputAndExpectedAreNotSentToTheOwner() {
+    void nonOfficialCaseContentIsSentWithItsSource() {
         Submission s = new Submission();
         s.setId(7L);
         s.setUserId(42L);
@@ -89,29 +91,65 @@ class SubmissionServiceImplUnitTest {
         officialCase.setInputText("1 2");
         officialCase.setExpectedOutput("3");
         officialCase.setSource("official");
-        JudgeCase hiddenCase = new JudgeCase();
-        hiddenCase.setId(102L);
-        hiddenCase.setInputText("9 99");
-        hiddenCase.setExpectedOutput("108");
-        hiddenCase.setSource("ai");
-        hiddenCase.setConfidence("consensus");
-        when(judgeCaseMapper.selectList(any())).thenReturn(List.of(officialCase, hiddenCase));
+        JudgeCase aiCase = new JudgeCase();
+        aiCase.setId(102L);
+        aiCase.setInputText("9 99");
+        aiCase.setExpectedOutput("108");
+        aiCase.setSource("ai");
+        aiCase.setConfidence("consensus");
+        when(judgeCaseMapper.selectList(any())).thenReturn(List.of(officialCase, aiCase));
 
         SubmissionVO vo = service.getSubmission(7L, 42L);
 
         assertThat(vo.getResults()).hasSize(2);
-        assertThat(vo.getResults().get(0).getInput()).as("官方示例仍应可见")
-                .isEqualTo("1 2");
+        assertThat(vo.getResults().get(0).getSource()).isEqualTo("official");
+        assertThat(vo.getResults().get(0).getInput()).isEqualTo("1 2");
         assertThat(vo.getResults().get(0).getExpected()).isEqualTo("3");
 
+        assertThat(vo.getResults().get(1).getSource())
+                .as("非官方用例必须带出来源，前端靠它决定是否打徽章").isEqualTo("ai");
         assertThat(vo.getResults().get(1).getInput())
-                .as("隐藏用例的输入不能下发给提交者").isNull();
+                .as("非官方用例的输入现在照常下发").isEqualTo("9 99");
         assertThat(vo.getResults().get(1).getExpected())
-                .as("隐藏用例的期望输出不能下发给提交者").isNull();
-        // 但用户必须还能定位到自己错在哪：判定与实际输出照常给
+                .as("非官方用例的期望输出现在照常下发").isEqualTo("108");
         assertThat(vo.getResults().get(1).getVerdict()).isEqualTo("WA");
         assertThat(vo.getResults().get(1).getActualOutput()).isEqualTo("107");
         assertThat(vo.getFailedCase()).isNotNull();
+    }
+
+    /**
+     * 用例被删除后留下的历史明细：来源查不到，三个字段都留 null。
+     *
+     * <p>它与「这条用例的输入本身就是空串」是两件事——前者是标不出来源，后者是空输入。
+     * 前端按 null 渲染占位符，所以后端不能在这里塞空串。
+     */
+    @Test
+    void deletedCaseLeavesNullsInsteadOfEmptyStrings() {
+        Submission s = new Submission();
+        s.setId(8L);
+        s.setUserId(42L);
+        s.setQuestionId(1L);
+        s.setStatus("done");
+        when(submissionMapper.selectById(8L)).thenReturn(s);
+        Question q = new Question();
+        q.setId(1L);
+        q.setSlug("two-sum");
+        when(questionMapper.selectById(1L)).thenReturn(q);
+
+        SubmissionResult orphan = new SubmissionResult();
+        orphan.setJudgeCaseId(102L);
+        orphan.setVerdict("WA");
+        orphan.setActualOutput("107");
+        when(submissionResultMapper.selectList(any())).thenReturn(List.of(orphan));
+        when(judgeCaseMapper.selectList(any())).thenReturn(List.of());
+
+        SubmissionVO vo = service.getSubmission(8L, 42L);
+
+        assertThat(vo.getResults()).hasSize(1);
+        assertThat(vo.getResults().get(0).getSource()).isNull();
+        assertThat(vo.getResults().get(0).getInput()).isNull();
+        assertThat(vo.getResults().get(0).getExpected()).isNull();
+        assertThat(vo.getResults().get(0).getActualOutput()).isEqualTo("107");
     }
 
     private void stubQuestion(String convertStatus) {

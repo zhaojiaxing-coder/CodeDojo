@@ -586,31 +586,16 @@ pre.example {
   word-break: break-word;
   line-height: 1.5;
 }
-/* 全部用例的通过/失败总览（一次判题几十个用例时比逐条展开更可读） */
-.r-case-strip {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 8px 0;
-}
-.case-chip {
-  font-size: 11.5px;
-  font-weight: 600;
-  padding: 2px 8px;
-  border-radius: 999px;
+/* 用例来源徽章：只出现在非官方用例上，中性灰——它标的是来源，不是对错 */
+.src-badge {
+  display: inline-block;
+  font-size: 11px;
+  padding: 1px 7px;
+  border-radius: 10px;
+  margin-left: 6px;
+  background: var(--surface-chip);
+  color: #6b6b62;
   border: 1px solid var(--border);
-  background: var(--panel);
-  font-variant-numeric: tabular-nums;
-}
-.case-chip.ok {
-  color: var(--accepted);
-  border-color: #bfe6ca;
-  background: #f2fbf5;
-}
-.case-chip.bad {
-  color: var(--wrong);
-  border-color: #ffd3d3;
-  background: #fff6f5;
 }
 
 .r-console {

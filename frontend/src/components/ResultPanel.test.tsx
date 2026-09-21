@@ -31,6 +31,7 @@ describe('ResultPanel', () => {
       results: [],
       failedCase: {
         judgeCaseId: 87,
+        source: 'official',
         input: 'dvdf',
         expected: '3',
         verdict: 'WA',
@@ -45,10 +46,45 @@ describe('ResultPanel', () => {
     expect(screen.getByText('解答错误').className).toContain('wa');
     expect(screen.getByText('dvdf')).toBeInTheDocument();
     expect(screen.getByText('2')).toBeInTheDocument();
-    expect(screen.getByText(/0\/1 用例通过/)).toBeInTheDocument();
+    expect(screen.getByText(/已通过 0% 的用例/)).toBeInTheDocument();
+    // 官方示例不打徽章：它本来就是做题页上给用户看的材料
+    expect(screen.queryByTestId('case-source-badge')).not.toBeInTheDocument();
   });
 
-  it('隐藏用例失败时说明「不提供输入与期望」，而不是留一个没解释的空格', () => {
+  it('非官方用例的输入与期望照常展示，只多一枚来源徽章', () => {
+    const data: ResultView = {
+      kind: 'submit',
+      verdict: 'WA',
+      timeMs: 39,
+      passedCount: 0,
+      totalCount: 1,
+      results: [
+        {
+          judgeCaseId: 99,
+          source: 'ai',
+          input: '9 99',
+          expected: '108',
+          verdict: 'WA',
+          actualOutput: '107',
+          timeMs: 39,
+        },
+      ],
+      failedCase: null,
+      stderr: null,
+      compileError: null,
+    };
+    render(<ResultPanel data={data} onClose={() => {}} />);
+
+    // 规则变更前这里是「（隐藏用例，不提供输入与期望输出）」，现在内容必须原样出现
+    expect(screen.getByText('9 99')).toBeInTheDocument();
+    expect(screen.getByText('108')).toBeInTheDocument();
+    expect(screen.getByText('107')).toBeInTheDocument();
+    expect(screen.getByTestId('case-source-badge')).toHaveTextContent(
+      'AI 补充用例',
+    );
+  });
+
+  it('用例已被删除时渲染占位符，而不是伪装成空输入', () => {
     const data: ResultView = {
       kind: 'submit',
       verdict: 'WA',
@@ -58,6 +94,7 @@ describe('ResultPanel', () => {
       results: [],
       failedCase: {
         judgeCaseId: 99,
+        source: null,
         input: null,
         expected: null,
         verdict: 'WA',
@@ -69,8 +106,10 @@ describe('ResultPanel', () => {
     };
     render(<ResultPanel data={data} onClose={() => {}} />);
 
-    expect(screen.getAllByText(/隐藏用例，不提供输入与期望输出/).length).toBe(2);
+    expect(screen.getAllByText('—')).toHaveLength(2);
     expect(screen.getByText('41')).toBeInTheDocument();
+    // 来源查不到就不打徽章，不能猜成「官方示例」
+    expect(screen.queryByTestId('case-source-badge')).not.toBeInTheDocument();
   });
 
   it('× 点击触发 onClose', () => {
@@ -151,7 +190,7 @@ describe('ResultPanel', () => {
     expect(screen.getByText('平台异常')).toBeInTheDocument();
     expect(screen.getByText(/已停止轮询/)).toBeInTheDocument();
   });
-  it('提交结果展示全部用例的通过/失败总览（后端已返回 results[]）', () => {
+  it('未通过时只展开那一条失败用例，已通过的不展开', () => {
     const data: ResultView = {
       kind: 'submit',
       verdict: 'WA',
@@ -161,6 +200,7 @@ describe('ResultPanel', () => {
       results: [
         {
           judgeCaseId: 1,
+          source: 'official',
           input: 'a',
           expected: '1',
           verdict: 'AC',
@@ -169,6 +209,7 @@ describe('ResultPanel', () => {
         },
         {
           judgeCaseId: 2,
+          source: 'official',
           input: 'b',
           expected: '2',
           verdict: 'AC',
@@ -177,19 +218,12 @@ describe('ResultPanel', () => {
         },
         {
           judgeCaseId: 3,
+          source: 'official',
           input: 'cc',
           expected: '3',
           verdict: 'WA',
           actualOutput: '9',
           timeMs: 4,
-        },
-        {
-          judgeCaseId: 4,
-          input: 'ddd',
-          expected: '4',
-          verdict: 'RE',
-          actualOutput: '',
-          timeMs: 5,
         },
       ],
       failedCase: null,
@@ -198,43 +232,68 @@ describe('ResultPanel', () => {
     };
     render(<ResultPanel data={data} onClose={() => {}} />);
 
-    const strip = screen.getByTestId('case-strip');
-    expect(strip.children).toHaveLength(4);
-    expect(strip.textContent).toContain('1 ✓');
-    expect(strip.textContent).toContain('3 ✗');
-    // 未通过的用例展开明细
     expect(screen.getByText('用例 3 未通过')).toBeInTheDocument();
-    expect(screen.getByText('用例 4 未通过')).toBeInTheDocument();
-    // 通过的不展开
-    expect(screen.queryByText('用例 1 未通过')).not.toBeInTheDocument();
     expect(screen.getByText('cc')).toBeInTheDocument();
+    // 已通过的用例不展开明细，也不再有用例总览条（它只用来暴露「平台准备了多少条用例」）
+    expect(screen.queryByText('用例 1 未通过')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('case-strip')).not.toBeInTheDocument();
+    expect(screen.getByText(/已通过 50% 的用例/)).toBeInTheDocument();
+    expect(screen.queryByText(/用例通过/)).not.toBeInTheDocument();
   });
 
-  it('用例很多时只展开前 8 个未通过的并说明', () => {
-    const results = Array.from({ length: 12 }, (_, i) => ({
-      judgeCaseId: i + 1,
-      input: `in${i}`,
-      expected: 'x',
-      verdict: 'WA' as const,
-      actualOutput: 'y',
-      timeMs: 1,
-    }));
+  it('全通过只给判定与耗时，不展示任何用例内容', () => {
     const data: ResultView = {
       kind: 'submit',
-      verdict: 'WA',
-      timeMs: 40,
-      passedCount: 0,
-      totalCount: 12,
-      results,
+      verdict: 'AC',
+      timeMs: 34,
+      passedCount: 3,
+      totalCount: 3,
+      results: ['a', 'b', 'c'].map((input, i) => ({
+        judgeCaseId: i + 1,
+        source: 'official',
+        input,
+        expected: '1',
+        verdict: 'AC' as const,
+        actualOutput: '1',
+        timeMs: 3,
+      })),
       failedCase: null,
       stderr: null,
       compileError: null,
     };
     render(<ResultPanel data={data} onClose={() => {}} />);
 
-    expect(screen.getByTestId('case-strip').children).toHaveLength(12);
-    expect(screen.getByText('用例 8 未通过')).toBeInTheDocument();
-    expect(screen.queryByText('用例 9 未通过')).not.toBeInTheDocument();
-    expect(screen.getByText(/只展开前 8 个未通过的明细/)).toBeInTheDocument();
+    expect(screen.getByText('通过')).toBeInTheDocument();
+    expect(screen.getByText('运行时间 34 ms')).toBeInTheDocument();
+    // 全通过时 results[] 是完整的：渲染它等于一次交出全部用例的输入与期望
+    expect(screen.queryByText('a')).not.toBeInTheDocument();
+    expect(screen.queryByText('用例 1')).not.toBeInTheDocument();
+    expect(screen.queryByText(/已通过/)).not.toBeInTheDocument();
+  });
+
+  it('编译失败不给百分比（一条用例都没跑，算出来是 0% 等于凭空指责）', () => {
+    const data: ResultView = {
+      kind: 'submit',
+      verdict: 'CE',
+      timeMs: null,
+      passedCount: 0,
+      totalCount: 5,
+      results: [],
+      failedCase: null,
+      stderr: null,
+      compileError: 'Main.java:3: error: \';\' expected',
+    };
+    render(<ResultPanel data={data} onClose={() => {}} />);
+
+    expect(
+      screen.getByText('编译错误', { selector: '.r-verdict' }),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId('compile-error')).toHaveTextContent(
+      "';' expected",
+    );
+    expect(screen.queryByText(/已通过/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/用例/)).not.toBeInTheDocument();
+    // 一条用例都没跑，不能印出「运行时间 0 ms」——那是个从没发生过的测量
+    expect(screen.queryByText(/运行时间/)).not.toBeInTheDocument();
   });
 });

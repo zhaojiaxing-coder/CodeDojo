@@ -273,11 +273,18 @@ public class SubmissionServiceImpl implements SubmissionService {
             v.setActualOutput(r.getActualOutput());
             v.setTimeMs(r.getTimeMs());
             JudgeCase tc = caseMap.get(r.getJudgeCaseId());
-            // 只有官方示例可以把输入与期望输出回给提交者。隐藏用例（共识/已审核）连同
-            // expected 一起下发等于泄题：判题遇到第一个非 AC 就退出，用户「改一处、提交一次」
-            // 就能一条不落地把整套隐藏数据拖出来。口径与 GET /api/questions/{slug}/judge-cases
-            // 对普通用户只给 publicCases 保持一致。
-            if (tc != null && JudgeCaseService.SOURCE_OFFICIAL.equals(tc.getSource())) {
+            // 用例内容一律下发，来源只当标签用。
+            //
+            // 这里曾经反过来：非官方用例的 input/expected 被摘掉，理由是判题遇到第一个非 AC
+            // 就返回，「改一处、提交一次」能把整套用例逐条拖出来。但那条防线真正的代价落在
+            // 「只有 AI 用例、没有官方示例」的题目上——用户拿到的是一个没有题面、没有示例、
+            // 也没有数据的空壳，「不给」在这里不等于「防住」，等于「这题没法做」。
+            // 现在改为公开内容 + 标注来源，隐藏用例这个概念随之作废。
+            //
+            // tc 为 null = 这条明细指向的用例已被删除（现网存在这种历史行）：来源无处可查，
+            // 三个字段都留 null，由前端渲染成占位符而不是伪装成「这条用例是空的」。
+            if (tc != null) {
+                v.setSource(tc.getSource());
                 v.setInput(tc.getInputText());
                 v.setExpected(tc.getExpectedOutput());
             }
