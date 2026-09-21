@@ -57,7 +57,9 @@ JDK 17+ · Node 20+（前端构建 + JavaScript 判题运行环境）· Python 3
 mysql -uroot -e "CREATE DATABASE IF NOT EXISTS codedojo DEFAULT CHARACTER SET utf8mb4;"
 ```
 
-表结构由后端启动时读取 `src/main/resources/db/schema.sql` 幂等创建/迁移，不需要手工建表。
+表结构由 Flyway 在启动时按 `src/main/resources/db/migration/V1__baseline.sql` 建好，不需要手工建表。
+**这个文件是表结构的唯一真相源，而且只有一个版本**：改结构的方式是改它、然后重建库
+（已建过表的老库不会因为改了 V1 而自动跟上）。步骤见 `AGENTS.md` 的「改表结构怎么做」。
 
 想改用 docker 的 MySQL 也行（compose 里映射到宿主 **3307**，避开本机 3306，账号密码 `root/root`）：
 
@@ -81,6 +83,11 @@ SPRING_PROFILES_ACTIVE=deploy ./mvnw spring-boot:run
 部署模式的 MySQL 同样在宿主 **3307**（`application-deploy.yaml` 已按此配置），因此可以与本机 3306 的原生 MySQL 共存。
 
 `JWT_SECRET` 缺失或不足 32 字节时应用会**直接拒绝启动**（`jwt.secret` 不设默认值，避免用源码里的固定密钥签发 Token）。本地模式的开发密钥写在 `application-local.yaml`，仅供本机使用。
+
+> ⚠️ **不要把本服务暴露到公网。** 判题是在应用宿主机上直接跑用户提交的代码的（只清了环境变量、
+> 回收了子进程、限了 CPU 与单文件大小），没有容器、namespace、seccomp 或网络隔离：提交一段代码
+> 就能读应用能读到的文件、连内网地址、开后台进程。当前定位是**本机自用**；隔离方案见
+> `AGENTS.md` 的「已知的现状与风险」。
 
 ### 3. 启动后端（端口 8080）
 

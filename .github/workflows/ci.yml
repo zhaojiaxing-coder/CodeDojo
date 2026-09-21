@@ -2,34 +2,28 @@
 #
 # 两个 job：
 #   frontend —— Node 20 + pnpm：安装依赖 → 格式检查 → 静态分析 → 类型检查 → 测试 → 构建
-#   backend  —— Java 17 + Maven：起一个真实 MySQL，然后跑完整的 ./mvnw -B -ntp verify
+#   backend  —— Java 17 + Maven：挂一个真实 MySQL service 容器，然后跑完整的
+#               ./mvnw -B -ntp verify
 #
 # ---------------------------------------------------------------------------
-# 关于 backend 为什么必须带一个 MySQL service 容器（这不是「保险起见」，是硬依赖）
+# 测试用的数据库从哪来：默认 Testcontainers，CI 里换成 service 容器
 # ---------------------------------------------------------------------------
-# src/test/java 下有 9 个 @SpringBootTest 类（共 24 个测试方法）。它们走默认 profile
-# （application.yaml 的 `spring.profiles.default: local`），连的是本机
-# jdbc:mysql://localhost:3306/codedojo（密码见下一节：local profile 下默认为空）；
-# src/test/resources 目录不存在，没有任何 H2 / Testcontainers 兜底。
+# src/test/java 下有 11 个 @SpringBootTest 类（连同不起 Spring 上下文的单测，一共 123 个
+# 测试方法）。TestDatabaseInitializer 是以 ApplicationContextInitializer 注册在
+# src/test/resources/META-INF/spring.factories 里的，所以**每个** Spring 上下文测试都会拿到
+# 它指定的数据源，不依赖某个测试类记得加注解：
+#   1) 默认（什么都不设）：起一个 mysql:8.4 容器（Testcontainers），整个 JVM 内复用；
+#   2) 只要设了 CODEDOJO_DB_* 或 CODEDOJO_TEST_DB_URL 中任意一个，就完全跳过容器，
+#      数据源交给 application-local.yaml 的环境变量。
+# CI 走的是第 2 条：挂一个 MySQL service 容器并注入 CODEDOJO_DB_*，跑的是**完整**的
+# ./mvnw -B -ntp verify（编译 + 全部测试 + 打包），不是「跳过测试只编译」的降级版本。
 #
-# 本地实测（macOS + JDK 17 + 本机 MySQL 8.4）：
-#   1) 本机 MySQL 在 127.0.0.1:3306 跑着时：
-#        ./mvnw -B -ntp verify
-#      → Tests run: 74, Failures: 0, Errors: 0 / BUILD SUCCESS（18.8s）
-#   2) 把数据源指向一个不存在的端口，模拟「没有 MySQL 的 CI」：
-#        ./mvnw -B -ntp verify \
-#          -Dspring.datasource.url='jdbc:mysql://127.0.0.1:3399/codedojo?useSSL=false&serverTimezone=Asia/Shanghai&characterEncoding=utf8&allowPublicKeyRetrieval=true'
-#      → Tests run: 74, Failures: 0, Errors: 25 / BUILD FAILURE
-#        25 个错误全部是 ApplicationContext 加载失败，涉及这些测试类：
-#          CodeDojoApplicationTests、ApiFlowTest、AuthControllerTest、
-#          JudgeCaseVisibilityTest、LegacyJudgeEndpointTest、QuestionContentSanitizeTest、
-#          ReplayValidatorTest、ConsensusAuditorTest、SubmissionServiceTest
-#      —— 即所有 Spring 上下文测试，而不是某几个用例。
+# 本地跑法（本机没有容器运行时时只能走这条）：
+#     CODEDOJO_DB_NAME=codedojo_test ./mvnw -B -ntp test
 #
-# 结论：本仓库的集成测试**需要真实数据库**，所以 CI 里配一个等价的 MySQL 容器，
-# 跑的是**完整** verify（编译 + 全部 74 个测试 + 打包），不是「跳过测试只编译」的降级版本。
-# 建表由后端自己完成：application.yaml 里 `spring.sql.init.mode: always`
-# + `classpath:db/schema.sql`，容器里只需要一个空的 codedojo 库。
+# 建表由 Flyway 负责：唯一迁移是 src/main/resources/db/migration/V1__baseline.sql，
+# 只在空库上执行。容器里只需要一个空的 codedojo 库——**不再有** `spring.sql.init.mode`
+# 配 `classpath:db/schema.sql` 那一套，那个 schema.sql 文件从来不存在（历史文档里的说法）。
 #
 # ---------------------------------------------------------------------------
 # 关于数据库账号：不要照抄 application.yaml 里的 root/root
@@ -39,10 +33,10 @@
 #     url:      jdbc:mysql://${CODEDOJO_DB_HOST:localhost}:${CODEDOJO_DB_PORT:3306}/...
 #     username: ${CODEDOJO_DB_USERNAME:root}
 #     password: ${CODEDOJO_DB_PASSWORD:}          ← 空
-# 本机（Homebrew MySQL，root + 空密码，3306）正是因此直接跑通 verify；
-# 本地实测：`CODEDOJO_DB_PASSWORD=deliberately-wrong-password ./mvnw -B -ntp test
-# -Dtest=CodeDojoApplicationTests` → `Access denied for user 'root'@'localhost'
-# (using password: YES)` + BUILD FAILURE，证明这几个环境变量确实在起作用。
+# 所以「本机 Homebrew MySQL、root + 空密码」只需要设 CODEDOJO_DB_NAME 就能跑通 verify
+# （设了它就已经跳过容器）。本地实测：`CODEDOJO_DB_PASSWORD=deliberately-wrong-password
+# ./mvnw -B -ntp test -Dtest=CodeDojoApplicationTests` → `Access denied for user
+# 'root'@'localhost' (using password: YES)` + BUILD FAILURE，证明这几个环境变量确实在起作用。
 #
 # 因此 CI 里必须两头对齐：容器用 MYSQL_ROOT_PASSWORD=root，
 # 同时在跑 maven 的那一步注入 CODEDOJO_DB_PASSWORD=root。
@@ -50,7 +44,7 @@
 # 而 runner 是通过端口映射（源 IP 是 docker 网桥，不是 127.0.0.1）连进容器的。
 #
 # 注意：service 容器这一段无法在本地复现 GitHub Actions 的 service 语义，
-# 本地验证的是「同参数的真实 MySQL（库名 codedojo、schema 自动初始化）下 verify 全绿」
+# 本地验证的是「同参数的真实 MySQL（库名 codedojo、空库交给 Flyway 建表）下 verify 全绿」
 # 以及「没有 MySQL / 密码不对时 verify 必红」这几件事实。
 # ---------------------------------------------------------------------------
 

@@ -11,7 +11,7 @@ import org.testcontainers.containers.MySQLContainer;
  * 集成测试的数据库来源：默认起一个真实 MySQL 容器，让 {@code ./mvnw verify} 不再依赖
  * 开发机上有没有 MySQL、也不依赖那个库里恰好有什么数据。
  *
- * <p>为什么用 {@code spring.factories} 注册而不是在每个测试类上加注解：9 个
+ * <p>为什么用 {@code spring.factories} 注册而不是在每个测试类上加注解：11 个
  * {@code @SpringBootTest} 各自加注解的话，任何人新写一个测试忘记加就会静默连回本机库——
  * 那正是改造前的问题。注册成全局初始化器后，「测试不连本机 MySQL」是结构性保证。
  *

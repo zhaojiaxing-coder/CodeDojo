@@ -81,20 +81,49 @@ mysql -uroot -e "RENAME TABLE codedojo.x TO codedojo_new.x, ...; "   # 逐表换
 
 ## 已知的现状与风险（核实过，但刻意不动）
 
-- **鉴权实际是四套机制，不是三套**：`SecurityConfig` 的 matcher 只管「登录没登录」，
-  不管角色；角色判定只有 `SecurityUtil.requireAdmin()`（3 个管理端点）；
-  用例可见性靠一个布尔参数（1 个端点）；而**主力是按 userId 的归属过滤**（10+ 个端点，
-  分散在各 controller）。没有 `@PreAuthorize`，也没有任何角色 matcher。
-  收敛它是设计题（要决定「授权到底写在哪一层」），风险低但收益也低，别顺手改。
+- **判题没有隔离（BUG-001）：边界是「不得公网暴露」**。用户提交的代码在应用宿主机上直接跑。
+  已经做的四件事：清空环境变量（只留 `PATH` 与指向判题目录的 `HOME`，见 `ProcessExecutor`）、
+  无条件回收后代进程、CPU 秒与单文件大小上限（`ulimit -t/-f`）、按字节截断输出。
+  **没做**容器 / namespace / seccomp / cgroup / 网络隔离，也就是用户代码能读应用读得到的文件、
+  连内网地址、起后台进程、吃内存。三条刻意留下的未验证项：内存上限（macOS 上 `RLIMIT_AS`
+  不被 libmalloc 尊重，加了是假安全感）、进程数上限（`NPROC` 按 uid 计数，而判题服务与用户
+  代码同 uid，加了会先把服务自己的 fork 限死）、文件系统与网络隔离。
+  要真正隔离得把判题拆成独立容器 worker（`--network=none --read-only` + 内存/pids 上限），
+  属于单独一轮。在此之前**只在本机自用**，README 的部署段有同样的警告。
+- **鉴权分三层，改这里之前先读 `SecurityUtil` 的类注释**：
+  ①「登录没登录」看 `SecurityConfig` 的 matcher（只放行 auth/actuator/文档）；
+  ②「角色」是管理端点上的 `@PreAuthorize("hasRole('ADMIN')")`（`@EnableMethodSecurity` 已开），
+  `hasRole` 读的是 `JwtAuthFilter` 按库里 role 装出来的 `ROLE_<role>` 权限，
+  不是 token 自称——需要「是不是管理员」的分支读 `SecurityUtil.isAdmin()`；
+  ③「归属」要么进查询条件 `eq("user_id", me)`，要么过 `SecurityUtil.requireOwner`。
+  拒绝理由一律说成「不存在」（不暴露 id 是否存在），并且归属类接口**在入口就要求登录**
+  （`SecurityUtil.requireLogin`）——不能靠「userId 为 null 时查不出东西」兜成一份空响应，
+  那与「你真的没有数据」在前端长得一样。
+  仍然散着的东西：controller 里 13 处 `user == null ? null : user.getId()` 的空值兜底
+  （`anyRequest().authenticated()` 下它其实永不触发，属于历史噪音，未清）。
 - **同一个语言有 3 种拼法、5 处产生点**：库里 `submission.language` 存 `'Java'`、
   `question_draft.language` 存 `'java'`，`JavaLanguage.name()` 是 `"Java"`，
   `QuestionDraftServiceImpl` 归一化成小写，`LanguageRegistry` 用小写 key 解析，
   前端 `lib/languages.ts` 混用。**当前没有实际 bug**（解析大小写无关、界面也不显示这个值），
   但改「存的值」是数据迁移量级且会动 `/api/languages` 契约——要动就单独一轮。
 - **参考解是转换状态判定的唯一依据**（`main_template` 已退出对错判定，只是编辑器初值）。
-  而写参考解的 Python 管线冻结着，所以 `reference_solution` 目前是空表，
-  结合「证据不足拒写」，re-audit 在拿到参考解之前是安全空转：它不会写 convert_status。
-  这不是坏掉了，是刻意让它「宁可少不能多」。
+  而写参考解的 Python 管线冻结着，所以 `reference_solution` 目前是空表。
+  于是 re-audit 的 `dryRun=true`（默认）在拿到参考解之前是安全空转：它不会写 convert_status，
+  也不会碰任何一列。**但 `dryRun=false` 不是空转，它会真的把该题的 AI 用例全部停用**：
+  锚定参考解不足 2 条时走 `ConsensusDecision.insufficientReferences`，计划里这批用例的
+  `enabled` 被置 0（`ReAuditApplier` 单事务落地），而写参考解的管线是冻结的——
+  也就是说这个状态现实中恢复不了。要试 re-audit 就用默认的 dry-run。
+- **C8（requires-rebuild 簇 / 参考解唯一 oracle）已收口：只交付结构，不写消费方**。
+  结构部分在 `V1__baseline.sql`：`reference_solution.language`、`question.time_limit_ms`、
+  `app_user.status`、`judge_case.reviewed_by/at` 四列（全部 nullable、无 backfill）。
+  消费方（读 `language`、把 requires-rebuild 接到参考解上）刻意不写：importer 冻结着，
+  `language` 列会长期为空 → 可用 oracle 数为 0 → 配合「证据不足拒写」，现在写只会拿到一个
+  恒假的分支。等允许动 importer 的那一轮一起做。
+  仍在的一个口子：**题目没有任何官方用例时，`ReAuditPlanner.anchor` 把全部参考解视为
+  「已锚定」**——那种题一旦有 ≥2 条参考解，共识审计就能在**没有地面真相**的情况下启用
+  AI 用例并写入参考解产出的期望输出。今天 `reference_solution` 是空表，所以不会发生；
+  要收紧就改成「无官方用例则拒绝形成共识」，但那会让那 5 道只有 AI 用例的题连共识都过不了，
+  所以单独一轮再定。
 - **有 5 道题只有 AI 用例、一条官方示例都没有**（`question.id` = 254 / 311 / 314 / 336 / 355，
   共 21 条 `ai/consensus` 用例），其中 254 / 314 / 355 的正文只有 21 个字符——
   内容是「该题是 Leetcode Plus 会员题」。这批题的转换状态却是 `ok`，也就是**可以提交**。
