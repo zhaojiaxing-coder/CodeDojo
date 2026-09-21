@@ -59,7 +59,7 @@ export default function ProblemDetailPage() {
   // 提交历史是非关键信息：拉不到就不显示，不该打挂整页
   const history = useResource(loadHistory, { fallback: [] });
 
-  const judge = useJudge();
+  const judge = useJudge(slug);
   const favorite = useFavorite(question?.id ?? 0, question?.favorite ?? false, {
     onError: (message) => push(message, 'error'),
   });
@@ -78,6 +78,17 @@ export default function ProblemDetailPage() {
 
   // 提交出结果后同步做题状态（不再为了一个状态重新拉一次详情）
   const handledSubmissionRef = useRef<number | null>(null);
+
+  /**
+   * 换题：清掉只属于上一题的页面状态。`useJudge(slug)` 负责作废在途判题，这里管本页自己
+   * 持有的部分——inputOverride 残留会让新题输入框装着上一题的数据，并且 customInput
+   * 因此为真、「运行」悄悄从官方示例降级成单输入调试。
+   */
+  useEffect(() => {
+    setInputOverride(null);
+    handledSubmissionRef.current = null;
+  }, [slug]);
+
   const { phase, result, submissionId } = judge.state;
   useEffect(() => {
     if (phase !== 'done' || result?.kind !== 'submit') return;

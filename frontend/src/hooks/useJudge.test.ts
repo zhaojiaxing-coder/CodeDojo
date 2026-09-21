@@ -289,3 +289,33 @@ describe('useJudge', () => {
     }
   });
 });
+
+describe('useJudge 换题重置', () => {
+  /**
+   * 详情页换 slug 时组件**不会**重新挂载（router 上没有 key，也不能加——加了会绕过
+   * useCodeWorkspace 的「先落盘再装载」，把草稿弄丢）。所以判题状态必须由 resetKey 主动清掉，
+   * 否则上一题的「解答错误」会挂在下一题上。
+   */
+  it('resetKey 变化后不再保留上一题的判题结果', async () => {
+    mockSubmit.mockResolvedValue(1);
+    mockGet.mockResolvedValue(
+      submission({ status: 'done', verdict: 'AC', passedCount: 1, totalCount: 1 }),
+    );
+
+    const { result, rerender } = renderHook(({ key }) => useJudge(key), {
+      initialProps: { key: 'two-sum' as string | undefined },
+    });
+
+    await act(async () => {
+      await result.current.submit({ slug: 'two-sum', code: 'c', language: 'Java' });
+    });
+    expect(result.current.state.phase).toBe('done');
+    expect(result.current.state.result).not.toBeNull();
+
+    rerender({ key: 'lru-cache' });
+    await act(async () => {});
+
+    expect(result.current.state.phase).toBe('idle');
+    expect(result.current.state.result).toBeNull();
+  });
+});

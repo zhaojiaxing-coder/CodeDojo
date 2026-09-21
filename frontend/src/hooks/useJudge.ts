@@ -126,7 +126,7 @@ export interface UseJudgeResult {
   dismissResult: () => void;
 }
 
-export function useJudge(): UseJudgeResult {
+export function useJudge(resetKey?: string): UseJudgeResult {
   const [state, setState] = useState<JudgeState>(IDLE);
 
   /** 世代号：任何一次「作废」都 +1，在途响应据此丢弃自己 */
@@ -167,6 +167,24 @@ export function useJudge(): UseJudgeResult {
     },
     [invalidate],
   );
+
+  /**
+   * 换题重置：详情页换 slug 时组件**不会**重新挂载（router 上没有 key），所以判题状态
+   * 会跨题残留——上一题的「解答错误」面板挂在下一题上，更糟的是在途轮询回来后，
+   * 调用方会拿旧提交的 verdict 去标新题的做题状态（「你没做过的题显示已解决」）。
+   *
+   * 这里只作废与清空，不新造机制：复用 invalidate() 的世代号，在途响应自己会认出来。
+   */
+  const lastKeyRef = useRef(resetKey);
+  useEffect(() => {
+    if (lastKeyRef.current === resetKey) {
+      return;
+    }
+    lastKeyRef.current = resetKey;
+    invalidate();
+    postingRef.current = false;
+    setState(IDLE);
+  }, [resetKey, invalidate]);
 
   /**
    * 轮询是自递归的，而 `useCallback` 初始化期间不能引用自身（react/immutability）。
