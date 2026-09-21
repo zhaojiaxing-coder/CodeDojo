@@ -1,6 +1,5 @@
 package com.codedojo.security;
 
-import com.codedojo.common.BizException;
 import com.codedojo.mapper.AppUserMapper;
 import com.codedojo.model.entity.auth.AppUser;
 import io.jsonwebtoken.Claims;
@@ -11,12 +10,13 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 
 import java.io.IOException;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -60,6 +60,13 @@ class JwtAuthFilterTest {
         });
     }
 
+    /** 当前 Authentication 上的权限串，即 {@code hasRole(...)} 实际匹配的东西。 */
+    private List<String> authorities() {
+        return SecurityContextHolder.getContext().getAuthentication().getAuthorities().stream()
+                .map(GrantedAuthority::getAuthority)
+                .toList();
+    }
+
     @Test
     @DisplayName("token 自称 ADMIN 但库里是 USER → 不得拿到管理员权限")
     void adminClaimIsDowngradedWhenDatabaseDisagrees() throws Exception {
@@ -74,7 +81,9 @@ class JwtAuthFilterTest {
         assertThat(principal).isNotNull();
         assertThat(principal.isAdmin())
                 .as("提权必须被库里的真实角色否掉").isFalse();
-        assertThatThrownBy(SecurityUtil::requireAdmin).isInstanceOf(BizException.class);
+        // 管理端点现在靠 @PreAuthorize("hasRole('ADMIN')") 把关，它读的是这条权限，
+        // 所以这里断言的是「提权连权限都没拿到」——比断言某个方法会抛异常更贴近真正的执行路径
+        assertThat(authorities()).containsExactly("ROLE_USER");
     }
 
     @Test
@@ -88,7 +97,7 @@ class JwtAuthFilterTest {
         presentToken("ADMIN");
 
         assertThat(SecurityUtil.currentUser().isAdmin()).isTrue();
-        SecurityUtil.requireAdmin();
+        assertThat(authorities()).containsExactly("ROLE_ADMIN");
     }
 
     @Test

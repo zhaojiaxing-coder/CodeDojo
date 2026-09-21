@@ -188,6 +188,30 @@ class SubmitEndToEndTest {
     }
 
     @Test
+    @DisplayName("solved 不回退：拿到 AC 之后再次提交失败，状态仍是 solved，只推进最近一次提交")
+    void solvedDoesNotRegressWhenALaterSubmissionFails() throws Exception {
+        Question q = newQuestion();
+        insertCase(q.getId(), "5 7", "12");
+        String token = userToken();
+
+        Long first = submit(q.getSlug(), SUM_AC, token);
+        assertThat(pollUntilDone(first, token).get("verdict").asText()).isEqualTo("AC");
+        assertThat(questionStatusOf(q.getId())).isEqualTo("solved");
+
+        Long second = submit(q.getSlug(), SUM_FIRST_CASE_ONLY, token);
+        assertThat(pollUntilDone(second, token).get("verdict").asText()).isEqualTo("WA");
+
+        QuestionStatus after = questionStatusRow(q.getId());
+        assertThat(after.getStatus())
+                .as("solved 一旦达成不回退（这条规则现在写在 UPDATE 的 SQL 条件里，"
+                        + "不再依赖「先读一遍再决定」的旧值）")
+                .isEqualTo("solved");
+        assertThat(after.getLastSubmissionId())
+                .as("状态不回退，但最近一次提交仍要推进")
+                .isEqualTo(second);
+    }
+
+    @Test
     @DisplayName("平台侧原因（无可信用例）不落成用户结果：failureReason 独立记录且题目状态不被改成 tried")
     void platformSideFailureDoesNotTouchQuestionStatus() {
         Question q = newQuestion();
@@ -320,8 +344,12 @@ class SubmitEndToEndTest {
     }
 
     private String questionStatusOf(Long qid) {
-        QuestionStatus st = questionStatusMapper.selectOne(new QueryWrapper<QuestionStatus>()
-                .eq("user_id", userId).eq("question_id", qid));
+        QuestionStatus st = questionStatusRow(qid);
         return st == null ? null : st.getStatus();
+    }
+
+    private QuestionStatus questionStatusRow(Long qid) {
+        return questionStatusMapper.selectOne(new QueryWrapper<QuestionStatus>()
+                .eq("user_id", userId).eq("question_id", qid));
     }
 }

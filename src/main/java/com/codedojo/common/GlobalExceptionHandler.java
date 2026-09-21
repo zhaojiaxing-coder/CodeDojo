@@ -4,6 +4,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -19,6 +20,19 @@ public class GlobalExceptionHandler {
     public ResponseEntity<Result<Void>> handleBiz(BizException e) {
         return ResponseEntity.status(e.httpStatus)
                 .body(Result.error(e.code, e.getMessage()));
+    }
+
+    /**
+     * 方法级安全（{@code @PreAuthorize}）拒绝时抛的是 Spring Security 的
+     * {@code AccessDeniedException}，它不经过 {@code BizException} 那条路——
+     * 没有这个 handler 会掉进下面的兜底变成 500「服务器内部错误」，
+     * 把「你没这个权限」谎报成平台故障。这里回成与 {@code SecurityUtil} 时代一致的
+     * 403 + FORBIDDEN 业务码，前端契约不变。
+     */
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<Result<Void>> handleAccessDenied(AccessDeniedException e) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(Result.error(ErrorCode.FORBIDDEN.code, "无权访问"));
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

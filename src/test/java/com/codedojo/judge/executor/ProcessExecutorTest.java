@@ -135,6 +135,44 @@ class ProcessExecutorTest {
         assertThat(run.getStdout().trim()).isEqualTo("hi");
     }
 
+    /**
+     * 资源上限必须真的落在子进程上（用户代码继承的就是它）：
+     * -t 是 CPU 秒（POSIX 单位统一），-f 是文件块（单位随 sh 不同，所以这里只断言回读值等于
+     * 我们设的值，不去假设 512/1024 哪个）。
+     */
+    @Test
+    void childInheritsCpuAndFileSizeLimits() {
+        ExecutionResult r = executor.execute(new ExecutionRequest(
+                dir.toString(), new String[]{"/bin/sh", "-c", "ulimit -t; ulimit -f"},
+                "", 5000, 1024 * 1024));
+
+        assertThat(r.getExitCode()).as(r.getStderr()).isZero();
+        String[] limits = r.getStdout().trim().split("\\s+");
+        assertThat(limits[0]).as("CPU 秒 = ceil(5000/1000)+5").isEqualTo("10");
+        assertThat(limits[1]).as("文件块 = MAX_FILE_BYTES/1024")
+                .isEqualTo(String.valueOf(ProcessExecutor.MAX_FILE_BYTES / 1024));
+    }
+
+    /**
+     * 上限不是摆设：写出超过上限的文件会被 SIGXFSZ 杀掉，而不是把宿主磁盘填满。
+     * 断言「实际写出的字节数远小于尝试写入的量」，这样无论 sh 把 -f 当 512 还是 1024 字节块都成立。
+     */
+    @Test
+    void fileSizeLimitStopsAProgramFromFillingTheDisk() {
+        long attempt = ProcessExecutor.MAX_FILE_BYTES * 2;
+        ExecutionResult r = executor.execute(new ExecutionRequest(
+                dir.toString(),
+                new String[]{"/bin/sh", "-c", "head -c " + attempt + " /dev/zero > big"},
+                "", 20000, 1024 * 1024));
+
+        assertThat(r.getExitCode()).as("超限即被杀（非 0 退出）").isNotZero();
+        java.io.File written = new java.io.File(dir.toFile(), "big");
+        assertThat(written).exists();
+        assertThat(written.length())
+                .as("尝试写 %d 字节，实际必须被截在更小处", attempt)
+                .isLessThan(attempt);
+    }
+
     private boolean goAvailable() {
         try {
             return new ProcessBuilder("go", "version").start().waitFor(10, TimeUnit.SECONDS);

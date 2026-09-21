@@ -38,6 +38,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  *
  * <p>本测试同时接管原先 {@code ReplayValidatorTest} 与 {@code ConsensusAuditor*(Test|UnitTest)}
  * 覆盖的不变量（回放通过/失败、共识一致/不一致、参考解不足时的停用语义）。
+ *
+ * <p>夹具约定：所有 {@code main_template} 都是不解题的起步骨架（{@link #STARTER}），
+ * 参考解才写成完整解。这样「起步模板是否被当成 oracle」就不再是一个假设，而是被
+ * {@link #starterTemplateIsNotAnOracle()} 直接证明的事实。
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -50,6 +54,25 @@ class ReAuditDryRunTest {
                     Scanner sc = new Scanner(System.in);
                     int a = sc.nextInt(), b = sc.nextInt();
                     System.out.println(a + b);
+                }
+            }
+            """;
+
+    /**
+     * 真实起步骨架：读得进输入，但**不解题**（打印一行空）。
+     *
+     * <p>每个夹具的 {@code main_template} 都是它，这是刻意的。此前夹具把起步模板写成一段
+     * 完整 AC 解，于是「拿起步模板当 oracle」这个错误实现也能全绿——模板恰好能过官方用例。
+     * 换成骨架之后，任何重新引入该实现的改动都会当场露馅：模板跑不过官方用例，会被判成
+     * 「待修复」，而判题拒绝非 ok 的题目，一次真 apply 就锁题。
+     */
+    private static final String STARTER = """
+            import java.util.*;
+            public class Main {
+                public static void main(String[] args) {
+                    Scanner sc = new Scanner(System.in);
+                    // TODO: 读输入、打印输出
+                    System.out.println();
                 }
             }
             """;
@@ -116,7 +139,7 @@ class ReAuditDryRunTest {
     @Test
     @DisplayName("dry-run 一列都不写：题目状态与每条用例的 enabled/confidence/expected 全部保持不变")
     void dryRunWritesNothing() {
-        Question q = newQuestion(SUM_AC, "ok");
+        Question q = newQuestion(STARTER, "ok");
         insertOfficial(q.getId(), "1 2", "3");
         insertAi(q.getId(), "2 3", "5", CaseConfidence.CONSENSUS, 1);
         insertAi(q.getId(), "4 5", "999", CaseConfidence.CONSENSUS, 1);
@@ -136,7 +159,7 @@ class ReAuditDryRunTest {
     @Test
     @DisplayName("dry-run 的投影与随后真跑的结果逐字段一致（dry-run 不是第二个真相源）")
     void projectionEqualsAppliedResult() {
-        Question q = newQuestion(SUM_AC, "ok");
+        Question q = newQuestion(STARTER, "ok");
         insertOfficial(q.getId(), "1 2", "3");
         insertAi(q.getId(), "2 3", "5", CaseConfidence.CONSENSUS, 1);
         insertAi(q.getId(), "4 5", "999", CaseConfidence.SUSPECT, 0);
@@ -168,7 +191,7 @@ class ReAuditDryRunTest {
     @Test
     @DisplayName("参考解一致 → 授信 consensus 并写入参考解产出的期望输出")
     void agreeingReferencesGrantConsensusAndRewriteExpected() {
-        Question q = newQuestion(SUM_AC, "ok");
+        Question q = newQuestion(STARTER, "ok");
         insertOfficial(q.getId(), "1 2", "3");
         Long ai = insertAi(q.getId(), "4 5", "999", CaseConfidence.SUSPECT, 0);
         insertRef(q.getId(), SUM_AC);
@@ -191,7 +214,7 @@ class ReAuditDryRunTest {
     @Test
     @DisplayName("两条参考解都通过官方用例、但在别处输出不一致 → suspect 且停用")
     void disagreeingReferencesMakeCaseSuspect() {
-        Question q = newQuestion(SUM_AC, "ok");
+        Question q = newQuestion(STARTER, "ok");
         insertOfficial(q.getId(), "1 2", "3");
         Long ai = insertAi(q.getId(), "4 5", "9", CaseConfidence.CONSENSUS, 1);
         insertRef(q.getId(), SUM_AC);
@@ -212,7 +235,7 @@ class ReAuditDryRunTest {
     @Test
     @DisplayName("只有 1 条参考解能锚定 → AI 用例停用，但置信度不被改写")
     void insufficientAnchoringDisablesWithoutRewritingConfidence() {
-        Question q = newQuestion(SUM_AC, "ok");
+        Question q = newQuestion(STARTER, "ok");
         insertOfficial(q.getId(), "1 2", "3");
         Long ai = insertAi(q.getId(), "4 5", "9", CaseConfidence.CONSENSUS, 1);
         insertRef(q.getId(), SUM_AC);
@@ -223,6 +246,7 @@ class ReAuditDryRunTest {
         assertThat(plan.getAnchoredReferences()).isEqualTo(1);
         assertThat(plan.getBlockedReasons()).anySatisfy(r -> assertThat(r).contains("锚定参考解"));
         assertThat(plan.getCasesToDisable()).isEqualTo(1);
+        assertOnlyDisablesWithoutNewEvidence(plan);
 
         judgeCaseService.reAudit(q.getSlug(), false);
         JudgeCase after = judgeCaseMapper.selectById(ai);
@@ -233,9 +257,13 @@ class ReAuditDryRunTest {
     @Test
     @DisplayName("没有参考解 → AI 用例停用，但置信度不被改写（不伪造 suspect 证据）")
     void noReferencesDisablesWithoutRewritingConfidence() {
-        Question q = newQuestion(SUM_AC, "ok");
+        Question q = newQuestion(STARTER, "ok");
         insertOfficial(q.getId(), "1 2", "3");
         Long ai = insertAi(q.getId(), "4 5", "9", CaseConfidence.CONSENSUS, 1);
+
+        ReAuditResult plan = judgeCaseService.reAudit(q.getSlug(), true);
+        assertThat(plan.getAnchoredReferences()).isZero();
+        assertOnlyDisablesWithoutNewEvidence(plan);
 
         judgeCaseService.reAudit(q.getSlug(), false);
 
@@ -243,6 +271,56 @@ class ReAuditDryRunTest {
         assertThat(after.getEnabled()).isZero();
         assertThat(after.getConfidence()).isEqualTo(CaseConfidence.CONSENSUS);
         assertThat(after.getExpectedOutput()).isEqualTo("9");
+        assertThat(questionMapper.selectById(q.getId()).getConvertStatus())
+                .as("没有参考解就没有判定依据，convert_status 必须原样不动")
+                .isEqualTo("ok");
+    }
+
+    /**
+     * 夹具自检：起步骨架**真的**不是 oracle。
+     *
+     * <p>没有这条，整套夹具的可信度只建立在「骨架恰好跑不过」的假设上：万一骨架能过官方用例，
+     * 下面所有「参考解不足」的场景都会变成「锚定充足」，而测试依然绿——
+     * 那正是这份夹具此前的问题（起步模板写成完整 AC 解，错误实现照样全绿）。
+     */
+    @Test
+    @DisplayName("起步骨架当参考解锚定不上：证明夹具里的模板确实不是可用 oracle")
+    void starterTemplateIsNotAnOracle() {
+        Question q = newQuestion(STARTER, "ok");
+        insertOfficial(q.getId(), "1 2", "3");
+        insertAi(q.getId(), "4 5", "9", CaseConfidence.CONSENSUS, 1);
+        insertRef(q.getId(), STARTER);
+        insertRef(q.getId(), STARTER);
+        insertRef(q.getId(), SUM_AC); // 唯一一条真解
+
+        ReAuditResult plan = judgeCaseService.reAudit(q.getSlug(), true);
+
+        assertThat(plan.getAnchoredReferences())
+                .as("两条骨架都跑不过官方用例，只有真解能锚定")
+                .isEqualTo(1);
+        assertOnlyDisablesWithoutNewEvidence(plan);
+    }
+
+    /**
+     * 锚定不足时的契约：**只允许往停用方向变**。
+     *
+     * <p>参考解不够时并不存在「这条用例是错的」这个证据，所以不得伪造 suspect、不得改写期望
+     * 输出；题目本身也不能被写成「待修复」——判题拒绝非 ok 的题，而 Java 侧没有编辑题目的
+     * 端点，一次真 apply 就锁死。（「待修复」常量因此只用于识别存量数据。）
+     */
+    private void assertOnlyDisablesWithoutNewEvidence(ReAuditResult plan) {
+        assertThat(plan.getProjectedConvertStatus())
+                .as("没有足够参考解就没有判定依据，convert_status 不得被改")
+                .isNull();
+        assertThat(plan.getExpectedOutputRewrites()).isZero();
+        assertThat(plan.getChanges())
+                .isNotEmpty()
+                .allSatisfy(c -> {
+                    assertThat(c.getFromEnabled()).isEqualTo(1);
+                    assertThat(c.getToEnabled()).isZero();
+                    assertThat(c.getToConfidence()).as("不得伪造 suspect 证据").isNull();
+                    assertThat(c.getToExpectedOutput()).as("不得写期望输出").isNull();
+                });
     }
 
     @Test
@@ -291,7 +369,7 @@ class ReAuditDryRunTest {
     @Test
     @DisplayName("HTTP 端点默认就是 dry-run：不传参数不会改动任何数据")
     void endpointDefaultsToDryRun() throws Exception {
-        Question q = newQuestion(SUM_AC, "ok");
+        Question q = newQuestion(STARTER, "ok");
         insertOfficial(q.getId(), "1 2", "3");
         insertAi(q.getId(), "4 5", "999", CaseConfidence.CONSENSUS, 1);
         insertRef(q.getId(), SUM_AC);

@@ -138,25 +138,55 @@ public class JudgeResultWriter {
         if (userId == null) {
             return;
         }
-        QuestionStatus st = questionStatusMapper.selectOne(new QueryWrapper<QuestionStatus>()
-                .eq("user_id", userId).eq("question_id", questionId));
-        String target = verdict == Verdict.AC
-                ? QuestionStatusType.SOLVED.value : QuestionStatusType.TRIED.value;
-        if (st == null) {
-            st = new QuestionStatus();
-            st.setUserId(userId);
-            st.setQuestionId(questionId);
-            st.setStatus(target);
-            st.setLastSubmissionId(submissionId);
-            questionStatusMapper.insert(st);
-        } else {
-            // solved 一旦达成不回退
-            if (verdict == Verdict.AC || !QuestionStatusType.SOLVED.value.equals(st.getStatus())) {
-                st.setStatus(target);
+        boolean hasRow = questionStatusMapper.selectOne(new QueryWrapper<QuestionStatus>()
+                .eq("user_id", userId).eq("question_id", questionId)) != null;
+        if (!hasRow) {
+            QuestionStatus fresh = new QuestionStatus();
+            fresh.setUserId(userId);
+            fresh.setQuestionId(questionId);
+            fresh.setStatus(verdict == Verdict.AC
+                    ? QuestionStatusType.SOLVED.value : QuestionStatusType.TRIED.value);
+            fresh.setLastSubmissionId(submissionId);
+            try {
+                questionStatusMapper.insert(fresh);
+                return;
+            } catch (DuplicateKeyException e) {
+                // 并发首提同一道题：两条判题线程都读到「没有状态行」，输的那条撞主键
+                // (user_id, question_id)。**绝不能让它抛出去**——它和刚写好的判题结果在同一个
+                // 事务里，抛出去会把明细与终态一起回滚，任务随后重投，用户代码白跑（重试上限 3 次）。
+                // 也不能在这里再 selectOne：本事务的快照在更早的读取时就定了，看不到并发赢家
+                // 刚提交的那行，读回来仍是 null。所以退化成下面这个不看行的守卫式 UPDATE。
+                log.warn("question_status 并发首提，插入竞争失败，退回 UPDATE：user={} question={}",
+                        userId, questionId);
             }
-            st.setLastSubmissionId(submissionId);
-            questionStatusMapper.update(st, new QueryWrapper<QuestionStatus>()
-                    .eq("user_id", userId).eq("question_id", questionId));
+        }
+        applyStatus(userId, questionId, submissionId, verdict);
+    }
+
+    /**
+     * 不看当前行的写入：{@code solved} 一旦达成不回退。
+     *
+     * <p>规则放在 SQL 条件里而不是「先读一遍再决定」——并发下读到的那份快照可能已经过期，
+     * 用它做判断会把刚拿到的 solved 打回 tried。
+     */
+    private void applyStatus(Long userId, Long questionId, Long submissionId, Verdict verdict) {
+        if (verdict == Verdict.AC) {
+            questionStatusMapper.update(null, new UpdateWrapper<QuestionStatus>()
+                    .eq("user_id", userId).eq("question_id", questionId)
+                    .set("status", QuestionStatusType.SOLVED.value)
+                    .set("last_submission_id", submissionId));
+            return;
+        }
+        int changed = questionStatusMapper.update(null, new UpdateWrapper<QuestionStatus>()
+                .eq("user_id", userId).eq("question_id", questionId)
+                .ne("status", QuestionStatusType.SOLVED.value)
+                .set("status", QuestionStatusType.TRIED.value)
+                .set("last_submission_id", submissionId));
+        if (changed == 0) {
+            // 已经是 solved（条件落空）：状态不回退，但最近一次提交仍要推进
+            questionStatusMapper.update(null, new UpdateWrapper<QuestionStatus>()
+                    .eq("user_id", userId).eq("question_id", questionId)
+                    .set("last_submission_id", submissionId));
         }
     }
 }

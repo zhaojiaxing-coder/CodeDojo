@@ -5,11 +5,10 @@ import com.codedojo.common.Result;
 import com.codedojo.model.dto.plan.ReAuditResult;
 import com.codedojo.model.dto.question.JudgeCaseRequest;
 import com.codedojo.model.dto.question.JudgeCaseVO;
-import com.codedojo.security.LoginUser;
 import com.codedojo.security.SecurityUtil;
 import com.codedojo.service.question.JudgeCaseService;
 import jakarta.validation.Valid;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -31,37 +30,41 @@ public class JudgeCaseController {
     /**
      * 普通用户只拿得到题目自带的官方示例；非官方用例与审核字段仅管理员可见。
      *
+     * <p>这个布尔值是**服务端从 principal 算出来的**，不是请求参数——否则任何人加一个
+     * {@code ?includeHidden=true} 就能看到隐藏用例，而隐藏用例正是「不能给做题人看的判题数据」。
+     *
      * <p>提交结果那边会更宽（内容全下发 + 来源徽章），两边口径不同是刻意的，
      * 原因写在 {@code JudgeCaseServiceImpl#list}。
      */
     @GetMapping("/api/questions/{slug}/judge-cases")
-    public Result<List<JudgeCaseVO>> list(@PathVariable String slug,
-                                          @AuthenticationPrincipal LoginUser user) {
-        return Result.ok(judgeCaseService.list(slug, user != null && user.isAdmin()));
+    public Result<List<JudgeCaseVO>> list(@PathVariable String slug) {
+        return Result.ok(judgeCaseService.list(slug, SecurityUtil.isAdmin()));
     }
 
     /**
      * 任意登录用户可提交候选用例：默认 pending、不参与正式判题，管理员审核通过后才启用。
+     *
+     * <p>用例不记提交人（表里没有这一列），所以这里拿不到 {@code user} 也没传——
+     * 「谁提的」目前没有落点，属于待决的产品问题，不是漏写。
      */
     @RateLimit(limit = 20, windowSeconds = 60)
     @PostMapping("/api/questions/{slug}/judge-cases")
     public Result<JudgeCaseVO> add(@PathVariable String slug,
-                                   @Valid @RequestBody JudgeCaseRequest req,
-                                   @AuthenticationPrincipal LoginUser user) {
+                                   @Valid @RequestBody JudgeCaseRequest req) {
         return Result.ok(judgeCaseService.add(slug, req));
     }
 
     /** 管理员审核：通过用例，参与正式判题。 */
+    @PreAuthorize("hasRole('ADMIN')")
     @PostMapping("/api/judge-cases/{id}/approve")
     public Result<JudgeCaseVO> approve(@PathVariable Long id) {
-        SecurityUtil.requireAdmin();
         return Result.ok(judgeCaseService.approve(id));
     }
 
     /** 管理员审核：驳回用例。 */
+    @PreAuthorize("hasRole('ADMIN')")
     @PostMapping("/api/judge-cases/{id}/reject")
     public Result<JudgeCaseVO> reject(@PathVariable Long id) {
-        SecurityUtil.requireAdmin();
         return Result.ok(judgeCaseService.reject(id));
     }
 
@@ -73,11 +76,11 @@ public class JudgeCaseController {
      * 这样做的原因是改造前的 re-audit 会不可逆地改写题库：点一次就可能把带官方示例的题目
      * 全部翻成「待修复」（进而拒绝一切提交），同时把该题 AI 用例整批停用。
      */
+    @PreAuthorize("hasRole('ADMIN')")
     @RateLimit(limit = 5, windowSeconds = 60)
     @PostMapping("/api/questions/{slug}/re-audit")
     public Result<ReAuditResult> reAudit(@PathVariable String slug,
                                          @RequestParam(name = "dryRun", defaultValue = "true") boolean dryRun) {
-        SecurityUtil.requireAdmin();
         return Result.ok(judgeCaseService.reAudit(slug, dryRun));
     }
 }

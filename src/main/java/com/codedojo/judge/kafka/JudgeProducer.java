@@ -35,10 +35,6 @@ public class JudgeProducer implements com.codedojo.judge.JudgeTaskDispatcher {
         }
     }
 
-    public void send(Long submissionId) {
-        dispatch(submissionId);
-    }
-
     /**
      * 启动兜底与周期回收已统一由 {@code StuckSubmissionReaper} 承担：以前 local 与 deploy
      * 各写一份 requeuePending，逻辑会漂移，而且用实体做 UPDATE 时 worker_token/lease_until

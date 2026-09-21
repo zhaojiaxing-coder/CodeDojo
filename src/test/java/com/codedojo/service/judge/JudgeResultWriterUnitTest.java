@@ -1,5 +1,6 @@
 package com.codedojo.service.judge;
 
+import com.codedojo.judge.kafka.JudgeConstants;
 import com.codedojo.judge.model.JudgeReport;
 import com.codedojo.mapper.QuestionStatusMapper;
 import com.codedojo.mapper.SubmissionMapper;
@@ -8,18 +9,23 @@ import com.codedojo.model.dto.judge.CaseResult;
 import com.codedojo.model.entity.judge.Submission;
 import com.codedojo.model.entity.judge.SubmissionResult;
 import com.codedojo.model.entity.question.JudgeCase;
+import com.codedojo.model.entity.question.QuestionStatus;
 import com.codedojo.model.enums.Verdict;
 import com.codedojo.service.judge.impl.JudgeResultWriter;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.dao.DuplicateKeyException;
 
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 /**
  * 落库时的「结果 → 用例」对齐。
@@ -76,6 +82,33 @@ class JudgeResultWriterUnitTest {
         // 统计的单一真相源：总数是本次参与判题的用例数，通过数是明细里的 AC 数
         assertThat(s.getPassedCount()).isEqualTo(1);
         assertThat(s.getTotalCount()).isEqualTo(2);
+    }
+
+    /**
+     * 并发首提同一道题：两条判题线程都读到「没有状态行」，输的那条 insert 会撞
+     * {@code question_status} 的主键 {@code (user_id, question_id)}。
+     *
+     * <p>这个异常**不能往上抛**：它和刚写好的判题结果在同一个事务里，抛出去的结果是
+     * 明细与终态一起回滚，任务随后重投，用户代码被白跑一遍（租约重试上限 3 次）。
+     */
+    @Test
+    void losingTheQuestionStatusRaceKeepsTheJudgeResults() {
+        Submission s = newSubmission();
+        JudgeReport report = JudgeReport.graded(Verdict.AC,
+                List.of(new CaseResult(11L, Verdict.AC, "3", 5)), null);
+        when(questionStatusMapper.selectOne(any())).thenReturn(null);
+        when(questionStatusMapper.insert(any(QuestionStatus.class)))
+                .thenThrow(new DuplicateKeyException("question_status.PRIMARY"));
+
+        writer.persist(s, report, List.of(caseWithId(11L)));
+
+        verify(submissionResultMapper).insert(any(SubmissionResult.class));
+        assertThat(s.getStatus()).isEqualTo(JudgeConstants.STATUS_DONE);
+        assertThat(s.getVerdict()).isEqualTo("AC");
+        verify(submissionMapper).updateById(s);
+        // 输的一方退化成不看行的 UPDATE：本事务快照在更早的读取时就定了，
+        // 看不到并发赢家刚提交的那行，所以不能再 selectOne 一次
+        verify(questionStatusMapper).update(isNull(), any());
     }
 
     private Submission newSubmission() {

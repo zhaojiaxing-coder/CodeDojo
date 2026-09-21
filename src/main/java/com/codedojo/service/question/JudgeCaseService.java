@@ -65,12 +65,18 @@ public interface JudgeCaseService {
     }
 
     /**
-     * 公开用例查询条件：仅题目自带的官方示例。
+     * 公开用例查询条件：题目自带、且仍然启用的官方示例。
      * 只给展示用的读接口（题目详情 examples、用例列表），判题请用 {@link #trustedCases}。
+     *
+     * <p>{@code enabled=1} 不能省：管理员可以把一条 official 用例驳回（{@code reject}
+     * 置 enabled=0），而 {@code runOfficial} 查的是「official AND enabled=1」。
+     * 少了这个条件，被驳回的用例会继续当「示例」展示却永远不参与判题——
+     * 用户照着示例调，判题却当它不存在。
      */
     static QueryWrapper<JudgeCase> publicCases(Long questionId) {
         return new QueryWrapper<JudgeCase>()
                 .eq("question_id", questionId)
-                .eq("source", SOURCE_OFFICIAL);
+                .eq("source", SOURCE_OFFICIAL)
+                .eq("enabled", 1);
     }
 }

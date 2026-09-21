@@ -45,6 +45,8 @@ class JudgeCaseVisibilityTest {
     private QuestionMapper questionMapper;
     @Autowired
     private JudgeCaseMapper judgeCaseMapper;
+    @Autowired
+    private JudgeCaseService judgeCaseService;
 
     private Long questionId;
     private Long normalUserId;
@@ -158,5 +160,34 @@ class JudgeCaseVisibilityTest {
                 .hasSize(2)
                 .extracting(JudgeCase::getInputText)
                 .containsExactlyInAnyOrder(OFFICIAL_INPUT, HIDDEN_INPUT);
+    }
+
+    /**
+     * 被驳回的 official 不能再当「示例」下发。
+     *
+     * <p>展示口径（{@code publicCases}）一度漏了 {@code enabled=1}，而 runOfficial 与
+     * {@code trustedCases} 都只看启用中的用例：管理员驳回一条 official 之后，它会继续出现在
+     * 题目详情与用例列表里，判题却当它不存在——用户照着示例调，怎么调都过不了。
+     */
+    @Test
+    void rejectedOfficialCaseIsNoLongerOfferedAsAnExample() throws Exception {
+        JudgeCase official = judgeCaseMapper.selectOne(new QueryWrapper<JudgeCase>()
+                .eq("question_id", questionId).eq("source", "official"));
+        judgeCaseService.reject(official.getId());
+
+        mockMvc.perform(get("/api/questions/" + SLUG + "/judge-cases")
+                        .header("Authorization", "Bearer " + normalToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(0));
+
+        // reject 会 evict 详情缓存，所以这一次读到的必然是新状态
+        mockMvc.perform(get("/api/questions/" + SLUG).header("Authorization", "Bearer " + normalToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.examples.length()").value(0));
+
+        // 三处口径一致：判题同样不认这条被驳回的 official
+        assertThat(judgeCaseMapper.selectList(JudgeCaseService.trustedCases(questionId)))
+                .extracting(JudgeCase::getInputText)
+                .containsExactly(HIDDEN_INPUT);
     }
 }
