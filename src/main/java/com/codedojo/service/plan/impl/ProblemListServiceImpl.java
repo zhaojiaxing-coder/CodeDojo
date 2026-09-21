@@ -15,6 +15,7 @@ import com.codedojo.model.entity.plan.ProblemListItem;
 import com.codedojo.model.entity.question.Question;
 import com.codedojo.model.entity.question.QuestionStatus;
 import com.codedojo.model.enums.QuestionStatusType;
+import com.codedojo.security.SecurityUtil;
 import com.codedojo.service.plan.ProblemListService;
 import org.springframework.stereotype.Service;
 
@@ -125,9 +126,12 @@ public class ProblemListServiceImpl implements ProblemListService {
 
     private ProblemList requireOwnedList(Long listId, Long userId) {
         ProblemList l = problemListMapper.selectById(listId);
-        if (l == null || (l.getUserId() != null && !l.getUserId().equals(userId))) {
+        if (l == null) {
             throw new BizException(ErrorCode.LIST_NOT_FOUND, "题单不存在");
         }
+        // 走到 SecurityUtil 而不是就地比较：就地比较的历史写法把 user_id IS NULL 当成了
+        // 「无主所以谁都能改」（现在列是 NOT NULL 撞不到，但这个模式不能留在代码里）。
+        SecurityUtil.requireOwner(userId, l.getUserId(), ErrorCode.LIST_NOT_FOUND, "题单不存在");
         return l;
     }
 

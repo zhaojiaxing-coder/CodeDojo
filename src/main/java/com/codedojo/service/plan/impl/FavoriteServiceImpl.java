@@ -6,29 +6,40 @@ import com.codedojo.common.ErrorCode;
 import com.codedojo.mapper.FavoriteMapper;
 import com.codedojo.mapper.QuestionMapper;
 import com.codedojo.model.dto.plan.FavoriteVO;
+import com.codedojo.model.dto.question.QuestionListItem;
 import com.codedojo.model.entity.plan.Favorite;
 import com.codedojo.model.entity.question.Question;
+import com.codedojo.security.SecurityUtil;
 import com.codedojo.service.plan.FavoriteService;
+import com.codedojo.service.question.QuestionService;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 public class FavoriteServiceImpl implements FavoriteService {
 
     private final FavoriteMapper favoriteMapper;
     private final QuestionMapper questionMapper;
+    private final QuestionService questionService;
 
-    public FavoriteServiceImpl(FavoriteMapper favoriteMapper, QuestionMapper questionMapper) {
+    public FavoriteServiceImpl(FavoriteMapper favoriteMapper, QuestionMapper questionMapper,
+                               QuestionService questionService) {
         this.favoriteMapper = favoriteMapper;
         this.questionMapper = questionMapper;
+        this.questionService = questionService;
     }
 
     @Override
     @CacheEvict(cacheNames = {"questionList", "questionDetail"}, allEntries = true)
     public boolean toggle(Long questionId, Long userId) {
+        SecurityUtil.requireLogin(userId);
         if (questionMapper.selectById(questionId) == null) {
             throw new BizException(ErrorCode.QUESTION_NOT_FOUND, "题目不存在");
         }
@@ -48,24 +59,42 @@ public class FavoriteServiceImpl implements FavoriteService {
 
     @Override
     public List<FavoriteVO> list(Long userId) {
+        // 未登录回 401，而不是一份空列表：空列表与「你真的没有收藏」在前端长得一样，
+        // 登录过期时会安静地显示成「收藏是空的」，用户不会知道该重新登录。
+        SecurityUtil.requireLogin(userId);
+        // 顺序由收藏时间决定（favorite.created_at desc），不是题目顺序
         List<Favorite> favorites = favoriteMapper.selectList(
                 new QueryWrapper<Favorite>().eq("user_id", userId).orderByDesc("created_at"));
+        if (favorites.isEmpty()) {
+            return List.of();
+        }
+        // 一次把题目取回来：原来这里是每行一次 selectById（N+1）
+        Map<Long, Question> byId = questionMapper.selectList(new QueryWrapper<Question>()
+                        .in("id", favorites.stream().map(Favorite::getQuestionId).distinct().toList()))
+                .stream().collect(Collectors.toMap(Question::getId, Function.identity()));
+        // 状态与标签交给题库列表那份投影：收藏页的列集和题库页是同一套，
+        // 各拼一份的下场是同一道题在题库页「尝试过」、在收藏页「未做」
+        Map<Long, QuestionListItem> items = questionService.listItems(
+                        favorites.stream().map(f -> byId.get(f.getQuestionId()))
+                                .filter(Objects::nonNull).toList(), userId)
+                .stream().collect(Collectors.toMap(QuestionListItem::getId, Function.identity()));
+
         List<FavoriteVO> vos = new ArrayList<>();
         for (Favorite f : favorites) {
-            Question q = questionMapper.selectById(f.getQuestionId());
-            if (q == null) {
-                continue;
+            QuestionListItem item = items.get(f.getQuestionId());
+            if (item == null) {
+                continue; // 题目已下架：投影里没有，跳过（不能塞个只有 id 的假行）
             }
             FavoriteVO vo = new FavoriteVO();
-            vo.setId(q.getId());
-            vo.setQuestionId(q.getId());
-            vo.setFrontendId(q.getFrontendId());
-            vo.setSlug(q.getSlug());
-            vo.setTitle(q.getTitle());
-            vo.setDifficulty(q.getDifficulty());
-            vo.setFrequency(q.getFrequency());
-            vo.setStatus("todo");
-            vo.setTags(List.of());
+            vo.setId(item.getId());
+            vo.setQuestionId(item.getId());
+            vo.setFrontendId(item.getFrontendId());
+            vo.setSlug(item.getSlug());
+            vo.setTitle(item.getTitle());
+            vo.setDifficulty(item.getDifficulty());
+            vo.setFrequency(item.getFrequency());
+            vo.setStatus(item.getStatus());
+            vo.setTags(item.getTags());
             vo.setFavorite(true);
             vo.setCreatedAt(f.getCreatedAt());
             vos.add(vo);

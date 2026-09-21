@@ -107,7 +107,7 @@ public class QuestionServiceImpl implements QuestionService {
         }
 
         Page<Question> result = questionMapper.selectPage(new Page<>(page, size), qw);
-        List<QuestionListItem> items = toListItems(result.getRecords(), userId);
+        List<QuestionListItem> items = listItems(result.getRecords(), userId);
         return new PageResult<>(items, result.getTotal(), result.getCurrent(), result.getSize());
     }
 
@@ -117,8 +117,8 @@ public class QuestionServiceImpl implements QuestionService {
         Question prev = adjacent(current, false);
         Question next = adjacent(current, true);
         return new QuestionNeighbors(
-                prev == null ? null : toListItems(List.of(prev), userId).get(0),
-                next == null ? null : toListItems(List.of(next), userId).get(0));
+                prev == null ? null : listItems(List.of(prev), userId).get(0),
+                next == null ? null : listItems(List.of(next), userId).get(0));
     }
 
     /**
@@ -249,7 +249,8 @@ public class QuestionServiceImpl implements QuestionService {
         }
     }
 
-    private List<QuestionListItem> toListItems(List<Question> questions, Long userId) {
+    @Override
+    public List<QuestionListItem> listItems(List<Question> questions, Long userId) {
         if (questions.isEmpty()) {
             return List.of();
         }

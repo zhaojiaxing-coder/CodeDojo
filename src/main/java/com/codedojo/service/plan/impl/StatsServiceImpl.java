@@ -9,6 +9,7 @@ import com.codedojo.model.entity.question.Question;
 import com.codedojo.model.entity.question.QuestionStatus;
 import com.codedojo.model.entity.judge.Submission;
 import com.codedojo.model.enums.QuestionStatusType;
+import com.codedojo.security.SecurityUtil;
 import com.codedojo.service.plan.StatsService;
 import org.springframework.stereotype.Service;
 
@@ -36,6 +37,9 @@ public class StatsServiceImpl implements StatsService {
 
     @Override
     public StatsDTO stats(Long userId) {
+        // 未登录时 `eq("user_id", null)` 一条都匹配不上，会安静地回一份「全是 0」的统计，
+        // 与「新账号还没做题」无法区分。统计属于归属类接口，入口必须有登录用户。
+        SecurityUtil.requireLogin(userId);
         StatsDTO s = new StatsDTO();
         s.setTotalQuestions(questionMapper.selectCount(null));
 

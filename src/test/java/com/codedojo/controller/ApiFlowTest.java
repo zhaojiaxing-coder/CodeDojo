@@ -213,6 +213,30 @@ class ApiFlowTest {
                 .andExpect(jsonPath("$.data").value(false));
     }
 
+    /**
+     * 收藏页的列集和题库页是同一套，状态与标签必须同源。
+     *
+     * <p>这里先给该用户造一条 tried 记录再查收藏页：硬编码 status="todo"、tags=[] 的实现
+     * 会在这里当场露馅（同一道题在题库页「尝试过」、在收藏页「未做」）。
+     */
+    @Test
+    void favoriteListReportsTheRealStatusAndTags() throws Exception {
+        mockMvc.perform(post("/api/favorites/" + questionId).header("Authorization", bearer()))
+                .andExpect(status().isOk());
+
+        QuestionStatus st = new QuestionStatus();
+        st.setUserId(userId);
+        st.setQuestionId(questionId);
+        st.setStatus("tried");
+        questionStatusMapper.insert(st);
+
+        mockMvc.perform(get("/api/favorites").header("Authorization", bearer()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].questionId").value(questionId))
+                .andExpect(jsonPath("$.data[0].status").value("tried"))
+                .andExpect(jsonPath("$.data[0].tags[0]").value("数组"));
+    }
+
     @Test
     void addAndListJudgeCases() throws Exception {
         mockMvc.perform(post("/api/questions/" + SLUG + "/judge-cases")

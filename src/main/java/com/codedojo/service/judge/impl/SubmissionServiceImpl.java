@@ -29,6 +29,7 @@ import com.codedojo.model.enums.FailureReason;
 import com.codedojo.model.enums.SubmissionStatus;
 import com.codedojo.model.enums.Verdict;
 import com.codedojo.judgecase.ReplayDecision;
+import com.codedojo.security.SecurityUtil;
 import com.codedojo.service.question.JudgeCaseService;
 import org.springframework.stereotype.Service;
 
@@ -132,9 +133,7 @@ public class SubmissionServiceImpl implements SubmissionService {
 
     @Override
     public Long submit(String slug, String code, Long userId, String language) {
-        if (userId == null) {
-            throw new BizException(ErrorCode.UNAUTHORIZED, "请先登录");
-        }
+        SecurityUtil.requireLogin(userId);
         Question q = requireQuestion(slug);
         // ① 转换未通过校验的题目禁止判题
         if (!ReplayDecision.CONVERT_OK.equals(q.getConvertStatus())) {
@@ -168,35 +167,37 @@ public class SubmissionServiceImpl implements SubmissionService {
             throw new BizException(ErrorCode.SUBMISSION_NOT_FOUND, "提交记录不存在");
         }
         // 归属校验：不是自己的提交，与不存在同等对待，避免暴露资源是否存在
-        if (userId == null || s.getUserId() == null || !userId.equals(s.getUserId())) {
-            throw new BizException(ErrorCode.SUBMISSION_NOT_FOUND, "提交记录不存在");
-        }
+        SecurityUtil.requireOwner(userId, s.getUserId(), ErrorCode.SUBMISSION_NOT_FOUND, "提交记录不存在");
         Question q = questionMapper.selectById(s.getQuestionId());
-        return toVO(s, q == null ? null : q.getSlug(), true);
+        return toVO(s, q, true);
     }
 
     @Override
     public List<SubmissionVO> listSubmissions(String slug, Long userId) {
-        requireLogin(userId);
+        SecurityUtil.requireLogin(userId);
         Question q = requireQuestion(slug);
         List<Submission> subs = submissionMapper.selectList(new QueryWrapper<Submission>()
                 .eq("user_id", userId).eq("question_id", q.getId()).orderByDesc("id"));
         List<SubmissionVO> vos = new ArrayList<>();
         for (Submission s : subs) {
-            vos.add(toVO(s, q.getSlug(), false));
+            vos.add(toVO(s, q, false));
         }
         return vos;
     }
 
     @Override
     public List<SubmissionVO> listAllSubmissions(Long userId) {
-        requireLogin(userId);
+        SecurityUtil.requireLogin(userId);
         List<Submission> subs = submissionMapper.selectList(new QueryWrapper<Submission>()
                 .eq("user_id", userId).orderByDesc("id").last("limit 100"));
+        // 一次把题目取回来：这里原本每行查一次、toVO 里再查一次（100 行上限 ⇒ 约 200 次查询）
+        Map<Long, Question> questions = subs.isEmpty() ? Map.of()
+                : questionMapper.selectList(new QueryWrapper<Question>()
+                                .in("id", subs.stream().map(Submission::getQuestionId).distinct().toList()))
+                        .stream().collect(Collectors.toMap(Question::getId, Function.identity()));
         List<SubmissionVO> vos = new ArrayList<>();
         for (Submission s : subs) {
-            Question q = questionMapper.selectById(s.getQuestionId());
-            vos.add(toVO(s, q == null ? null : q.getSlug(), false));
+            vos.add(toVO(s, questions.get(s.getQuestionId()), false));
         }
         return vos;
     }
@@ -209,12 +210,6 @@ public class SubmissionServiceImpl implements SubmissionService {
         return SubmissionStatus.isValid(status) ? status : JudgeConstants.STATUS_DONE;
     }
 
-    private void requireLogin(Long userId) {
-        if (userId == null) {
-            throw new BizException(ErrorCode.UNAUTHORIZED, "请先登录");
-        }
-    }
-
     private Question requireQuestion(String slug) {
         Question q = questionMapper.selectOne(new QueryWrapper<Question>().eq("slug", slug));
         if (q == null) {
@@ -223,13 +218,12 @@ public class SubmissionServiceImpl implements SubmissionService {
         return q;
     }
 
-    private SubmissionVO toVO(Submission s, String slug, boolean withResults) {
+    private SubmissionVO toVO(Submission s, Question q, boolean withResults) {
         SubmissionVO vo = new SubmissionVO();
         vo.setId(s.getId());
         vo.setQuestionId(s.getQuestionId());
-        vo.setSlug(slug);
-        // 列表页需要显示题目名称；详情和列表使用同一份题目快照。
-        Question q = questionMapper.selectById(s.getQuestionId());
+        // 列表页需要显示题目名称；题目由调用方查好传进来（详情页轮询时这里曾被重复查一次）
+        vo.setSlug(q == null ? null : q.getSlug());
         vo.setQuestionTitle(q == null ? null : q.getTitle());
         vo.setVerdict(s.getVerdict());
         vo.setFailureReason(s.getFailureReason());
