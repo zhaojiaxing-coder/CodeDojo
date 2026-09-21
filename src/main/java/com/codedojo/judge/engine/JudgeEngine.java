@@ -27,16 +27,58 @@ import java.util.UUID;
 
 @Component
 public class JudgeEngine {
+    /**
+     * 基线 = 注入之前这些限制的实际取值。它们存在的唯一作用是当上界：判题执行的是用户
+     * 提交的任意代码，沙箱红线是**只准收紧不准放宽**，所以任何比这里更松的配置都在启动时被拒绝。
+     */
+    public static final long BASELINE_COMPILE_TIMEOUT_MS = 10_000;
+    public static final long BASELINE_CASE_TIMEOUT_MS = 2_000;
+    public static final long BASELINE_RUN_TIMEOUT_MS = 5_000;
+    public static final long BASELINE_OUTPUT_BYTES = 10 * 1024 * 1024;
+
+    /**
+     * 编译阶段的输出上限冻结在 1MB，不做成可调项：那里装的是编译器自己的诊断信息，
+     * 不是用户可控的数据量，没有按环境放宽的理由。
+     */
+    private static final long COMPILE_OUTPUT_BYTES = 1024 * 1024;
+
     private final JudgeExecutor executor;
     private final String workRoot;
     private final MeterRegistry meterRegistry;
+    private final long compileTimeoutMs;
+    private final long caseTimeoutMs;
+    private final long runTimeoutMs;
+    private final long outputBytes;
 
     public JudgeEngine(JudgeExecutor executor,
                        @Value("${judge.work-dir:${java.io.tmpdir}/codedojo}") String workRoot,
-                       MeterRegistry meterRegistry) {
+                       MeterRegistry meterRegistry,
+                       @Value("${judge.compile-timeout-ms:10000}") long compileTimeoutMs,
+                       @Value("${judge.case-timeout-ms:2000}") long caseTimeoutMs,
+                       @Value("${judge.run-timeout-ms:5000}") long runTimeoutMs,
+                       @Value("${judge.output-bytes:10485760}") long outputBytes) {
         this.executor = executor;
         this.workRoot = workRoot;
         this.meterRegistry = meterRegistry;
+        this.compileTimeoutMs = requireNoLooser("judge.compile-timeout-ms",
+                compileTimeoutMs, BASELINE_COMPILE_TIMEOUT_MS);
+        this.caseTimeoutMs = requireNoLooser("judge.case-timeout-ms",
+                caseTimeoutMs, BASELINE_CASE_TIMEOUT_MS);
+        this.runTimeoutMs = requireNoLooser("judge.run-timeout-ms",
+                runTimeoutMs, BASELINE_RUN_TIMEOUT_MS);
+        this.outputBytes = requireNoLooser("judge.output-bytes",
+                outputBytes, BASELINE_OUTPUT_BYTES);
+    }
+
+    private static long requireNoLooser(String key, long configured, long baseline) {
+        if (configured <= 0) {
+            throw new IllegalStateException(key + " 必须是正数，实际 " + configured);
+        }
+        if (configured > baseline) {
+            throw new IllegalStateException(key + " 比基线更松：" + configured + " > " + baseline
+                    + "（判题沙箱的执行限制只准收紧，不准放宽）");
+        }
+        return configured;
     }
 
     /**
@@ -60,7 +102,7 @@ public class JudgeEngine {
             Files.writeString(d.resolve(lang.sourceFileName()), code);
 
             ExecutionResult compile = executor.execute(new ExecutionRequest(
-                    dir, lang.compileCommand(lang.sourceFileName()), "", 10000, 1024 * 1024));
+                    dir, lang.compileCommand(lang.sourceFileName()), "", compileTimeoutMs, COMPILE_OUTPUT_BYTES));
             ensureExecutionSucceeded(compile);
             if (compile.getExitCode() != 0) {
                 return JudgeReport.graded(Verdict.CE, List.of(), compile.getStderr());
@@ -75,7 +117,7 @@ public class JudgeEngine {
             for (CaseInput c : cases) {
                 long t0 = System.currentTimeMillis();
                 ExecutionResult r = executor.execute(new ExecutionRequest(
-                        dir, lang.runCommand("Main"), c.getInput(), 2000, 10 * 1024 * 1024));
+                        dir, lang.runCommand("Main"), c.getInput(), caseTimeoutMs, outputBytes));
                 ensureExecutionSucceeded(r);
                 long ms = System.currentTimeMillis() - t0;
                 Verdict v = classify(r, c.getExpected());
@@ -103,7 +145,7 @@ public class JudgeEngine {
             Files.writeString(d.resolve(lang.sourceFileName()), code);
 
             ExecutionResult compile = executor.execute(new ExecutionRequest(
-                    dir, lang.compileCommand(lang.sourceFileName()), "", 10000, 1024 * 1024));
+                    dir, lang.compileCommand(lang.sourceFileName()), "", compileTimeoutMs, COMPILE_OUTPUT_BYTES));
             ensureExecutionSucceeded(compile);
             if (compile.getExitCode() != 0) {
                 return RunReport.ran(Verdict.CE, "", compile.getStderr(), 0);
@@ -111,7 +153,7 @@ public class JudgeEngine {
 
             long t0 = System.currentTimeMillis();
             ExecutionResult r = executor.execute(new ExecutionRequest(
-                    dir, lang.runCommand("Main"), input, 5000, 10 * 1024 * 1024));
+                    dir, lang.runCommand("Main"), input, runTimeoutMs, outputBytes));
             ensureExecutionSucceeded(r);
             long ms = System.currentTimeMillis() - t0;
             return RunReport.ran(classifyRun(r), r.getStdout(), r.getStderr(), ms);

@@ -26,7 +26,9 @@ class JudgeEngineTest {
 
     @BeforeEach
     void setUp() {
-        engine = new JudgeEngine(new ProcessExecutor(), dir.toString(), new SimpleMeterRegistry());
+        engine = new JudgeEngine(new ProcessExecutor(), dir.toString(), new SimpleMeterRegistry(),
+                JudgeEngine.BASELINE_COMPILE_TIMEOUT_MS, JudgeEngine.BASELINE_CASE_TIMEOUT_MS,
+                JudgeEngine.BASELINE_RUN_TIMEOUT_MS, JudgeEngine.BASELINE_OUTPUT_BYTES);
     }
 
     private static final String AC_CODE = """
@@ -128,10 +130,55 @@ class JudgeEngineTest {
         JudgeExecutor unavailable = request -> ExecutionResult.infrastructureFailure(
                 com.codedojo.judge.model.ExecutionFailureReason.PROCESS_START_FAILED,
                 "runtime unavailable");
-        JudgeEngine unavailableEngine = new JudgeEngine(unavailable, dir.toString(), new SimpleMeterRegistry());
+        JudgeEngine unavailableEngine = new JudgeEngine(unavailable, dir.toString(), new SimpleMeterRegistry(),
+                JudgeEngine.BASELINE_COMPILE_TIMEOUT_MS, JudgeEngine.BASELINE_CASE_TIMEOUT_MS,
+                JudgeEngine.BASELINE_RUN_TIMEOUT_MS, JudgeEngine.BASELINE_OUTPUT_BYTES);
 
         assertThatThrownBy(() -> unavailableEngine.judge(new JavaLanguage(), AC_CODE,
                 List.of(new CaseInput("1 2", "3"))))
                 .isInstanceOf(JudgeInfrastructureException.class);
+    }
+
+    /**
+     * 判题的超时与输出上限一度是散在四处的字面量：既没法按环境收紧，也没法验证。
+     * 注入之后必须守住沙箱红线——**只准比基线更紧**。配得更松就拒绝启动，
+     * 而不是等某次误把限制放宽之后，在事故现场才发现。
+     */
+    @Test
+    void refusesAnyLimitLooserThanTheBaseline() {
+        assertThatThrownBy(() -> newEngine(JudgeEngine.BASELINE_COMPILE_TIMEOUT_MS + 1,
+                JudgeEngine.BASELINE_CASE_TIMEOUT_MS, JudgeEngine.BASELINE_RUN_TIMEOUT_MS,
+                JudgeEngine.BASELINE_OUTPUT_BYTES))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("judge.compile-timeout-ms");
+
+        assertThatThrownBy(() -> newEngine(JudgeEngine.BASELINE_COMPILE_TIMEOUT_MS,
+                JudgeEngine.BASELINE_CASE_TIMEOUT_MS + 1, JudgeEngine.BASELINE_RUN_TIMEOUT_MS,
+                JudgeEngine.BASELINE_OUTPUT_BYTES))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("judge.case-timeout-ms");
+
+        assertThatThrownBy(() -> newEngine(JudgeEngine.BASELINE_COMPILE_TIMEOUT_MS,
+                JudgeEngine.BASELINE_CASE_TIMEOUT_MS, JudgeEngine.BASELINE_RUN_TIMEOUT_MS + 1,
+                JudgeEngine.BASELINE_OUTPUT_BYTES))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("judge.run-timeout-ms");
+
+        assertThatThrownBy(() -> newEngine(JudgeEngine.BASELINE_COMPILE_TIMEOUT_MS,
+                JudgeEngine.BASELINE_CASE_TIMEOUT_MS, JudgeEngine.BASELINE_RUN_TIMEOUT_MS,
+                JudgeEngine.BASELINE_OUTPUT_BYTES + 1))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("judge.output-bytes");
+    }
+
+    /** 收紧是允许的方向，必须照常接受。 */
+    @Test
+    void acceptsTighterLimits() {
+        newEngine(5000, 1000, 2000, 1024 * 1024);
+    }
+
+    private JudgeEngine newEngine(long compileMs, long caseMs, long runMs, long outputBytes) {
+        return new JudgeEngine(new ProcessExecutor(), dir.toString(), new SimpleMeterRegistry(),
+                compileMs, caseMs, runMs, outputBytes);
     }
 }
