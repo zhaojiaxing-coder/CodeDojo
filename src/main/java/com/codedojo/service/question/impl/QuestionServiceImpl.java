@@ -66,11 +66,11 @@ public class QuestionServiceImpl implements QuestionService {
 
     @Override
     public Question requireQuestion(String slug) {
-        Question q = questionMapper.selectOne(new QueryWrapper<Question>().eq("slug", slug));
-        if (q == null) {
+        Question question = questionMapper.selectOne(new QueryWrapper<Question>().eq("slug", slug));
+        if (question == null) {
             throw new BizException(ErrorCode.QUESTION_NOT_FOUND, "题目不存在");
         }
-        return q;
+        return question;
     }
 
     @Override
@@ -82,33 +82,56 @@ public class QuestionServiceImpl implements QuestionService {
             size = 500;
         }
 
-        QueryWrapper<Question> qw = new QueryWrapper<>();
+        QueryWrapper<Question> queryWrapper = new QueryWrapper<>();
         if (query.getDifficulty() != null) {
-            qw.eq("difficulty", query.getDifficulty());
+            queryWrapper.eq("difficulty", query.getDifficulty());
         }
         if (query.getSearch() != null && !query.getSearch().isBlank()) {
-            qw.like("title", query.getSearch().trim());
+            queryWrapper.like("title", query.getSearch().trim());
         }
         if (query.getTag() != null && !query.getTag().isBlank()) {
             Tag tag = tagMapper.selectOne(new QueryWrapper<Tag>().eq("slug", query.getTag().trim()));
             if (tag == null) {
                 return new PageResult<>(List.of(), 0, page, size);
             }
-            qw.exists("SELECT 1 FROM question_tag qt WHERE qt.question_id = question.id AND qt.tag_id = {0}",
+            queryWrapper.exists("SELECT 1 FROM question_tag qt WHERE qt.question_id = question.id AND qt.tag_id = {0}",
                     tag.getId());
         }
         if (query.getStatus() != null && !query.getStatus().isBlank() && userId != null) {
-            applyStatusFilter(qw, query.getStatus().trim(), userId);
+            applyStatusFilter(queryWrapper, query.getStatus().trim(), userId);
         }
-        if ("frontendId".equals(query.getSort())) {
-            qw.last("ORDER BY (frontend_id IS NULL), CAST(frontend_id AS UNSIGNED), id");
-        } else {
-            qw.orderByDesc("frequency").orderByAsc("id");
-        }
+        applySort(queryWrapper, query.getSort(), query.getOrder());
 
-        Page<Question> result = questionMapper.selectPage(new Page<>(page, size), qw);
+        Page<Question> result = questionMapper.selectPage(new Page<>(page, size), queryWrapper);
         List<QuestionListItem> items = listItems(result.getRecords(), userId);
         return new PageResult<>(items, result.getTotal(), result.getCurrent(), result.getSize());
+    }
+
+    /**
+     * 排序白名单：只认这三种键，别的一律回落「频次降序」。
+     *
+     * <p>{@code sort} 与 {@code order} 都不会被拼进 SQL——先在这里查表，落到的是固定的
+     * orderBy 调用，所以多一个参数不会多一个注入面。
+     *
+     * <p>两条刻意的取法：
+     * <ul>
+     *   <li><b>题号固定升序、忽略 {@code order}</b>：题目详情的「上一题/下一题」用的是同一个
+     *       顺序（见 {@link #NEIGHBOR_ORDER}），让列表能反序会把这两个顺序拆开。</li>
+     *   <li><b>难度排序内部按频次降序</b>：刷题时同一难度先看高频，和默认排序取向一致；
+     *       末位统一 {@code id} 升序兜底——并列的行没有稳定次序时，分页边界上会重复出现或整个漏掉。</li>
+     * </ul>
+     */
+    private void applySort(QueryWrapper<Question> queryWrapper, String sort, String order) {
+        boolean asc = "asc".equalsIgnoreCase(order);
+        if ("frontendId".equals(sort)) {
+            queryWrapper.last(NEIGHBOR_ORDER);
+            return;
+        }
+        if ("difficulty".equals(sort)) {
+            queryWrapper.orderBy(true, asc, "difficulty").orderByDesc("frequency").orderByAsc("id");
+            return;
+        }
+        queryWrapper.orderBy(true, asc, "frequency").orderByAsc("id");
     }
 
     @Override
@@ -137,18 +160,18 @@ public class QuestionServiceImpl implements QuestionService {
     private Question adjacent(Question current, boolean forward) {
         int nullFlag = current.getFrontendId() == null ? 1 : 0;
         long frontendId = parseFrontendId(current.getFrontendId());
-        String op = forward ? ">" : "<";
+        String operator = forward ? ">" : "<";
 
-        QueryWrapper<Question> qw = new QueryWrapper<>();
-        qw.apply("((frontend_id IS NULL) " + op + " {0})"
+        QueryWrapper<Question> queryWrapper = new QueryWrapper<>();
+        queryWrapper.apply("((frontend_id IS NULL) " + operator + " {0})"
                         + " OR ((frontend_id IS NULL) = {0}"
-                        + " AND CAST(COALESCE(frontend_id, '0') AS UNSIGNED) " + op + " {1})"
+                        + " AND CAST(COALESCE(frontend_id, '0') AS UNSIGNED) " + operator + " {1})"
                         + " OR ((frontend_id IS NULL) = {0}"
                         + " AND CAST(COALESCE(frontend_id, '0') AS UNSIGNED) = {1}"
-                        + " AND id " + op + " {2})",
+                        + " AND id " + operator + " {2})",
                 nullFlag, frontendId, current.getId());
-        qw.last(NEIGHBOR_ORDER + (forward ? " ASC" : " DESC") + " LIMIT 1");
-        return questionMapper.selectOne(qw);
+        queryWrapper.last(NEIGHBOR_ORDER + (forward ? " ASC" : " DESC") + " LIMIT 1");
+        return questionMapper.selectOne(queryWrapper);
     }
 
     private static long parseFrontendId(String frontendId) {
@@ -165,30 +188,30 @@ public class QuestionServiceImpl implements QuestionService {
     @Override
     @Cacheable(value = "questionDetail", key = "#slug + ':' + #userId")
     public QuestionDetail detail(String slug, Long userId) {
-        Question q = requireQuestion(slug);
-        QuestionDetail d = new QuestionDetail();
-        d.setId(q.getId());
-        d.setFrontendId(q.getFrontendId());
-        d.setSlug(q.getSlug());
-        d.setTitle(q.getTitle());
+        Question question = requireQuestion(slug);
+        QuestionDetail detail = new QuestionDetail();
+        detail.setId(question.getId());
+        detail.setFrontendId(question.getFrontendId());
+        detail.setSlug(question.getSlug());
+        detail.setTitle(question.getTitle());
         // 题面会以 dangerouslySetInnerHTML 渲染，出口统一过白名单
-        d.setContentHtml(htmlSanitizer.clean(q.getContentHtml()));
-        d.setDifficulty(q.getDifficulty());
-        d.setFrequency(q.getFrequency());
-        d.setInputFormat(htmlSanitizer.clean(q.getInputFormat()));
-        d.setOutputFormat(htmlSanitizer.clean(q.getOutputFormat()));
-        d.setMainTemplate(q.getMainTemplate());
-        d.setConvertStatus(q.getConvertStatus());
-        d.setTags(tagsOf(q.getId()));
-        d.setStatus(statusOf(q.getId(), userId));
-        d.setFavorite(isFavorite(q.getId(), userId));
+        detail.setContentHtml(htmlSanitizer.clean(question.getContentHtml()));
+        detail.setDifficulty(question.getDifficulty());
+        detail.setFrequency(question.getFrequency());
+        detail.setInputFormat(htmlSanitizer.clean(question.getInputFormat()));
+        detail.setOutputFormat(htmlSanitizer.clean(question.getOutputFormat()));
+        detail.setMainTemplate(question.getMainTemplate());
+        detail.setConvertStatus(question.getConvertStatus());
+        detail.setTags(tagsOf(question.getId()));
+        detail.setStatus(statusOf(question.getId(), userId));
+        detail.setFavorite(isFavorite(question.getId(), userId));
         // 只暴露题目自带的官方示例：consensus/approved 属于隐藏判题用例，不能当示例下发
         List<JudgeCase> cases = judgeCaseMapper.selectList(
-                JudgeCaseService.publicCases(q.getId()).orderByAsc("id"));
-        d.setExamples(cases.stream().limit(5)
-                .map(c -> new QuestionExample(c.getInputText(), c.getExpectedOutput()))
+                JudgeCaseService.publicCases(question.getId()).orderByAsc("id"));
+        detail.setExamples(cases.stream().limit(5)
+                .map(judgeCase -> new QuestionExample(judgeCase.getInputText(), judgeCase.getExpectedOutput()))
                 .toList());
-        return d;
+        return detail;
     }
 
     @Override
@@ -198,35 +221,35 @@ public class QuestionServiceImpl implements QuestionService {
         List<QuestionTag> links = questionTagMapper.selectList(new QueryWrapper<QuestionTag>());
         Map<Long, Long> countByTag = links.stream()
                 .collect(Collectors.groupingBy(QuestionTag::getTagId, Collectors.counting()));
-        return tags.stream().map(t -> {
-            TagVO vo = new TagVO();
-            vo.setId(t.getId());
-            vo.setName(t.getName());
-            vo.setSlug(t.getSlug());
-            vo.setCount(countByTag.getOrDefault(t.getId(), 0L));
-            return vo;
+        return tags.stream().map(tag -> {
+            TagVO tagVO = new TagVO();
+            tagVO.setId(tag.getId());
+            tagVO.setName(tag.getName());
+            tagVO.setSlug(tag.getSlug());
+            tagVO.setCount(countByTag.getOrDefault(tag.getId(), 0L));
+            return tagVO;
         }).toArray(TagVO[]::new);
     }
 
     @Override
     public QuestionDetail random(Integer difficulty, String tag, String status, Long userId) {
-        QueryWrapper<Question> qw = new QueryWrapper<>();
+        QueryWrapper<Question> queryWrapper = new QueryWrapper<>();
         if (difficulty != null) {
-            qw.eq("difficulty", difficulty);
+            queryWrapper.eq("difficulty", difficulty);
         }
         if (tag != null && !tag.isBlank()) {
-            Tag t = tagMapper.selectOne(new QueryWrapper<Tag>().eq("slug", tag.trim()));
-            if (t == null) {
+            Tag matchedTag = tagMapper.selectOne(new QueryWrapper<Tag>().eq("slug", tag.trim()));
+            if (matchedTag == null) {
                 return null;
             }
-            qw.inSql("id", "SELECT question_id FROM question_tag WHERE tag_id = " + t.getId());
+            queryWrapper.inSql("id", "SELECT question_id FROM question_tag WHERE tag_id = " + matchedTag.getId());
         }
         if (status != null && !status.isBlank() && userId != null) {
-            applyStatusFilter(qw, status.trim(), userId);
+            applyStatusFilter(queryWrapper, status.trim(), userId);
         }
-        qw.last("ORDER BY RAND() LIMIT 1");
-        Question q = questionMapper.selectOne(qw);
-        return q == null ? null : detail(q.getSlug(), userId);
+        queryWrapper.last("ORDER BY RAND() LIMIT 1");
+        Question question = questionMapper.selectOne(queryWrapper);
+        return question == null ? null : detail(question.getSlug(), userId);
     }
 
     /**
@@ -234,14 +257,14 @@ public class QuestionServiceImpl implements QuestionService {
      * todo = 没有任何状态记录或状态不是 tried/solved；tried/solved 走状态表精确匹配。
      * 非法状态直接抛参数错误。
      */
-    private void applyStatusFilter(QueryWrapper<Question> qw, String status, Long userId) {
+    private void applyStatusFilter(QueryWrapper<Question> queryWrapper, String status, Long userId) {
         if (QuestionStatusType.TODO.value.equals(status)) {
-            qw.notExists("SELECT 1 FROM question_status qs WHERE qs.user_id = {0}"
+            queryWrapper.notExists("SELECT 1 FROM question_status qs WHERE qs.user_id = {0}"
                             + " AND qs.question_id = question.id AND qs.status IN ('tried','solved')",
                     userId);
         } else if (QuestionStatusType.TRIED.value.equals(status)
                 || QuestionStatusType.SOLVED.value.equals(status)) {
-            qw.exists("SELECT 1 FROM question_status qs WHERE qs.user_id = {0}"
+            queryWrapper.exists("SELECT 1 FROM question_status qs WHERE qs.user_id = {0}"
                             + " AND qs.question_id = question.id AND qs.status = {1}",
                     userId, status);
         } else {
@@ -260,18 +283,18 @@ public class QuestionServiceImpl implements QuestionService {
         Set<Long> favorites = favoriteIds(ids, userId);
 
         List<QuestionListItem> items = new ArrayList<>();
-        for (Question q : questions) {
+        for (Question question : questions) {
             QuestionListItem item = new QuestionListItem();
-            item.setId(q.getId());
-            item.setFrontendId(q.getFrontendId());
-            item.setSlug(q.getSlug());
-            item.setTitle(q.getTitle());
-            item.setDifficulty(q.getDifficulty());
-            item.setFrequency(q.getFrequency());
-            item.setConvertStatus(q.getConvertStatus());
-            item.setTags(tagsByQuestion.getOrDefault(q.getId(), List.of()));
-            item.setStatus(statusByQuestion.getOrDefault(q.getId(), QuestionStatusType.TODO.value));
-            item.setFavorite(favorites.contains(q.getId()));
+            item.setId(question.getId());
+            item.setFrontendId(question.getFrontendId());
+            item.setSlug(question.getSlug());
+            item.setTitle(question.getTitle());
+            item.setDifficulty(question.getDifficulty());
+            item.setFrequency(question.getFrequency());
+            item.setConvertStatus(question.getConvertStatus());
+            item.setTags(tagsByQuestion.getOrDefault(question.getId(), List.of()));
+            item.setStatus(statusByQuestion.getOrDefault(question.getId(), QuestionStatusType.TODO.value));
+            item.setFavorite(favorites.contains(question.getId()));
             items.add(item);
         }
         return items;
@@ -304,8 +327,8 @@ public class QuestionServiceImpl implements QuestionService {
         List<QuestionStatus> statuses = questionStatusMapper.selectList(
                 new QueryWrapper<QuestionStatus>().eq("user_id", userId).in("question_id", questionIds));
         return statuses.stream().collect(Collectors.toMap(
-                QuestionStatus::getQuestionId, s -> s.getStatus() == null
-                        ? QuestionStatusType.TODO.value : s.getStatus(), (a, b) -> a));
+                QuestionStatus::getQuestionId, questionStatus -> questionStatus.getStatus() == null
+                        ? QuestionStatusType.TODO.value : questionStatus.getStatus(), (a, b) -> a));
     }
 
     private Set<Long> favoriteIds(List<Long> questionIds, Long userId) {
@@ -321,9 +344,9 @@ public class QuestionServiceImpl implements QuestionService {
         if (userId == null) {
             return QuestionStatusType.TODO.value;
         }
-        QuestionStatus s = questionStatusMapper.selectOne(new QueryWrapper<QuestionStatus>()
+        QuestionStatus questionStatus = questionStatusMapper.selectOne(new QueryWrapper<QuestionStatus>()
                 .eq("user_id", userId).eq("question_id", questionId));
-        return s == null || s.getStatus() == null ? QuestionStatusType.TODO.value : s.getStatus();
+        return questionStatus == null || questionStatus.getStatus() == null ? QuestionStatusType.TODO.value : questionStatus.getStatus();
     }
 
     private boolean isFavorite(Long questionId, Long userId) {
