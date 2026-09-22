@@ -8,9 +8,11 @@ export default function NavBar() {
   const username = getUsername();
 
   function submitSearch() {
-    const q = query.trim();
+    const trimmedQuery = query.trim();
     void navigate(
-      q ? `/questions?search=${encodeURIComponent(q)}` : '/questions',
+      trimmedQuery
+        ? `/questions?search=${encodeURIComponent(trimmedQuery)}`
+        : '/questions',
     );
   }
 

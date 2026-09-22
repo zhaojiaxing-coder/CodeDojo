@@ -10,7 +10,7 @@ import type { ToastContextValue } from '../components/toastContext';
  * `react/only-export-components` 规则也是这个诉求）。
  */
 export function useToast(): ToastContextValue {
-  const ctx = useContext(ToastContext);
-  if (!ctx) throw new Error('useToast 必须在 ToastProvider 内使用');
-  return ctx;
+  const context = useContext(ToastContext);
+  if (!context) throw new Error('useToast 必须在 ToastProvider 内使用');
+  return context;
 }

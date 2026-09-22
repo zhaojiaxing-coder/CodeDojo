@@ -11,11 +11,11 @@ class GlobalExceptionHandlerTest {
 
     @Test
     void hidesInternalExceptionDetails() {
-        ResponseEntity<Result<Void>> res = handler.handleOther(new IllegalStateException(
+        ResponseEntity<Result<Void>> response = handler.handleOther(new IllegalStateException(
                 "jdbc:mysql://root:pw@10.0.0.5:3306/codedojo Access denied for user 'root'@'10.0.0.5'"));
 
-        assertThat(res.getStatusCode().value()).isEqualTo(500);
-        Result<Void> body = res.getBody();
+        assertThat(response.getStatusCode().value()).isEqualTo(500);
+        Result<Void> body = response.getBody();
         assertThat(body).isNotNull();
         assertThat(body.getCode()).isEqualTo(ErrorCode.SYSTEM_ERROR.code);
         assertThat(body.getMessage()).isNotBlank();

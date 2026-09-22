@@ -38,15 +38,15 @@ class JudgeCaseServiceImplUnitTest {
             questionMapper, judgeCaseMapper, reAuditPlanner, reAuditApplier, questionService);
 
     private JudgeCase existingCase() {
-        JudgeCase tc = new JudgeCase();
-        tc.setId(11L);
-        tc.setQuestionId(3L);
-        tc.setInputText("1 2");
-        tc.setExpectedOutput("3");
-        tc.setSource(JudgeCaseService.SOURCE_MANUAL);
-        tc.setConfidence(JudgeCaseService.CONFIDENCE_PENDING);
-        tc.setEnabled(0);
-        return tc;
+        JudgeCase judgeCase = new JudgeCase();
+        judgeCase.setId(11L);
+        judgeCase.setQuestionId(3L);
+        judgeCase.setInputText("1 2");
+        judgeCase.setExpectedOutput("3");
+        judgeCase.setSource(JudgeCaseService.SOURCE_MANUAL);
+        judgeCase.setConfidence(JudgeCaseService.CONFIDENCE_PENDING);
+        judgeCase.setEnabled(0);
+        return judgeCase;
     }
 
     @Test
@@ -69,10 +69,10 @@ class JudgeCaseServiceImplUnitTest {
 
     @Test
     void applyReAuditEvictsQuestionCache() {
-        Question q = stubQuestion();
+        Question question = stubQuestion();
         AuditPlan plan = new AuditPlan(3L, "ok", "ok", "起步模板通过了全部官方用例",
                 List.of(), 0, List.of());
-        when(reAuditPlanner.plan(q)).thenReturn(plan);
+        when(reAuditPlanner.plan(question)).thenReturn(plan);
 
         service.reAudit("some-slug", false);
 
@@ -82,10 +82,10 @@ class JudgeCaseServiceImplUnitTest {
 
     @Test
     void dryRunReAuditNeitherAppliesNorEvictsCache() {
-        Question q = stubQuestion();
+        Question question = stubQuestion();
         AuditPlan plan = new AuditPlan(3L, "ok", "ok", "起步模板通过了全部官方用例",
                 List.of(), 0, List.of());
-        when(reAuditPlanner.plan(q)).thenReturn(plan);
+        when(reAuditPlanner.plan(question)).thenReturn(plan);
 
         var result = service.reAudit("some-slug", true);
 
@@ -95,20 +95,20 @@ class JudgeCaseServiceImplUnitTest {
     }
 
     private Question stubQuestion() {
-        Question q = new Question();
-        q.setId(3L);
-        q.setSlug("some-slug");
-        q.setConvertStatus("ok");
-        when(questionMapper.selectOne(any(QueryWrapper.class))).thenReturn(q);
-        return q;
+        Question question = new Question();
+        question.setId(3L);
+        question.setSlug("some-slug");
+        question.setConvertStatus("ok");
+        when(questionMapper.selectOne(any(QueryWrapper.class))).thenReturn(question);
+        return question;
     }
 
     @Test
     void addDoesNotEvictBecausePendingCaseIsNotVisible() {
-        Question q = new Question();
-        q.setId(3L);
-        q.setSlug("some-slug");
-        when(questionMapper.selectOne(any(QueryWrapper.class))).thenReturn(q);
+        Question question = new Question();
+        question.setId(3L);
+        question.setSlug("some-slug");
+        when(questionMapper.selectOne(any(QueryWrapper.class))).thenReturn(question);
 
         service.add("some-slug", new com.codedojo.model.dto.question.JudgeCaseRequest());
 
@@ -117,19 +117,19 @@ class JudgeCaseServiceImplUnitTest {
 
     @Test
     void normalUserDoesNotSeeHiddenCases() {
-        Question q = new Question();
-        q.setId(3L);
-        q.setSlug("some-slug");
-        when(questionMapper.selectOne(any(QueryWrapper.class))).thenReturn(q);
+        Question question = new Question();
+        question.setId(3L);
+        question.setSlug("some-slug");
+        when(questionMapper.selectOne(any(QueryWrapper.class))).thenReturn(question);
         JudgeCase official = existingCase();
         official.setSource(JudgeCaseService.SOURCE_OFFICIAL);
         when(judgeCaseMapper.selectList(any(QueryWrapper.class))).thenReturn(List.of(official));
 
-        List<com.codedojo.model.dto.question.JudgeCaseVO> vos = service.list("some-slug", false);
+        List<com.codedojo.model.dto.question.JudgeCaseVO> judgeCaseVOs = service.list("some-slug", false);
 
-        assertThat(vos).hasSize(1);
-        assertThat(vos.get(0).getConfidence()).isNull();
-        assertThat(vos.get(0).getEnabled()).isNull();
-        assertThat(vos.get(0).getInputText()).isEqualTo("1 2");
+        assertThat(judgeCaseVOs).hasSize(1);
+        assertThat(judgeCaseVOs.get(0).getConfidence()).isNull();
+        assertThat(judgeCaseVOs.get(0).getEnabled()).isNull();
+        assertThat(judgeCaseVOs.get(0).getInputText()).isEqualTo("1 2");
     }
 }

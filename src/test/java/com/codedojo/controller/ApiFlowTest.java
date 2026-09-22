@@ -90,13 +90,13 @@ class ApiFlowTest {
 
     @BeforeEach
     void setUp() {
-        AppUser u = new AppUser();
-        u.setUsername("flow_user");
-        u.setPasswordHash("x");
-        u.setRole("ADMIN");
-        appUserMapper.insert(u);
-        userId = u.getId();
-        token = jwtUtil.generate(userId, u.getUsername(), "ADMIN");
+        AppUser user = new AppUser();
+        user.setUsername("flow_user");
+        user.setPasswordHash("x");
+        user.setRole("ADMIN");
+        appUserMapper.insert(user);
+        userId = user.getId();
+        token = jwtUtil.generate(userId, user.getUsername(), "ADMIN");
 
         Tag tag = new Tag();
         tag.setName("数组");
@@ -104,41 +104,41 @@ class ApiFlowTest {
         tagMapper.insert(tag);
         tagId = tag.getId();
 
-        Question q = new Question();
-        q.setSlug(SLUG);
-        q.setTitle("API Flow Test");
-        q.setDifficulty(1);
-        q.setFrequency(10);
-        q.setContentHtml("<p>content</p>");
-        q.setInputFormat("input");
-        q.setOutputFormat("output");
-        q.setMainTemplate(AC_CODE);
-        q.setConvertStatus("ok");
-        questionMapper.insert(q);
-        questionId = q.getId();
+        Question question = new Question();
+        question.setSlug(SLUG);
+        question.setTitle("API Flow Test");
+        question.setDifficulty(1);
+        question.setFrequency(10);
+        question.setContentHtml("<p>content</p>");
+        question.setInputFormat("input");
+        question.setOutputFormat("output");
+        question.setMainTemplate(AC_CODE);
+        question.setConvertStatus("ok");
+        questionMapper.insert(question);
+        questionId = question.getId();
 
-        QuestionTag qt = new QuestionTag();
-        qt.setQuestionId(questionId);
-        qt.setTagId(tagId);
-        questionTagMapper.insert(qt);
+        QuestionTag questionTag = new QuestionTag();
+        questionTag.setQuestionId(questionId);
+        questionTag.setTagId(tagId);
+        questionTagMapper.insert(questionTag);
 
-        JudgeCase tc = new JudgeCase();
-        tc.setQuestionId(questionId);
-        tc.setInputText("1 2");
-        tc.setExpectedOutput("3");
-        tc.setSource("official");
-        tc.setConfidence("official");
-        tc.setEnabled(1);
-        judgeCaseMapper.insert(tc);
+        JudgeCase judgeCase = new JudgeCase();
+        judgeCase.setQuestionId(questionId);
+        judgeCase.setInputText("1 2");
+        judgeCase.setExpectedOutput("3");
+        judgeCase.setSource("official");
+        judgeCase.setConfidence("official");
+        judgeCase.setEnabled(1);
+        judgeCaseMapper.insert(judgeCase);
 
         // re-audit 的转换状态判定只认参考解（起步模板不再参与），所以要验「apply 会不会写」
         // 就必须真的放两条能通过官方用例的参考解
         for (int i = 0; i < 2; i++) {
-            ReferenceSolution ref = new ReferenceSolution();
-            ref.setQuestionId(questionId);
-            ref.setKind("test");
-            ref.setCode(AC_CODE);
-            referenceSolutionMapper.insert(ref);
+            ReferenceSolution reference = new ReferenceSolution();
+            reference.setQuestionId(questionId);
+            reference.setKind("test");
+            reference.setCode(AC_CODE);
+            referenceSolutionMapper.insert(reference);
         }
     }
 
@@ -224,11 +224,11 @@ class ApiFlowTest {
         mockMvc.perform(post("/api/favorites/" + questionId).header("Authorization", bearer()))
                 .andExpect(status().isOk());
 
-        QuestionStatus st = new QuestionStatus();
-        st.setUserId(userId);
-        st.setQuestionId(questionId);
-        st.setStatus("tried");
-        questionStatusMapper.insert(st);
+        QuestionStatus questionStatus = new QuestionStatus();
+        questionStatus.setUserId(userId);
+        questionStatus.setQuestionId(questionId);
+        questionStatus.setStatus("tried");
+        questionStatusMapper.insert(questionStatus);
 
         mockMvc.perform(get("/api/favorites").header("Authorization", bearer()))
                 .andExpect(status().isOk())
@@ -308,7 +308,7 @@ class ApiFlowTest {
 
         Long caseId = judgeCaseMapper.selectList(
                         new QueryWrapper<JudgeCase>().eq("question_id", questionId))
-                .stream().filter(c -> "manual".equals(c.getSource())).findFirst().orElseThrow().getId();
+                .stream().filter(judgeCase -> "manual".equals(judgeCase.getSource())).findFirst().orElseThrow().getId();
 
         // 管理员审核通过 → 参与正式判题
         mockMvc.perform(post("/api/judge-cases/" + caseId + "/approve")

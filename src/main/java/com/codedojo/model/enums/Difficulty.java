@@ -17,9 +17,9 @@ public enum Difficulty {
         if (value == null) {
             return null;
         }
-        for (Difficulty d : values()) {
-            if (d.value == value) {
-                return d;
+        for (Difficulty difficulty : values()) {
+            if (difficulty.value == value) {
+                return difficulty;
             }
         }
         return null;

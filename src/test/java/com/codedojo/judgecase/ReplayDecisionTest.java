@@ -16,32 +16,32 @@ class ReplayDecisionTest {
     @Test
     @DisplayName("没有官方用例 → 不写 convert_status：既不判通过，也不锁死题目")
     void noOfficialCasesLeavesStatusUntouched() {
-        ReplayDecision d = ReplayDecision.noOfficialCases();
+        ReplayDecision decision = ReplayDecision.noOfficialCases();
 
-        assertThat(d.converted()).isFalse();
-        assertThat(d.convertStatus()).isNull();
-        assertThat(d.reason()).contains("没有官方用例");
+        assertThat(decision.converted()).isFalse();
+        assertThat(decision.convertStatus()).isNull();
+        assertThat(decision.reason()).contains("没有官方用例");
     }
 
     @Test
     @DisplayName("参考解不足 2 条 → 不写 convert_status，理由里说清差多少")
     void insufficientReferencesLeavesStatusUntouched() {
         for (int anchored = 0; anchored < 2; anchored++) {
-            ReplayDecision d = ReplayDecision.noUsableOracle(anchored);
+            ReplayDecision decision = ReplayDecision.noUsableOracle(anchored);
 
-            assertThat(d.converted()).as("anchored=%s", anchored).isFalse();
-            assertThat(d.convertStatus()).as("anchored=%s", anchored).isNull();
-            assertThat(d.reason()).as("anchored=%s", anchored).contains("参考解");
+            assertThat(decision.converted()).as("anchored=%s", anchored).isFalse();
+            assertThat(decision.convertStatus()).as("anchored=%s", anchored).isNull();
+            assertThat(decision.reason()).as("anchored=%s", anchored).contains("参考解");
         }
     }
 
     @Test
     @DisplayName("参考解齐了且都通过官方用例 → ok")
     void enoughReferencesIsOk() {
-        ReplayDecision d = ReplayDecision.oraclePassed(3);
+        ReplayDecision decision = ReplayDecision.oraclePassed(3);
 
-        assertThat(d.converted()).isTrue();
-        assertThat(d.convertStatus()).isEqualTo(ReplayDecision.CONVERT_OK);
-        assertThat(d.reason()).contains("3 条参考解");
+        assertThat(decision.converted()).isTrue();
+        assertThat(decision.convertStatus()).isEqualTo(ReplayDecision.CONVERT_OK);
+        assertThat(decision.reason()).contains("3 条参考解");
     }
 }

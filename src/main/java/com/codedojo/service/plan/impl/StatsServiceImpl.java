@@ -40,68 +40,68 @@ public class StatsServiceImpl implements StatsService {
         // 未登录时 `eq("user_id", null)` 一条都匹配不上，会安静地回一份「全是 0」的统计，
         // 与「新账号还没做题」无法区分。统计属于归属类接口，入口必须有登录用户。
         SecurityUtil.requireLogin(userId);
-        StatsDTO s = new StatsDTO();
-        s.setTotalQuestions(questionMapper.selectCount(null));
+        StatsDTO stats = new StatsDTO();
+        stats.setTotalQuestions(questionMapper.selectCount(null));
 
         List<QuestionStatus> statuses = questionStatusMapper.selectList(
                 new QueryWrapper<QuestionStatus>().eq("user_id", userId));
         long solved = 0;
         long tried = 0;
         List<Long> solvedIds = new ArrayList<>();
-        for (QuestionStatus st : statuses) {
-            if (QuestionStatusType.SOLVED.value.equals(st.getStatus())) {
+        for (QuestionStatus questionStatus : statuses) {
+            if (QuestionStatusType.SOLVED.value.equals(questionStatus.getStatus())) {
                 solved++;
-                solvedIds.add(st.getQuestionId());
-            } else if (QuestionStatusType.TRIED.value.equals(st.getStatus())) {
+                solvedIds.add(questionStatus.getQuestionId());
+            } else if (QuestionStatusType.TRIED.value.equals(questionStatus.getStatus())) {
                 tried++;
             }
         }
-        s.setSolved(solved);
-        s.setTried(tried);
-        s.setTodo(Math.max(0, s.getTotalQuestions() - solved - tried));
+        stats.setSolved(solved);
+        stats.setTried(tried);
+        stats.setTodo(Math.max(0, stats.getTotalQuestions() - solved - tried));
 
         Map<Integer, Long> byDiff = new HashMap<>();
         if (!solvedIds.isEmpty()) {
-            List<Question> qs = questionMapper.selectList(new QueryWrapper<Question>().in("id", solvedIds));
-            for (Question q : qs) {
-                if (q.getDifficulty() != null) {
-                    byDiff.merge(q.getDifficulty(), 1L, Long::sum);
+            List<Question> questions = questionMapper.selectList(new QueryWrapper<Question>().in("id", solvedIds));
+            for (Question question : questions) {
+                if (question.getDifficulty() != null) {
+                    byDiff.merge(question.getDifficulty(), 1L, Long::sum);
                 }
             }
         }
-        s.setSolvedByDifficulty(byDiff);
+        stats.setSolvedByDifficulty(byDiff);
 
-        s.setTotalSubmissions(submissionMapper.selectCount(
+        stats.setTotalSubmissions(submissionMapper.selectCount(
                 new QueryWrapper<Submission>().eq("user_id", userId)));
 
         LocalDate today = LocalDate.now();
-        List<Submission> subs = submissionMapper.selectList(new QueryWrapper<Submission>()
+        List<Submission> submissions = submissionMapper.selectList(new QueryWrapper<Submission>()
                 .eq("user_id", userId).ge("created_at", today.minusDays(13).atStartOfDay()));
         Map<String, Long> byDay = new HashMap<>();
-        for (Submission sub : subs) {
-            if (sub.getCreatedAt() != null) {
-                byDay.merge(sub.getCreatedAt().toLocalDate().toString(), 1L, Long::sum);
+        for (Submission submission : submissions) {
+            if (submission.getCreatedAt() != null) {
+                byDay.merge(submission.getCreatedAt().toLocalDate().toString(), 1L, Long::sum);
             }
         }
         List<StatsDTO.DayCount> days = new ArrayList<>();
         for (int i = 13; i >= 0; i--) {
-            String d = today.minusDays(i).toString();
-            days.add(new StatsDTO.DayCount(d, byDay.getOrDefault(d, 0L)));
+            String date = today.minusDays(i).toString();
+            days.add(new StatsDTO.DayCount(date, byDay.getOrDefault(date, 0L)));
         }
-        s.setRecent14Days(days);
+        stats.setRecent14Days(days);
 
         Set<String> active = new HashSet<>(byDay.keySet());
         int streak = 0;
-        LocalDate d = today;
+        LocalDate cursor = today;
         if (!active.contains(today.toString())) {
-            d = today.minusDays(1);
+            cursor = today.minusDays(1);
         }
-        while (active.contains(d.toString())) {
+        while (active.contains(cursor.toString())) {
             streak++;
-            d = d.minusDays(1);
+            cursor = cursor.minusDays(1);
         }
-        s.setStreak(streak);
+        stats.setStreak(streak);
 
-        return s;
+        return stats;
     }
 }

@@ -119,7 +119,7 @@ export function useCodeWorkspace({
       clearTimer();
       setSaveState('saving');
 
-      const run = saveChainRef.current
+      const chain = saveChainRef.current
         // 上一次失败不应阻断后续保存
         .catch(() => undefined)
         .then(() =>
@@ -138,8 +138,8 @@ export function useCodeWorkspace({
           onSaveErrorRef.current?.(errorMessage(err, '草稿保存失败'));
         });
 
-      saveChainRef.current = run;
-      return run;
+      saveChainRef.current = chain;
+      return chain;
     },
     [clearTimer],
   );

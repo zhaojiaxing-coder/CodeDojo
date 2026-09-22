@@ -47,18 +47,18 @@ public class JudgeResultWriter {
     }
 
     @Transactional
-    public void persist(Submission s, JudgeReport report, List<JudgeCase> cases) {
-        persist(s, report, cases, null);
+    public void persist(Submission submission, JudgeReport report, List<JudgeCase> cases) {
+        persist(submission, report, cases, null);
     }
 
     @Transactional
-    public void persist(Submission s, JudgeReport report, List<JudgeCase> cases, String workerToken) {
+    public void persist(Submission submission, JudgeReport report, List<JudgeCase> cases, String workerToken) {
         Long existing = submissionResultMapper.selectCount(
-                new QueryWrapper<SubmissionResult>().eq("submission_id", s.getId()));
+                new QueryWrapper<SubmissionResult>().eq("submission_id", submission.getId()));
         if (existing != null && existing > 0) {
-            log.warn("submission results already exist, skip: {}", s.getId());
-            s.setStatus(JudgeConstants.STATUS_DONE);
-            completeSubmission(s, workerToken);
+            log.warn("submission results already exist, skip: {}", submission.getId());
+            submission.setStatus(JudgeConstants.STATUS_DONE);
+            completeSubmission(submission, workerToken);
             return;
         }
 
@@ -66,71 +66,71 @@ public class JudgeResultWriter {
         Map<Long, JudgeCase> caseById = cases.stream()
                 .collect(Collectors.toMap(JudgeCase::getId, Function.identity()));
         int passed = 0;
-        for (CaseResult cr : caseResults) {
-            Long caseId = cr.getJudgeCaseId();
+        for (CaseResult caseResult : caseResults) {
+            Long caseId = caseResult.getJudgeCaseId();
             if (caseId == null || !caseById.containsKey(caseId)) {
                 // 宁可炸掉也不能猜：按下标对齐会在用例被并发增删时把结果挂到别的用例上，
                 // 而且错位之后没有任何迹象可查。
-                throw new IllegalStateException("判题结果缺少可用的用例身份：submission=" + s.getId()
+                throw new IllegalStateException("判题结果缺少可用的用例身份：submission=" + submission.getId()
                         + " caseId=" + caseId + "（结果必须按 judgeCaseId 与用例对齐）");
             }
-            SubmissionResult sr = new SubmissionResult();
-            sr.setSubmissionId(s.getId());
-            sr.setJudgeCaseId(caseId);
-            sr.setVerdict(cr.getVerdict().name());
-            sr.setActualOutput(cr.getActualOutput());
-            sr.setTimeMs(cr.getTimeMs());
+            SubmissionResult submissionResult = new SubmissionResult();
+            submissionResult.setSubmissionId(submission.getId());
+            submissionResult.setJudgeCaseId(caseId);
+            submissionResult.setVerdict(caseResult.getVerdict().name());
+            submissionResult.setActualOutput(caseResult.getActualOutput());
+            submissionResult.setTimeMs(caseResult.getTimeMs());
             try {
-                submissionResultMapper.insert(sr);
+                submissionResultMapper.insert(submissionResult);
             } catch (DuplicateKeyException e) {
                 // 唯一索引兜底：并发下另一消费者已写入同一明细，放弃本次写入
-                log.warn("duplicate submission_result ignored: submission={} case={}", s.getId(), caseId);
-                s.setStatus(JudgeConstants.STATUS_DONE);
-                s.setVerdict(report.verdict() == null ? null : report.verdict().name());
-                s.setFailureReason(report.failureReason() == null ? null : report.failureReason().name());
-                completeSubmission(s, workerToken);
+                log.warn("duplicate submission_result ignored: submission={} case={}", submission.getId(), caseId);
+                submission.setStatus(JudgeConstants.STATUS_DONE);
+                submission.setVerdict(report.verdict() == null ? null : report.verdict().name());
+                submission.setFailureReason(report.failureReason() == null ? null : report.failureReason().name());
+                completeSubmission(submission, workerToken);
                 return;
             }
-            if (cr.getVerdict() == Verdict.AC) {
+            if (caseResult.getVerdict() == Verdict.AC) {
                 passed++;
             }
         }
 
         long maxMs = caseResults.stream().mapToLong(CaseResult::getTimeMs).max().orElse(0);
-        s.setStatus(JudgeConstants.STATUS_DONE);
-        s.setVerdict(report.verdict() == null ? null : report.verdict().name());
-        s.setFailureReason(report.failureReason() == null ? null : report.failureReason().name());
-        s.setTimeMs(maxMs);
-        s.setCompileError(report.compileError());
-        s.setPassedCount(passed);
-        s.setTotalCount(cases.size());
-        completeSubmission(s, workerToken);
+        submission.setStatus(JudgeConstants.STATUS_DONE);
+        submission.setVerdict(report.verdict() == null ? null : report.verdict().name());
+        submission.setFailureReason(report.failureReason() == null ? null : report.failureReason().name());
+        submission.setTimeMs(maxMs);
+        submission.setCompileError(report.compileError());
+        submission.setPassedCount(passed);
+        submission.setTotalCount(cases.size());
+        completeSubmission(submission, workerToken);
         if (report.verdict() != null) {
             // 只有「用户代码跑了」才谈得上做题状态；平台侧没跑成不该把题标成 tried
-            updateQuestionStatus(s.getUserId(), s.getQuestionId(), s.getId(), report.verdict());
+            updateQuestionStatus(submission.getUserId(), submission.getQuestionId(), submission.getId(), report.verdict());
         }
     }
 
-    private void completeSubmission(Submission s, String workerToken) {
+    private void completeSubmission(Submission submission, String workerToken) {
         if (workerToken == null) {
-            submissionMapper.updateById(s);
+            submissionMapper.updateById(submission);
             return;
         }
         int updated = submissionMapper.update(null, new UpdateWrapper<Submission>()
-                .eq("id", s.getId())
+                .eq("id", submission.getId())
                 .eq("status", JudgeConstants.STATUS_RUNNING)
                 .eq("worker_token", workerToken)
-                .set("status", s.getStatus())
-                .set("verdict", s.getVerdict())
-                .set("failure_reason", s.getFailureReason())
-                .set("time_ms", s.getTimeMs())
-                .set("compile_error", s.getCompileError())
-                .set("passed_count", s.getPassedCount())
-                .set("total_count", s.getTotalCount())
+                .set("status", submission.getStatus())
+                .set("verdict", submission.getVerdict())
+                .set("failure_reason", submission.getFailureReason())
+                .set("time_ms", submission.getTimeMs())
+                .set("compile_error", submission.getCompileError())
+                .set("passed_count", submission.getPassedCount())
+                .set("total_count", submission.getTotalCount())
                 .set("worker_token", null)
                 .set("lease_until", null));
         if (updated != 1) {
-            throw new IllegalStateException("判题租约已丢失：submission=" + s.getId());
+            throw new IllegalStateException("判题租约已丢失：submission=" + submission.getId());
         }
     }
 

@@ -50,10 +50,10 @@ public class FavoriteServiceImpl implements FavoriteService {
                     .eq("user_id", userId).eq("question_id", questionId));
             return false;
         }
-        Favorite f = new Favorite();
-        f.setUserId(userId);
-        f.setQuestionId(questionId);
-        favoriteMapper.insert(f);
+        Favorite favorite = new Favorite();
+        favorite.setUserId(userId);
+        favorite.setQuestionId(questionId);
+        favoriteMapper.insert(favorite);
         return true;
     }
 
@@ -75,30 +75,30 @@ public class FavoriteServiceImpl implements FavoriteService {
         // 状态与标签交给题库列表那份投影：收藏页的列集和题库页是同一套，
         // 各拼一份的下场是同一道题在题库页「尝试过」、在收藏页「未做」
         Map<Long, QuestionListItem> items = questionService.listItems(
-                        favorites.stream().map(f -> byId.get(f.getQuestionId()))
+                        favorites.stream().map(favorite -> byId.get(favorite.getQuestionId()))
                                 .filter(Objects::nonNull).toList(), userId)
                 .stream().collect(Collectors.toMap(QuestionListItem::getId, Function.identity()));
 
-        List<FavoriteVO> vos = new ArrayList<>();
-        for (Favorite f : favorites) {
-            QuestionListItem item = items.get(f.getQuestionId());
+        List<FavoriteVO> favoriteVOs = new ArrayList<>();
+        for (Favorite favorite : favorites) {
+            QuestionListItem item = items.get(favorite.getQuestionId());
             if (item == null) {
                 continue; // 题目已下架：投影里没有，跳过（不能塞个只有 id 的假行）
             }
-            FavoriteVO vo = new FavoriteVO();
-            vo.setId(item.getId());
-            vo.setQuestionId(item.getId());
-            vo.setFrontendId(item.getFrontendId());
-            vo.setSlug(item.getSlug());
-            vo.setTitle(item.getTitle());
-            vo.setDifficulty(item.getDifficulty());
-            vo.setFrequency(item.getFrequency());
-            vo.setStatus(item.getStatus());
-            vo.setTags(item.getTags());
-            vo.setFavorite(true);
-            vo.setCreatedAt(f.getCreatedAt());
-            vos.add(vo);
+            FavoriteVO favoriteVO = new FavoriteVO();
+            favoriteVO.setId(item.getId());
+            favoriteVO.setQuestionId(item.getId());
+            favoriteVO.setFrontendId(item.getFrontendId());
+            favoriteVO.setSlug(item.getSlug());
+            favoriteVO.setTitle(item.getTitle());
+            favoriteVO.setDifficulty(item.getDifficulty());
+            favoriteVO.setFrequency(item.getFrequency());
+            favoriteVO.setStatus(item.getStatus());
+            favoriteVO.setTags(item.getTags());
+            favoriteVO.setFavorite(true);
+            favoriteVO.setCreatedAt(favorite.getCreatedAt());
+            favoriteVOs.add(favoriteVO);
         }
-        return vos;
+        return favoriteVOs;
     }
 }

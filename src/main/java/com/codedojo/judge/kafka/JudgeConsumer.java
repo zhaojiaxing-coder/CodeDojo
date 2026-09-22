@@ -32,7 +32,7 @@ public class JudgeConsumer {
     }
 
     @KafkaListener(topics = JudgeConstants.TOPIC_JUDGE_JOBS, groupId = JudgeConstants.GROUP_JUDGE_WORKERS)
-    public void onMessage(String message, Acknowledgment ack) {
+    public void onMessage(String message, Acknowledgment acknowledgment) {
         try {
             JudgeJobMessage job = objectMapper.readValue(message, JudgeJobMessage.class);
             processor.process(job.getSubmissionId());
@@ -41,7 +41,7 @@ public class JudgeConsumer {
             log.error("judge job consume failed: {}", message, e);
             throw new RuntimeException("judge job consume failed: " + message, e);
         }
-        ack.acknowledge();
+        acknowledgment.acknowledge();
     }
 
 }

@@ -32,15 +32,15 @@ class SchemaMigrationTest {
     @Test
     @DisplayName("存在迁移版本表，且关键表都由迁移创建")
     void schemaIsOwnedByVersionedMigrations() throws Exception {
-        try (Connection conn = dataSource.getConnection(); Statement st = conn.createStatement()) {
-            try (ResultSet rs = st.executeQuery("SELECT COUNT(*) FROM flyway_schema_history")) {
-                assertThat(rs.next()).isTrue();
-                assertThat(rs.getInt(1)).as("迁移历史记录数").isGreaterThan(0);
+        try (Connection conn = dataSource.getConnection(); Statement statement = conn.createStatement()) {
+            try (ResultSet resultSet = statement.executeQuery("SELECT COUNT(*) FROM flyway_schema_history")) {
+                assertThat(resultSet.next()).isTrue();
+                assertThat(resultSet.getInt(1)).as("迁移历史记录数").isGreaterThan(0);
             }
             for (String table : List.of("question", "judge_case", "reference_solution", "submission",
                     "submission_result", "question_status", "question_draft")) {
-                try (ResultSet rs = st.executeQuery("SELECT COUNT(*) FROM " + table)) {
-                    assertThat(rs.next()).as("表 %s 应存在", table).isTrue();
+                try (ResultSet resultSet = statement.executeQuery("SELECT COUNT(*) FROM " + table)) {
+                    assertThat(resultSet.next()).as("表 %s 应存在", table).isTrue();
                 }
             }
         }

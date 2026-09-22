@@ -80,16 +80,16 @@ public class SubmissionServiceImpl implements SubmissionService {
 
     @Override
     public RunResult runOfficial(String slug, String code, String language) {
-        Question q = requireQuestion(slug);
+        Question question = requireQuestion(slug);
         List<JudgeCase> cases = judgeCaseMapper.selectList(new QueryWrapper<JudgeCase>()
-                .eq("question_id", q.getId()).eq("source", "official").eq("enabled", 1).orderByAsc("id"));
+                .eq("question_id", question.getId()).eq("source", "official").eq("enabled", 1).orderByAsc("id"));
         if (cases.isEmpty()) {
             // 不再静默降级为单输入模式：明确返回「暂无官方示例」
             return new RunResult(null, FailureReason.NO_TEST_CASE.name(), "",
                     "该题目暂无官方示例用例", 0, List.of());
         }
         List<CaseInput> inputs = cases.stream()
-                .map(c -> new CaseInput(c.getId(), c.getInputText(), c.getExpectedOutput())).toList();
+                .map(officialCase -> new CaseInput(officialCase.getId(), officialCase.getInputText(), officialCase.getExpectedOutput())).toList();
         JudgeReport report;
         try {
             report = judgeEngine.judge(languageRegistry.resolve(language), code, inputs);
@@ -100,24 +100,24 @@ public class SubmissionServiceImpl implements SubmissionService {
                 .collect(Collectors.toMap(JudgeCase::getId, Function.identity()));
         List<RunCaseResult> caseResults = new ArrayList<>();
         List<CaseResult> results = report.cases();
-        for (CaseResult cr : results) {
-            JudgeCase tc = caseById.get(cr.getJudgeCaseId());
-            if (tc == null) {
+        for (CaseResult caseResult : results) {
+            JudgeCase judgeCase = caseById.get(caseResult.getJudgeCaseId());
+            if (judgeCase == null) {
                 // 与落库路径同一原则：结果必须按用例身份回挂，身份不明就不猜
                 throw new BizException(ErrorCode.SYSTEM_ERROR, "判题结果与用例对不上，请重试");
             }
-            caseResults.add(new RunCaseResult(tc.getInputText(), tc.getExpectedOutput(),
-                    cr.getActualOutput(), cr.getVerdict().name()));
+            caseResults.add(new RunCaseResult(judgeCase.getInputText(), judgeCase.getExpectedOutput(),
+                    caseResult.getActualOutput(), caseResult.getVerdict().name()));
         }
-        RunResult rr = new RunResult();
-        rr.setVerdict(report.verdict() == null ? null : report.verdict().name());
-        rr.setFailureReason(report.failureReason() == null ? null : report.failureReason().name());
-        rr.setTimeMs(results.stream().mapToLong(CaseResult::getTimeMs).max().orElse(0));
-        rr.setCases(caseResults);
+        RunResult runResult = new RunResult();
+        runResult.setVerdict(report.verdict() == null ? null : report.verdict().name());
+        runResult.setFailureReason(report.failureReason() == null ? null : report.failureReason().name());
+        runResult.setTimeMs(results.stream().mapToLong(CaseResult::getTimeMs).max().orElse(0));
+        runResult.setCases(caseResults);
         // 编译错误文本必须随 official 模式一起下发：原先这里不 setStderr，
         // 前端只拿到 verdict=CE 而拿不到任何编译信息，用户只看到一句红色「编译错误」。
-        rr.setStderr(report.compileError());
-        return rr;
+        runResult.setStderr(report.compileError());
+        return runResult;
     }
 
     private RunResult runResult(RunReport report, List<RunCaseResult> cases) {
@@ -134,72 +134,72 @@ public class SubmissionServiceImpl implements SubmissionService {
     @Override
     public Long submit(String slug, String code, Long userId, String language) {
         SecurityUtil.requireLogin(userId);
-        Question q = requireQuestion(slug);
+        Question question = requireQuestion(slug);
         // ① 转换未通过校验的题目禁止判题
-        if (!ReplayDecision.CONVERT_OK.equals(q.getConvertStatus())) {
+        if (!ReplayDecision.CONVERT_OK.equals(question.getConvertStatus())) {
             throw new BizException(ErrorCode.QUESTION_NOT_READY,
                     "题目转换校验未通过，暂不可提交（可在题目管理中对本题执行重新校验）");
         }
         // ② 语言在入口校验，避免坏任务进队列后在消费者里静默回退；统一存标准语言名
         var resolvedLanguage = languageRegistry.resolve(language);
         // ③ 没有任何可信用例的题目禁止判题（避免空用例被误判为 AC）
-        Long trustedCount = judgeCaseMapper.selectCount(JudgeCaseService.trustedCases(q.getId()));
+        Long trustedCount = judgeCaseMapper.selectCount(JudgeCaseService.trustedCases(question.getId()));
         if (trustedCount == null || trustedCount == 0) {
             throw new BizException(ErrorCode.QUESTION_NOT_READY, "题目暂无可用测试用例，等待补充后即可提交");
         }
-        Submission s = new Submission();
-        s.setUserId(userId);
-        s.setQuestionId(q.getId());
-        s.setCode(code);
-        s.setLanguage(resolvedLanguage.name());
-        s.setStatus(JudgeConstants.STATUS_QUEUED);
-        s.setVerdict(null);
-        s.setFailureReason(null);
-        submissionMapper.insert(s);
-        judgeTaskDispatcher.dispatch(s.getId());
-        return s.getId();
+        Submission submission = new Submission();
+        submission.setUserId(userId);
+        submission.setQuestionId(question.getId());
+        submission.setCode(code);
+        submission.setLanguage(resolvedLanguage.name());
+        submission.setStatus(JudgeConstants.STATUS_QUEUED);
+        submission.setVerdict(null);
+        submission.setFailureReason(null);
+        submissionMapper.insert(submission);
+        judgeTaskDispatcher.dispatch(submission.getId());
+        return submission.getId();
     }
 
     @Override
     public SubmissionVO getSubmission(Long id, Long userId) {
-        Submission s = submissionMapper.selectById(id);
-        if (s == null) {
+        Submission submission = submissionMapper.selectById(id);
+        if (submission == null) {
             throw new BizException(ErrorCode.SUBMISSION_NOT_FOUND, "提交记录不存在");
         }
         // 归属校验：不是自己的提交，与不存在同等对待，避免暴露资源是否存在
-        SecurityUtil.requireOwner(userId, s.getUserId(), ErrorCode.SUBMISSION_NOT_FOUND, "提交记录不存在");
-        Question q = questionMapper.selectById(s.getQuestionId());
-        return toVO(s, q, true);
+        SecurityUtil.requireOwner(userId, submission.getUserId(), ErrorCode.SUBMISSION_NOT_FOUND, "提交记录不存在");
+        Question question = questionMapper.selectById(submission.getQuestionId());
+        return toVO(submission, question, true);
     }
 
     @Override
     public List<SubmissionVO> listSubmissions(String slug, Long userId) {
         SecurityUtil.requireLogin(userId);
-        Question q = requireQuestion(slug);
-        List<Submission> subs = submissionMapper.selectList(new QueryWrapper<Submission>()
-                .eq("user_id", userId).eq("question_id", q.getId()).orderByDesc("id"));
-        List<SubmissionVO> vos = new ArrayList<>();
-        for (Submission s : subs) {
-            vos.add(toVO(s, q, false));
+        Question question = requireQuestion(slug);
+        List<Submission> submissions = submissionMapper.selectList(new QueryWrapper<Submission>()
+                .eq("user_id", userId).eq("question_id", question.getId()).orderByDesc("id"));
+        List<SubmissionVO> submissionVOs = new ArrayList<>();
+        for (Submission submission : submissions) {
+            submissionVOs.add(toVO(submission, question, false));
         }
-        return vos;
+        return submissionVOs;
     }
 
     @Override
     public List<SubmissionVO> listAllSubmissions(Long userId) {
         SecurityUtil.requireLogin(userId);
-        List<Submission> subs = submissionMapper.selectList(new QueryWrapper<Submission>()
+        List<Submission> submissions = submissionMapper.selectList(new QueryWrapper<Submission>()
                 .eq("user_id", userId).orderByDesc("id").last("limit 100"));
         // 一次把题目取回来：这里原本每行查一次、toVO 里再查一次（100 行上限 ⇒ 约 200 次查询）
-        Map<Long, Question> questions = subs.isEmpty() ? Map.of()
+        Map<Long, Question> questions = submissions.isEmpty() ? Map.of()
                 : questionMapper.selectList(new QueryWrapper<Question>()
-                                .in("id", subs.stream().map(Submission::getQuestionId).distinct().toList()))
+                                .in("id", submissions.stream().map(Submission::getQuestionId).distinct().toList()))
                         .stream().collect(Collectors.toMap(Question::getId, Function.identity()));
-        List<SubmissionVO> vos = new ArrayList<>();
-        for (Submission s : subs) {
-            vos.add(toVO(s, questions.get(s.getQuestionId()), false));
+        List<SubmissionVO> submissionVOs = new ArrayList<>();
+        for (Submission submission : submissions) {
+            submissionVOs.add(toVO(submission, questions.get(submission.getQuestionId()), false));
         }
-        return vos;
+        return submissionVOs;
     }
 
     /**
@@ -211,41 +211,41 @@ public class SubmissionServiceImpl implements SubmissionService {
     }
 
     private Question requireQuestion(String slug) {
-        Question q = questionMapper.selectOne(new QueryWrapper<Question>().eq("slug", slug));
-        if (q == null) {
+        Question question = questionMapper.selectOne(new QueryWrapper<Question>().eq("slug", slug));
+        if (question == null) {
             throw new BizException(ErrorCode.QUESTION_NOT_FOUND, "题目不存在");
         }
-        return q;
+        return question;
     }
 
-    private SubmissionVO toVO(Submission s, Question q, boolean withResults) {
-        SubmissionVO vo = new SubmissionVO();
-        vo.setId(s.getId());
-        vo.setQuestionId(s.getQuestionId());
+    private SubmissionVO toVO(Submission submission, Question question, boolean withResults) {
+        SubmissionVO submissionVO = new SubmissionVO();
+        submissionVO.setId(submission.getId());
+        submissionVO.setQuestionId(submission.getQuestionId());
         // 列表页需要显示题目名称；题目由调用方查好传进来（详情页轮询时这里曾被重复查一次）
-        vo.setSlug(q == null ? null : q.getSlug());
-        vo.setQuestionTitle(q == null ? null : q.getTitle());
-        vo.setVerdict(s.getVerdict());
-        vo.setFailureReason(s.getFailureReason());
-        vo.setStatus(resolveStatus(s.getStatus()));
-        vo.setTimeMs(s.getTimeMs());
-        vo.setCreatedAt(s.getCreatedAt());
-        vo.setCompileError(s.getCompileError());
+        submissionVO.setSlug(question == null ? null : question.getSlug());
+        submissionVO.setQuestionTitle(question == null ? null : question.getTitle());
+        submissionVO.setVerdict(submission.getVerdict());
+        submissionVO.setFailureReason(submission.getFailureReason());
+        submissionVO.setStatus(resolveStatus(submission.getStatus()));
+        submissionVO.setTimeMs(submission.getTimeMs());
+        submissionVO.setCreatedAt(submission.getCreatedAt());
+        submissionVO.setCompileError(submission.getCompileError());
         if (withResults) {
             // 详情：完整代码 + 逐用例结果 + 统计
-            vo.setCode(s.getCode());
-            List<SubmissionResultVO> results = resultsOf(s.getId());
-            vo.setResults(results);
+            submissionVO.setCode(submission.getCode());
+            List<SubmissionResultVO> results = resultsOf(submission.getId());
+            submissionVO.setResults(results);
             // 统计只认落库值：此前这里用「明细行数」重算，而明细因提前退出而少于用例数，
             // 于是同一个事实有了两个不同的数（接口 1/2 vs 落库 1/3）。
-            vo.setPassedCount(s.getPassedCount());
-            vo.setTotalCount(s.getTotalCount());
-            vo.setFailedCase(results.stream().filter(r -> !"AC".equals(r.getVerdict())).findFirst().orElse(null));
+            submissionVO.setPassedCount(submission.getPassedCount());
+            submissionVO.setTotalCount(submission.getTotalCount());
+            submissionVO.setFailedCase(results.stream().filter(result -> !"AC".equals(result.getVerdict())).findFirst().orElse(null));
         } else {
             // 列表：不返回代码与明细（避免泄露与流量浪费）
-            vo.setResults(List.of());
+            submissionVO.setResults(List.of());
         }
-        return vo;
+        return submissionVO;
     }
 
     private List<SubmissionResultVO> resultsOf(Long submissionId) {
@@ -259,14 +259,14 @@ public class SubmissionServiceImpl implements SubmissionService {
                         new QueryWrapper<JudgeCase>().in("id", judgeCaseIds))
                 .stream().collect(Collectors.toMap(JudgeCase::getId, Function.identity()));
 
-        List<SubmissionResultVO> vos = new ArrayList<>();
-        for (SubmissionResult r : results) {
-            SubmissionResultVO v = new SubmissionResultVO();
-            v.setJudgeCaseId(r.getJudgeCaseId());
-            v.setVerdict(r.getVerdict());
-            v.setActualOutput(r.getActualOutput());
-            v.setTimeMs(r.getTimeMs());
-            JudgeCase tc = caseMap.get(r.getJudgeCaseId());
+        List<SubmissionResultVO> submissionResults = new ArrayList<>();
+        for (SubmissionResult result : results) {
+            SubmissionResultVO submissionResult = new SubmissionResultVO();
+            submissionResult.setJudgeCaseId(result.getJudgeCaseId());
+            submissionResult.setVerdict(result.getVerdict());
+            submissionResult.setActualOutput(result.getActualOutput());
+            submissionResult.setTimeMs(result.getTimeMs());
+            JudgeCase judgeCase = caseMap.get(result.getJudgeCaseId());
             // 用例内容一律下发，来源只当标签用。
             //
             // 这里曾经反过来：非官方用例的 input/expected 被摘掉，理由是判题遇到第一个非 AC
@@ -275,15 +275,15 @@ public class SubmissionServiceImpl implements SubmissionService {
             // 也没有数据的空壳，「不给」在这里不等于「防住」，等于「这题没法做」。
             // 现在改为公开内容 + 标注来源，隐藏用例这个概念随之作废。
             //
-            // tc 为 null = 这条明细指向的用例已被删除（现网存在这种历史行）：来源无处可查，
+            // judgeCase 为 null = 这条明细指向的用例已被删除（现网存在这种历史行）：来源无处可查，
             // 三个字段都留 null，由前端渲染成占位符而不是伪装成「这条用例是空的」。
-            if (tc != null) {
-                v.setSource(tc.getSource());
-                v.setInput(tc.getInputText());
-                v.setExpected(tc.getExpectedOutput());
+            if (judgeCase != null) {
+                submissionResult.setSource(judgeCase.getSource());
+                submissionResult.setInput(judgeCase.getInputText());
+                submissionResult.setExpected(judgeCase.getExpectedOutput());
             }
-            vos.add(v);
+            submissionResults.add(submissionResult);
         }
-        return vos;
+        return submissionResults;
     }
 }

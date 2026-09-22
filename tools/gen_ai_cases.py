@@ -220,25 +220,25 @@ def main():
     conn = store.connect()
     try:
         for slug, brute, opt, inputs in QUESTIONS:
-            cur = conn.cursor()
-            cur.execute("SELECT id FROM question WHERE slug=%s", (slug,))
-            row = cur.fetchone()
+            cursor = conn.cursor()
+            cursor.execute("SELECT id FROM question WHERE slug=%s", (slug,))
+            row = cursor.fetchone()
             if not row:
                 print(f"skip {slug}: not found")
                 continue
-            qid = row[0]
+            question_id = row[0]
             added = 0
-            for inp in inputs:
-                b = aicases.run_python(brute, inp)
-                o = aicases.run_python(opt, inp)
-                if b is None or o is None:
-                    print(f"  {slug}: run error, skipped {inp[:40]!r}")
+            for input_text in inputs:
+                brute_output = aicases.run_python(brute, input_text)
+                optimized_output = aicases.run_python(opt, input_text)
+                if brute_output is None or optimized_output is None:
+                    print(f"  {slug}: run error, skipped {input_text[:40]!r}")
                     continue
-                if aicases.normalize(b) == aicases.normalize(o):
-                    store.insert_judge_case(conn, qid, inp, o, "ai", "consensus")
+                if aicases.normalize(brute_output) == aicases.normalize(optimized_output):
+                    store.insert_judge_case(conn, question_id, input_text, optimized_output, "ai", "consensus")
                     added += 1
                 else:
-                    print(f"  {slug}: disagree on {inp[:40]!r}, skipped")
+                    print(f"  {slug}: disagree on {input_text[:40]!r}, skipped")
             print(f"{slug}: +{added} AI cases")
     finally:
         conn.close()
@@ -246,8 +246,8 @@ def main():
 
 def scan_missing(conn) -> list[tuple[int, str]]:
     """扫描零可信用例的题目：enabled=1 且 (source=official 或 confidence in consensus/approved) 一条都没有。"""
-    cur = conn.cursor()
-    cur.execute("""
+    cursor = conn.cursor()
+    cursor.execute("""
         SELECT q.id, q.slug FROM question q
         WHERE NOT EXISTS (
             SELECT 1 FROM judge_case jc
@@ -256,14 +256,14 @@ def scan_missing(conn) -> list[tuple[int, str]]:
         )
         ORDER BY q.id
     """)
-    return [(row[0], row[1]) for row in cur.fetchall()]
+    return [(row[0], row[1]) for row in cursor.fetchall()]
 
 
-def _official_cases(conn, qid) -> list[tuple[str, str]]:
-    cur = conn.cursor()
-    cur.execute("SELECT input_text, expected_output FROM judge_case "
-                "WHERE question_id=%s AND source='official'", (qid,))
-    return [(r[0] or "", r[1] or "") for r in cur.fetchall()]
+def _official_cases(conn, question_id) -> list[tuple[str, str]]:
+    cursor = conn.cursor()
+    cursor.execute("SELECT input_text, expected_output FROM judge_case "
+                "WHERE question_id=%s AND source='official'", (question_id,))
+    return [(row[0] or "", row[1] or "") for row in cursor.fetchall()]
 
 
 def fill_missing(conn) -> int:
@@ -274,19 +274,19 @@ def fill_missing(conn) -> int:
         return 0
     print(f"scan: {len(rows)} questions missing trusted cases")
     filled = 0
-    for qid, slug in rows:
+    for question_id, slug in rows:
         try:
             types: list[str] = []
             try:
                 import fetch, parse
-                lc = fetch.fetch_leetcode(slug)
-                meta = lc.get("metaData") or "{}"
-                types = parse.param_types(meta)
+                leetcode = fetch.fetch_leetcode(slug)
+                metadata = leetcode.get("metaData") or "{}"
+                types = parse.param_types(metadata)
             except Exception as e:
                 print(f"  {slug}: fetch meta failed ({e}), types=[]")
-            n = aicases.generate_ai_cases(conn, qid, slug, types, _official_cases(conn, qid))
-            print(f"{slug}: +{n} AI cases")
-            if n:
+            ai_case_count = aicases.generate_ai_cases(conn, question_id, slug, types, _official_cases(conn, question_id))
+            print(f"{slug}: +{ai_case_count} AI cases")
+            if ai_case_count:
                 filled += 1
         except Exception as e:
             print(f"{slug}: failed - {e}", file=sys.stderr)
@@ -296,9 +296,9 @@ def fill_missing(conn) -> int:
 
 if __name__ == "__main__":
     import argparse
-    ap = argparse.ArgumentParser(description="AI 用例生成：默认跑精选清单；--missing 扫描并补齐零可信用例的题目")
-    ap.add_argument("--missing", action="store_true", help="扫描题库中零可信用例的题目并生成 AI 用例")
-    args = ap.parse_args()
+    parser = argparse.ArgumentParser(description="AI 用例生成：默认跑精选清单；--missing 扫描并补齐零可信用例的题目")
+    parser.add_argument("--missing", action="store_true", help="扫描题库中零可信用例的题目并生成 AI 用例")
+    args = parser.parse_args()
     conn = store.connect()
     try:
         if args.missing:

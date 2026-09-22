@@ -47,7 +47,7 @@ describe('「运行」判定：OK 不是 AC，但必须被当成成功', () => {
   });
 
   it('后端单输入跑通返回 "OK"，前端原样解码', async () => {
-    const res = await runQuestion(
+    const response = await runQuestion(
       'longest-substring-without-repeating-characters',
       {
         code: 'x',
@@ -56,8 +56,8 @@ describe('「运行」判定：OK 不是 AC，但必须被当成成功', () => {
         input: 'abcabcbb',
       },
     );
-    expect(res.verdict).toBe('OK');
-    expect(res.stdout).toBe('8\n');
+    expect(response.verdict).toBe('OK');
+    expect(response.stdout).toBe('8\n');
   });
 
   it('"OK" 必须显示为成功文案，且判定为成功（历史 bug：红色「OK」）', () => {
@@ -66,8 +66,8 @@ describe('「运行」判定：OK 不是 AC，但必须被当成成功', () => {
   });
 
   it('解码结果不含后端没有的幻影字段', async () => {
-    const res = await runQuestion('x', { code: 'x', mode: 'single' });
-    expect(Object.keys(res).sort()).toEqual(
+    const response = await runQuestion('x', { code: 'x', mode: 'single' });
+    expect(Object.keys(response).sort()).toEqual(
       [
         'cases',
         'failureReason',
@@ -77,8 +77,8 @@ describe('「运行」判定：OK 不是 AC，但必须被当成成功', () => {
         'verdict',
       ].sort(),
     );
-    expect('memory' in res).toBe(false);
-    expect('compileError' in res).toBe(false);
+    expect('memory' in response).toBe(false);
+    expect('compileError' in response).toBe(false);
   });
 });
 
@@ -89,11 +89,11 @@ describe('official 模式的编译错误必须可见', () => {
         HttpResponse.json(runOfficialCe),
       ),
     );
-    const res = await runQuestion('x', { code: 'x', mode: 'official' });
-    expect(res.verdict).toBe('CE');
-    expect(res.stderr).toContain('错误');
+    const response = await runQuestion('x', { code: 'x', mode: 'official' });
+    expect(response.verdict).toBe('CE');
+    expect(response.stderr).toContain('错误');
 
-    const view = buildRunResultView(res, 'official', { input: '' });
+    const view = buildRunResultView(response, 'official', { input: '' });
     expect(view.kind).toBe('run-official');
     if (view.kind === 'run-official') {
       expect(view.compileError).toContain('错误');
@@ -107,8 +107,8 @@ describe('official 模式的编译错误必须可见', () => {
         HttpResponse.json(runOfficial),
       ),
     );
-    const res = await runQuestion('x', { code: 'x', mode: 'official' });
-    const view = buildRunResultView(res, 'official', { input: '' });
+    const response = await runQuestion('x', { code: 'x', mode: 'official' });
+    const view = buildRunResultView(response, 'official', { input: '' });
     expect(view.kind).toBe('run-official');
     if (view.kind === 'run-official') {
       expect(view.cases).toHaveLength(1);
@@ -135,12 +135,12 @@ describe('official 模式的编译错误必须可见', () => {
         HttpResponse.json(runSingleCe),
       ),
     );
-    const res = await runQuestion('x', {
+    const response = await runQuestion('x', {
       code: 'x',
       mode: 'single',
       input: 'abc',
     });
-    const view = buildRunResultView(res, 'single', { input: 'abc' });
+    const view = buildRunResultView(response, 'single', { input: 'abc' });
     expect(view.kind).toBe('run-single');
     if (view.kind === 'run-single') {
       expect(view.compileError).toBeTruthy();
@@ -150,15 +150,15 @@ describe('official 模式的编译错误必须可见', () => {
 
 describe('SubmissionVO：一个后端 VO 只允许一份前端类型', () => {
   it('详情：逐用例统计与首个失败用例都能解出', () => {
-    const s = decodeSubmission(submissionDetail.data);
-    expect(s.status).toBe('done');
-    expect(s.verdict).toBe('WA');
-    expect(s.passedCount).toBe(0);
-    expect(s.totalCount).toBe(1);
-    expect(s.failedCase?.verdict).toBe('WA');
-    expect(s.results).toHaveLength(1);
-    expect(s.failureReason).toBeNull();
-    expect(isSubmissionDetail(s)).toBe(true);
+    const submission = decodeSubmission(submissionDetail.data);
+    expect(submission.status).toBe('done');
+    expect(submission.verdict).toBe('WA');
+    expect(submission.passedCount).toBe(0);
+    expect(submission.totalCount).toBe(1);
+    expect(submission.failedCase?.verdict).toBe('WA');
+    expect(submission.results).toHaveLength(1);
+    expect(submission.failureReason).toBeNull();
+    expect(isSubmissionDetail(submission)).toBe(true);
   });
 
   it('列表：同一个 VO 的列表形态判为「非详情」', () => {
@@ -263,9 +263,9 @@ describe('轮询接口走真实形状', () => {
         HttpResponse.json(submissionDetail),
       ),
     );
-    const s = await getSubmission(66);
-    expect(s.status).toBe('done');
-    expect(s.verdict).toBe('WA');
+    const submission = await getSubmission(66);
+    expect(submission.status).toBe('done');
+    expect(submission.verdict).toBe('WA');
   });
 
   it('submit 返回裸 id（不是对象）', async () => {
@@ -298,11 +298,11 @@ describe('列表与相邻题', () => {
         HttpResponse.json(questionNeighbors),
       ),
     );
-    const n = await getNeighbors(
+    const neighbors = await getNeighbors(
       'longest-substring-without-repeating-characters',
     );
-    expect(n.prev?.frontendId).toBe('剑指 Offer 31');
-    expect(n.next?.frontendId).toBe('4');
+    expect(neighbors.prev?.frontendId).toBe('剑指 Offer 31');
+    expect(neighbors.next?.frontendId).toBe('4');
   });
 });
 
@@ -329,14 +329,14 @@ describe('错误语义：四类失败必须可判别', () => {
     );
     setToken('expired.jwt.token');
     const listener = vi.fn();
-    const off = onUnauthorized(listener);
+    const unsubscribe = onUnauthorized(listener);
 
     const err = await apiFetch('/questions').catch((e: unknown) => e);
     expect((err as ApiError).status).toBe(401);
     expect(listener).toHaveBeenCalledTimes(1);
     expect(localStorage.getItem('codedojo.token')).toBeNull();
 
-    off();
+    unsubscribe();
   });
 
   it('HTTP 200 但 code≠0 → 业务错误，带上业务码', async () => {

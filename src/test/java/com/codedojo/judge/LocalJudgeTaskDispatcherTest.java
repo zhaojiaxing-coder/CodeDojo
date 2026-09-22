@@ -43,8 +43,8 @@ class LocalJudgeTaskDispatcherTest {
 
         List<String> sets = captor.getAllValues().stream().map(UpdateWrapper::getSqlSet).toList();
         List<Object> values = captor.getAllValues().stream()
-                .flatMap(w -> w.getParamNameValuePairs().values().stream()).toList();
-        assertThat(sets).as("必须有一条 UPDATE 显式写 failure_reason").anyMatch(s -> s.contains("failure_reason"));
+                .flatMap(wrapper -> wrapper.getParamNameValuePairs().values().stream()).toList();
+        assertThat(sets).as("必须有一条 UPDATE 显式写 failure_reason").anyMatch(paramNames -> paramNames.contains("failure_reason"));
         assertThat(values).as("终态原因必须是 SYSTEM_ERROR").contains("SYSTEM_ERROR");
     }
 }

@@ -29,8 +29,8 @@ public class ProcessExecutor implements JudgeExecutor {
     static final long MAX_FILE_BYTES = 64L * 1024 * 1024;
 
     @Override
-    public ExecutionResult execute(ExecutionRequest req) {
-        Process p = null;
+    public ExecutionResult execute(ExecutionRequest request) {
+        Process process = null;
         try {
             String path = System.getenv("PATH");
             path = path == null ? "/usr/bin:/bin" : path;
@@ -38,15 +38,15 @@ public class ProcessExecutor implements JudgeExecutor {
             // 命令不可执行要按「启动失败」如实回，不能扔给 sh：包上 ulimit 之后，
             // 找不到可执行文件的进程会以 127 退出，那个退出码是**用户程序**的语义空间
             // （用户程序自己 exit 127 是合法的），混在一起会把平台故障判成用户的 RE。
-            File workDir = Path.of(req.getWorkDir()).toFile();
-            String unresolvable = unresolvableCommand(req.getCommand(), workDir, path);
+            File workDir = Path.of(request.getWorkDir()).toFile();
+            String unresolvable = unresolvableCommand(request.getCommand(), workDir, path);
             if (unresolvable != null) {
                 return ExecutionResult.infrastructureFailure(ExecutionFailureReason.PROCESS_START_FAILED,
                         "命令不存在或不可执行：" + unresolvable);
             }
 
-            ProcessBuilder pb = new ProcessBuilder(limitedCommand(req.getCommand(), req.getTimeoutMs()));
-            pb.directory(workDir);
+            ProcessBuilder processBuilder = new ProcessBuilder(limitedCommand(request.getCommand(), request.getTimeoutMs()));
+            processBuilder.directory(workDir);
             // 这里跑的是用户提交的任意代码：环境必须清空，否则 `env` 一条就把数据库口令和
             // JWT 密钥交出去了。只留两条，且都是刻意选的：
             //   PATH —— javac/java/python3/node/go 全靠它定位，去掉就等于所有语言退化成
@@ -54,56 +54,56 @@ public class ProcessExecutor implements JudgeExecutor {
             //   HOME —— 指向本次判题的工作目录。工具链需要一个可写的 HOME（`go build` 在
             //            HOME 与 GOCACHE 都没有时直接拒绝编译），指到 workDir 之后编译缓存
             //            不再跨提交共享，也写不进宿主真实家目录。
-            pb.environment().clear();
-            pb.environment().put("PATH", path);
-            pb.environment().put("HOME", req.getWorkDir());
-            p = pb.start();
+            processBuilder.environment().clear();
+            processBuilder.environment().put("PATH", path);
+            processBuilder.environment().put("HOME", request.getWorkDir());
+            process = processBuilder.start();
 
-            try (var os = p.getOutputStream()) {
-                os.write((req.getStdin() == null ? "" : req.getStdin()).getBytes(StandardCharsets.UTF_8));
+            try (var stdin = process.getOutputStream()) {
+                stdin.write((request.getStdin() == null ? "" : request.getStdin()).getBytes(StandardCharsets.UTF_8));
             }
 
-            var outF = drain(p.getInputStream(), req.getMaxOutputBytes());
-            var errF = drain(p.getErrorStream(), req.getMaxOutputBytes());
+            var stdoutFuture = drain(process.getInputStream(), request.getMaxOutputBytes());
+            var stderrFuture = drain(process.getErrorStream(), request.getMaxOutputBytes());
 
-            boolean timedOut = !p.waitFor(req.getTimeoutMs(), TimeUnit.MILLISECONDS);
+            boolean timedOut = !process.waitFor(request.getTimeoutMs(), TimeUnit.MILLISECONDS);
             // 无条件回收后代，不能只在超时时做：用户代码 `sleep 8 & echo done` 这种
             // fork 后自身正常退出是常见写法，后台进程还攥着管道写端，read() 就永远不返回，
             // 于是用户的 AC 被判成 PROCESS_IO_FAILED 走平台重投。
-            destroy(p);
+            destroy(process);
 
-            Drain out = outF.get(2, TimeUnit.SECONDS);
-            Drain err = errF.get(2, TimeUnit.SECONDS);
-            if (out.error() != null || err.error() != null) {
+            Drain stdout = stdoutFuture.get(2, TimeUnit.SECONDS);
+            Drain stderr = stderrFuture.get(2, TimeUnit.SECONDS);
+            if (stdout.error() != null || stderr.error() != null) {
                 return ExecutionResult.infrastructureFailure(ExecutionFailureReason.PROCESS_IO_FAILED,
-                        firstNonBlank(out.error(), err.error()));
+                        firstNonBlank(stdout.error(), stderr.error()));
             }
-            return new ExecutionResult(timedOut ? -1 : p.exitValue(), timedOut,
-                    out.text(), err.text(), out.truncated() || err.truncated());
+            return new ExecutionResult(timedOut ? -1 : process.exitValue(), timedOut,
+                    stdout.text(), stderr.text(), stdout.truncated() || stderr.truncated());
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            destroy(p);
+            destroy(process);
             return ExecutionResult.infrastructureFailure(ExecutionFailureReason.PROCESS_WAIT_FAILED,
                     messageOf(e));
         } catch (IOException e) {
-            destroy(p);
-            ExecutionFailureReason reason = p == null
+            destroy(process);
+            ExecutionFailureReason reason = process == null
                     ? ExecutionFailureReason.PROCESS_START_FAILED
                     : ExecutionFailureReason.PROCESS_IO_FAILED;
             return ExecutionResult.infrastructureFailure(reason, messageOf(e));
         } catch (ExecutionException | TimeoutException | RuntimeException e) {
-            destroy(p);
+            destroy(process);
             return ExecutionResult.infrastructureFailure(ExecutionFailureReason.PROCESS_IO_FAILED,
                     messageOf(e));
         }
     }
 
-    private void destroy(Process p) {
-        if (p == null) {
+    private void destroy(Process process) {
+        if (process == null) {
             return;
         }
-        p.descendants().forEach(ProcessHandle::destroyForcibly);
-        p.destroyForcibly();
+        process.descendants().forEach(ProcessHandle::destroyForcibly);
+        process.destroyForcibly();
     }
 
     /**
@@ -143,26 +143,26 @@ public class ProcessExecutor implements JudgeExecutor {
     private String unresolvableCommand(String[] command, File workDir, String path) {
         String binary = command.length == 0 ? null : command[0];
         if (binary == null || binary.isBlank()) {
-            // 空命令：也按启动失败回，别把 NPE 漏给 pb.start()
+            // 空命令：也按启动失败回，别把 NPE 漏给 processBuilder.start()
             return "";
         }
         if (binary.indexOf('/') >= 0) {
-            File f = new File(binary);
-            if (!f.isAbsolute()) {
-                f = new File(workDir, binary);
+            File file = new File(binary);
+            if (!file.isAbsolute()) {
+                file = new File(workDir, binary);
             }
-            return isRunnable(f) ? null : binary;
+            return isRunnable(file) ? null : binary;
         }
-        for (String dir : path.split(File.pathSeparator)) {
-            if (!dir.isBlank() && isRunnable(new File(dir, binary))) {
+        for (String directory : path.split(File.pathSeparator)) {
+            if (!directory.isBlank() && isRunnable(new File(directory, binary))) {
                 return null;
             }
         }
         return binary;
     }
 
-    private boolean isRunnable(File f) {
-        return f.canExecute() && !f.isDirectory();
+    private boolean isRunnable(File file) {
+        return file.canExecute() && !file.isDirectory();
     }
 
     private String firstNonBlank(String first, String second) {
@@ -177,30 +177,30 @@ public class ProcessExecutor implements JudgeExecutor {
      * 按字节流读取并在达到上限时立即停止：不能按行读，
      * 否则一段不换行的超大输出会先把整行读进内存（撑爆判题 JVM），截断时还会丢掉全部内容。
      */
-    private CompletableFuture<Drain> drain(InputStream in, long max) {
+    private CompletableFuture<Drain> drain(InputStream inputStream, long max) {
         return CompletableFuture.supplyAsync(() -> {
-            ByteArrayOutputStream buf = new ByteArrayOutputStream();
+            ByteArrayOutputStream buffer = new ByteArrayOutputStream();
             boolean truncated = false;
-            try (in) {
+            try (inputStream) {
                 byte[] chunk = new byte[8192];
                 int n;
-                while ((n = in.read(chunk)) != -1) {
-                    long remaining = max - buf.size();
+                while ((n = inputStream.read(chunk)) != -1) {
+                    long remaining = max - buffer.size();
                     if (remaining <= 0) {
                         truncated = true;
                         break;
                     }
                     int keep = (int) Math.min(n, remaining);
-                    buf.write(chunk, 0, keep);
+                    buffer.write(chunk, 0, keep);
                     if (keep < n) {
                         truncated = true;
                         break;
                     }
                 }
             } catch (IOException e) {
-                return new Drain(buf.toString(StandardCharsets.UTF_8), truncated, e.getMessage());
+                return new Drain(buffer.toString(StandardCharsets.UTF_8), truncated, e.getMessage());
             }
-            return new Drain(buf.toString(StandardCharsets.UTF_8), truncated, null);
+            return new Drain(buffer.toString(StandardCharsets.UTF_8), truncated, null);
         });
     }
 

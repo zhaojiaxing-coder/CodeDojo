@@ -21,12 +21,12 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class JudgeEngineTest {
     @TempDir
-    Path dir;
+    Path workDir;
     private JudgeEngine engine;
 
     @BeforeEach
     void setUp() {
-        engine = new JudgeEngine(new ProcessExecutor(), dir.toString(), new SimpleMeterRegistry(),
+        engine = new JudgeEngine(new ProcessExecutor(), workDir.toString(), new SimpleMeterRegistry(),
                 JudgeEngine.BASELINE_COMPILE_TIMEOUT_MS, JudgeEngine.BASELINE_CASE_TIMEOUT_MS,
                 JudgeEngine.BASELINE_RUN_TIMEOUT_MS, JudgeEngine.BASELINE_OUTPUT_BYTES);
     }
@@ -130,7 +130,7 @@ class JudgeEngineTest {
         JudgeExecutor unavailable = request -> ExecutionResult.infrastructureFailure(
                 com.codedojo.judge.model.ExecutionFailureReason.PROCESS_START_FAILED,
                 "runtime unavailable");
-        JudgeEngine unavailableEngine = new JudgeEngine(unavailable, dir.toString(), new SimpleMeterRegistry(),
+        JudgeEngine unavailableEngine = new JudgeEngine(unavailable, workDir.toString(), new SimpleMeterRegistry(),
                 JudgeEngine.BASELINE_COMPILE_TIMEOUT_MS, JudgeEngine.BASELINE_CASE_TIMEOUT_MS,
                 JudgeEngine.BASELINE_RUN_TIMEOUT_MS, JudgeEngine.BASELINE_OUTPUT_BYTES);
 
@@ -178,7 +178,7 @@ class JudgeEngineTest {
     }
 
     private JudgeEngine newEngine(long compileMs, long caseMs, long runMs, long outputBytes) {
-        return new JudgeEngine(new ProcessExecutor(), dir.toString(), new SimpleMeterRegistry(),
+        return new JudgeEngine(new ProcessExecutor(), workDir.toString(), new SimpleMeterRegistry(),
                 compileMs, caseMs, runMs, outputBytes);
     }
 }

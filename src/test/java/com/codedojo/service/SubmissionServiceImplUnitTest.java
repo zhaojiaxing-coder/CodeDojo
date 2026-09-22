@@ -66,16 +66,16 @@ class SubmissionServiceImplUnitTest {
      */
     @Test
     void nonOfficialCaseContentIsSentWithItsSource() {
-        Submission s = new Submission();
-        s.setId(7L);
-        s.setUserId(42L);
-        s.setQuestionId(1L);
-        s.setStatus("done");
-        when(submissionMapper.selectById(7L)).thenReturn(s);
-        Question q = new Question();
-        q.setId(1L);
-        q.setSlug("two-sum");
-        when(questionMapper.selectById(1L)).thenReturn(q);
+        Submission submission = new Submission();
+        submission.setId(7L);
+        submission.setUserId(42L);
+        submission.setQuestionId(1L);
+        submission.setStatus("done");
+        when(submissionMapper.selectById(7L)).thenReturn(submission);
+        Question question = new Question();
+        question.setId(1L);
+        question.setSlug("two-sum");
+        when(questionMapper.selectById(1L)).thenReturn(question);
 
         SubmissionResult passed = new SubmissionResult();
         passed.setJudgeCaseId(101L);
@@ -99,22 +99,22 @@ class SubmissionServiceImplUnitTest {
         aiCase.setConfidence("consensus");
         when(judgeCaseMapper.selectList(any())).thenReturn(List.of(officialCase, aiCase));
 
-        SubmissionVO vo = service.getSubmission(7L, 42L);
+        SubmissionVO submissionVO = service.getSubmission(7L, 42L);
 
-        assertThat(vo.getResults()).hasSize(2);
-        assertThat(vo.getResults().get(0).getSource()).isEqualTo("official");
-        assertThat(vo.getResults().get(0).getInput()).isEqualTo("1 2");
-        assertThat(vo.getResults().get(0).getExpected()).isEqualTo("3");
+        assertThat(submissionVO.getResults()).hasSize(2);
+        assertThat(submissionVO.getResults().get(0).getSource()).isEqualTo("official");
+        assertThat(submissionVO.getResults().get(0).getInput()).isEqualTo("1 2");
+        assertThat(submissionVO.getResults().get(0).getExpected()).isEqualTo("3");
 
-        assertThat(vo.getResults().get(1).getSource())
+        assertThat(submissionVO.getResults().get(1).getSource())
                 .as("非官方用例必须带出来源，前端靠它决定是否打徽章").isEqualTo("ai");
-        assertThat(vo.getResults().get(1).getInput())
+        assertThat(submissionVO.getResults().get(1).getInput())
                 .as("非官方用例的输入现在照常下发").isEqualTo("9 99");
-        assertThat(vo.getResults().get(1).getExpected())
+        assertThat(submissionVO.getResults().get(1).getExpected())
                 .as("非官方用例的期望输出现在照常下发").isEqualTo("108");
-        assertThat(vo.getResults().get(1).getVerdict()).isEqualTo("WA");
-        assertThat(vo.getResults().get(1).getActualOutput()).isEqualTo("107");
-        assertThat(vo.getFailedCase()).isNotNull();
+        assertThat(submissionVO.getResults().get(1).getVerdict()).isEqualTo("WA");
+        assertThat(submissionVO.getResults().get(1).getActualOutput()).isEqualTo("107");
+        assertThat(submissionVO.getFailedCase()).isNotNull();
     }
 
     /**
@@ -125,16 +125,16 @@ class SubmissionServiceImplUnitTest {
      */
     @Test
     void deletedCaseLeavesNullsInsteadOfEmptyStrings() {
-        Submission s = new Submission();
-        s.setId(8L);
-        s.setUserId(42L);
-        s.setQuestionId(1L);
-        s.setStatus("done");
-        when(submissionMapper.selectById(8L)).thenReturn(s);
-        Question q = new Question();
-        q.setId(1L);
-        q.setSlug("two-sum");
-        when(questionMapper.selectById(1L)).thenReturn(q);
+        Submission submission = new Submission();
+        submission.setId(8L);
+        submission.setUserId(42L);
+        submission.setQuestionId(1L);
+        submission.setStatus("done");
+        when(submissionMapper.selectById(8L)).thenReturn(submission);
+        Question question = new Question();
+        question.setId(1L);
+        question.setSlug("two-sum");
+        when(questionMapper.selectById(1L)).thenReturn(question);
 
         SubmissionResult orphan = new SubmissionResult();
         orphan.setJudgeCaseId(102L);
@@ -143,21 +143,21 @@ class SubmissionServiceImplUnitTest {
         when(submissionResultMapper.selectList(any())).thenReturn(List.of(orphan));
         when(judgeCaseMapper.selectList(any())).thenReturn(List.of());
 
-        SubmissionVO vo = service.getSubmission(8L, 42L);
+        SubmissionVO submissionVO = service.getSubmission(8L, 42L);
 
-        assertThat(vo.getResults()).hasSize(1);
-        assertThat(vo.getResults().get(0).getSource()).isNull();
-        assertThat(vo.getResults().get(0).getInput()).isNull();
-        assertThat(vo.getResults().get(0).getExpected()).isNull();
-        assertThat(vo.getResults().get(0).getActualOutput()).isEqualTo("107");
+        assertThat(submissionVO.getResults()).hasSize(1);
+        assertThat(submissionVO.getResults().get(0).getSource()).isNull();
+        assertThat(submissionVO.getResults().get(0).getInput()).isNull();
+        assertThat(submissionVO.getResults().get(0).getExpected()).isNull();
+        assertThat(submissionVO.getResults().get(0).getActualOutput()).isEqualTo("107");
     }
 
     private void stubQuestion(String convertStatus) {
-        Question q = new Question();
-        q.setId(1L);
-        q.setSlug("two-sum");
-        q.setConvertStatus(convertStatus);
-        when(questionMapper.selectOne(any())).thenReturn(q);
+        Question question = new Question();
+        question.setId(1L);
+        question.setSlug("two-sum");
+        question.setConvertStatus(convertStatus);
+        when(questionMapper.selectOne(any())).thenReturn(question);
     }
 
     @Test
@@ -206,12 +206,12 @@ class SubmissionServiceImplUnitTest {
 
     @Test
     void getSubmissionRejectedForAnotherUser() {
-        Submission s = new Submission();
-        s.setId(5L);
-        s.setUserId(2L);
-        s.setQuestionId(1L);
-        s.setCode("secret");
-        when(submissionMapper.selectById(5L)).thenReturn(s);
+        Submission submission = new Submission();
+        submission.setId(5L);
+        submission.setUserId(2L);
+        submission.setQuestionId(1L);
+        submission.setCode("secret");
+        when(submissionMapper.selectById(5L)).thenReturn(submission);
 
         assertThatThrownBy(() -> service.getSubmission(5L, 1L))
                 .isInstanceOf(BizException.class)
@@ -220,43 +220,43 @@ class SubmissionServiceImplUnitTest {
 
     @Test
     void getSubmissionReturnsOwnCode() {
-        Submission s = new Submission();
-        s.setId(5L);
-        s.setUserId(1L);
-        s.setQuestionId(1L);
-        s.setCode("secret");
-        s.setPassedCount(1);
-        s.setTotalCount(3);
-        when(submissionMapper.selectById(5L)).thenReturn(s);
-        Question q = new Question();
-        q.setId(1L);
-        q.setSlug("two-sum");
-        when(questionMapper.selectById(1L)).thenReturn(q);
+        Submission submission = new Submission();
+        submission.setId(5L);
+        submission.setUserId(1L);
+        submission.setQuestionId(1L);
+        submission.setCode("secret");
+        submission.setPassedCount(1);
+        submission.setTotalCount(3);
+        when(submissionMapper.selectById(5L)).thenReturn(submission);
+        Question question = new Question();
+        question.setId(1L);
+        question.setSlug("two-sum");
+        when(questionMapper.selectById(1L)).thenReturn(question);
         when(submissionResultMapper.selectList(any())).thenReturn(List.of());
 
-        SubmissionVO vo = service.getSubmission(5L, 1L);
+        SubmissionVO submissionVO = service.getSubmission(5L, 1L);
 
-        assertThat(vo.getCode()).isEqualTo("secret");
+        assertThat(submissionVO.getCode()).isEqualTo("secret");
         // 统计只认落库值：不再拿明细行数重算——提前退出时明细少于用例数，
         // 重算会让接口的 totalCount 与落库值对不上（同一次提交两个数）
-        assertThat(vo.getPassedCount()).isEqualTo(1);
-        assertThat(vo.getTotalCount()).isEqualTo(3);
+        assertThat(submissionVO.getPassedCount()).isEqualTo(1);
+        assertThat(submissionVO.getTotalCount()).isEqualTo(3);
     }
 
     @Test
     void listSubmissionsDoesNotExposeCode() {
-        Submission s = new Submission();
-        s.setId(6L);
-        s.setUserId(1L);
-        s.setQuestionId(1L);
-        s.setCode("secret");
+        Submission submission = new Submission();
+        submission.setId(6L);
+        submission.setUserId(1L);
+        submission.setQuestionId(1L);
+        submission.setCode("secret");
         when(questionMapper.selectOne(any())).thenReturn(questionWithSlug("two-sum"));
-        when(submissionMapper.selectList(any())).thenReturn(List.of(s));
+        when(submissionMapper.selectList(any())).thenReturn(List.of(submission));
 
-        var vos = service.listSubmissions("two-sum", 1L);
+        var submissionVOs = service.listSubmissions("two-sum", 1L);
 
-        assertThat(vos).hasSize(1);
-        assertThat(vos.get(0).getCode()).isNull();
+        assertThat(submissionVOs).hasSize(1);
+        assertThat(submissionVOs.get(0).getCode()).isNull();
     }
 
     @Test
@@ -281,9 +281,9 @@ class SubmissionServiceImplUnitTest {
     }
 
     private static Question questionWithSlug(String slug) {
-        Question q = new Question();
-        q.setId(1L);
-        q.setSlug(slug);
-        return q;
+        Question question = new Question();
+        question.setId(1L);
+        question.setSlug(slug);
+        return question;
     }
 }

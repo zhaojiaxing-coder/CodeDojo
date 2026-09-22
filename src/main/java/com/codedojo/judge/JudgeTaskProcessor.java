@@ -52,8 +52,8 @@ public class JudgeTaskProcessor {
     }
 
     public void process(Long submissionId) {
-        Submission s = submissionMapper.selectById(submissionId);
-        if (s == null || isTerminal(s)) {
+        Submission submission = submissionMapper.selectById(submissionId);
+        if (submission == null || isTerminal(submission)) {
             return;
         }
         String workerToken = UUID.randomUUID().toString();
@@ -61,7 +61,7 @@ public class JudgeTaskProcessor {
         LocalDateTime leaseUntil = now.plusMinutes(LEASE_MINUTES);
         int claimed = submissionMapper.update(null, new UpdateWrapper<Submission>()
                 .eq("id", submissionId)
-                .and(w -> w.eq("status", JudgeConstants.STATUS_QUEUED)
+                .and(wrapper -> wrapper.eq("status", JudgeConstants.STATUS_QUEUED)
                         .or(running -> running.eq("status", JudgeConstants.STATUS_RUNNING)
                                 .and(expired -> expired.isNull("lease_until")
                                         .or().le("lease_until", now))))
@@ -72,31 +72,31 @@ public class JudgeTaskProcessor {
             return;
         }
 
-        s.setWorkerToken(workerToken);
-        s.setLeaseUntil(leaseUntil);
+        submission.setWorkerToken(workerToken);
+        submission.setLeaseUntil(leaseUntil);
         boolean persisted = false;
         try {
-            Question q = questionMapper.selectById(s.getQuestionId());
-            if (q == null) {
-                finishWithoutCases(s, FailureReason.SYSTEM_ERROR, workerToken);
+            Question question = questionMapper.selectById(submission.getQuestionId());
+            if (question == null) {
+                finishWithoutCases(submission, FailureReason.SYSTEM_ERROR, workerToken);
                 return;
             }
-            if (!ReplayDecision.CONVERT_OK.equals(q.getConvertStatus())) {
-                finishWithoutCases(s, FailureReason.CONVERT_BROKEN, workerToken);
+            if (!ReplayDecision.CONVERT_OK.equals(question.getConvertStatus())) {
+                finishWithoutCases(submission, FailureReason.CONVERT_BROKEN, workerToken);
                 return;
             }
             List<JudgeCase> cases = judgeCaseMapper.selectList(
-                    JudgeCaseService.trustedCases(s.getQuestionId()));
+                    JudgeCaseService.trustedCases(submission.getQuestionId()));
             if (cases.isEmpty()) {
-                finishWithoutCases(s, FailureReason.NO_TEST_CASE, workerToken);
+                finishWithoutCases(submission, FailureReason.NO_TEST_CASE, workerToken);
                 return;
             }
             List<CaseInput> inputs = cases.stream()
-                    .map(c -> new CaseInput(c.getId(), c.getInputText(), c.getExpectedOutput()))
+                    .map(judgeCase -> new CaseInput(judgeCase.getId(), judgeCase.getInputText(), judgeCase.getExpectedOutput()))
                     .toList();
             JudgeReport report = judgeEngine.judge(
-                    languageRegistry.resolve(s.getLanguage()), s.getCode(), inputs);
-            judgeResultWriter.persist(s, report, cases, workerToken);
+                    languageRegistry.resolve(submission.getLanguage()), submission.getCode(), inputs);
+            judgeResultWriter.persist(submission, report, cases, workerToken);
             persisted = true;
             questionService.evictAll();
         } catch (Exception e) {
@@ -114,13 +114,13 @@ public class JudgeTaskProcessor {
     }
 
     /** 平台侧没跑成：只写 failure_reason，verdict 保持为空（两者互斥）。 */
-    private void finishWithoutCases(Submission s, FailureReason reason, String workerToken) {
-        s.setStatus(JudgeConstants.STATUS_DONE);
-        s.setVerdict(null);
-        s.setFailureReason(reason.name());
-        s.setWorkerToken(null);
-        s.setLeaseUntil(null);
-        completeOwned(s, workerToken);
+    private void finishWithoutCases(Submission submission, FailureReason reason, String workerToken) {
+        submission.setStatus(JudgeConstants.STATUS_DONE);
+        submission.setVerdict(null);
+        submission.setFailureReason(reason.name());
+        submission.setWorkerToken(null);
+        submission.setLeaseUntil(null);
+        completeOwned(submission, workerToken);
     }
 
     private void releaseClaim(Long submissionId, String workerToken) {
@@ -133,18 +133,18 @@ public class JudgeTaskProcessor {
                 .set("lease_until", null));
     }
 
-    private void completeOwned(Submission s, String workerToken) {
+    private void completeOwned(Submission submission, String workerToken) {
         int updated = submissionMapper.update(null, new UpdateWrapper<Submission>()
-                .eq("id", s.getId())
+                .eq("id", submission.getId())
                 .eq("status", JudgeConstants.STATUS_RUNNING)
                 .eq("worker_token", workerToken)
-                .set("status", s.getStatus())
-                .set("verdict", s.getVerdict())
-                .set("failure_reason", s.getFailureReason())
+                .set("status", submission.getStatus())
+                .set("verdict", submission.getVerdict())
+                .set("failure_reason", submission.getFailureReason())
                 .set("worker_token", null)
                 .set("lease_until", null));
         if (updated != 1) {
-            throw new IllegalStateException("判题租约已丢失：submission=" + s.getId());
+            throw new IllegalStateException("判题租约已丢失：submission=" + submission.getId());
         }
     }
 
@@ -152,11 +152,11 @@ public class JudgeTaskProcessor {
      * 终态只由 status 决定。改造前 status 不合法时会退回去看 verdict 是不是 queued/running，
      * 那是「同一件事两个字段各说一遍」的产物；现在 status 是唯一来源。
      */
-    private boolean isTerminal(Submission s) {
-        if (!SubmissionStatus.isValid(s.getStatus())) {
+    private boolean isTerminal(Submission submission) {
+        if (!SubmissionStatus.isValid(submission.getStatus())) {
             return false;
         }
-        return !JudgeConstants.STATUS_QUEUED.equals(s.getStatus())
-                && !JudgeConstants.STATUS_RUNNING.equals(s.getStatus());
+        return !JudgeConstants.STATUS_QUEUED.equals(submission.getStatus())
+                && !JudgeConstants.STATUS_RUNNING.equals(submission.getStatus());
     }
 }

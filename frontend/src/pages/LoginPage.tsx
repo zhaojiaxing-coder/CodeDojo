@@ -17,12 +17,12 @@ export default function LoginPage() {
     setError('');
     setBusy(true);
     try {
-      const res =
+      const response =
         mode === 'login'
           ? await login({ username, password })
           : await register({ username, password, email: email || undefined });
-      setToken(res.token);
-      setUsername(res.username || username);
+      setToken(response.token);
+      setUsername(response.username || username);
       void navigate('/questions');
     } catch (err) {
       // 主动取消 / 超时取消的请求不产生用户可见的错误文案

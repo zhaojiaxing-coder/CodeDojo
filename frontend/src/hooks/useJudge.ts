@@ -120,8 +120,8 @@ export interface UseJudgeResult {
   state: JudgeState;
   /** 是否允许发起新操作（运行/提交共用一个互斥锁） */
   busy: boolean;
-  run: (req: RunRequest) => Promise<void>;
-  submit: (req: SubmitRequest) => Promise<void>;
+  run: (request: RunRequest) => Promise<void>;
+  submit: (request: SubmitRequest) => Promise<void>;
   /** 关闭结果面板 */
   dismissResult: () => void;
 }
@@ -250,7 +250,7 @@ export function useJudge(resetKey?: string): UseJudgeResult {
   }, [poll]);
 
   const run = useCallback(
-    async (req: RunRequest) => {
+    async (request: RunRequest) => {
       if (postingRef.current) return;
       postingRef.current = true;
 
@@ -262,17 +262,19 @@ export function useJudge(resetKey?: string): UseJudgeResult {
       setState({ ...IDLE, phase: 'running', abandonedSubmissionId: abandoned });
 
       try {
-        const result = await runQuestion(req.slug, {
-          code: req.code,
-          language: req.language,
-          mode: req.mode,
-          input: req.mode === 'single' ? req.input : undefined,
+        const result = await runQuestion(request.slug, {
+          code: request.code,
+          language: request.language,
+          mode: request.mode,
+          input: request.mode === 'single' ? request.input : undefined,
         });
         if (epoch !== epochRef.current) return;
         setState((prev) => ({
           ...prev,
           phase: 'done',
-          result: buildRunResultView(result, req.mode, { input: req.input }),
+          result: buildRunResultView(result, request.mode, {
+            input: request.input,
+          }),
         }));
       } catch (err) {
         if (isAborted(err)) return;
@@ -292,7 +294,7 @@ export function useJudge(resetKey?: string): UseJudgeResult {
   );
 
   const submit = useCallback(
-    async (req: SubmitRequest) => {
+    async (request: SubmitRequest) => {
       if (postingRef.current) return;
       postingRef.current = true;
 
@@ -307,7 +309,7 @@ export function useJudge(resetKey?: string): UseJudgeResult {
 
       let id: number;
       try {
-        id = await submitQuestion(req.slug, req.code, req.language);
+        id = await submitQuestion(request.slug, request.code, request.language);
       } catch (err) {
         if (isAborted(err)) return;
         setState((prev) => ({

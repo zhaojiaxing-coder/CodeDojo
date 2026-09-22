@@ -8,7 +8,7 @@ import java.util.List;
 
 public interface ProblemListService {
 
-    ProblemListVO create(Long userId, ProblemListRequest req);
+    ProblemListVO create(Long userId, ProblemListRequest request);
 
     List<ProblemListVO> myLists(Long userId);
 

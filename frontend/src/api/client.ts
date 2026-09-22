@@ -138,18 +138,18 @@ const UNAUTHORIZED_CODES = new Set([40100, 40101]);
  * 状态码用于分流（401 要跳登录），业务码用于精确判断原因。
  */
 async function parseError(
-  res: Response,
+  response: Response,
 ): Promise<{ message: string; code: number }> {
   try {
-    const body = (await res.json()) as Partial<ApiEnvelope<unknown>>;
+    const body = (await response.json()) as Partial<ApiEnvelope<unknown>>;
     const code = typeof body.code === 'number' ? body.code : 0;
     if (typeof body.message === 'string' && body.message) {
       return { message: body.message, code };
     }
-    return { message: `请求失败（HTTP ${res.status}）`, code };
+    return { message: `请求失败（HTTP ${response.status}）`, code };
   } catch {
     // 非 JSON 错误体（例如反向代理返回的 HTML 错误页）
-    return { message: `请求失败（HTTP ${res.status}）`, code: 0 };
+    return { message: `请求失败（HTTP ${response.status}）`, code: 0 };
   }
 }
 
@@ -212,9 +212,9 @@ export async function apiFetch<T>(
 
   const { signal, cleanup } = withTimeout(init.signal ?? undefined, timeoutMs);
 
-  let res: Response;
+  let response: Response;
   try {
-    res = await fetch(`${BASE_URL}${path}`, { ...init, headers, signal });
+    response = await fetch(`${BASE_URL}${path}`, { ...init, headers, signal });
   } catch {
     if (signal?.aborted) {
       const timedOut =
@@ -229,20 +229,20 @@ export async function apiFetch<T>(
     cleanup();
   }
 
-  if (!res.ok) {
-    const { message, code } = await parseError(res);
-    if (res.status === 401 || UNAUTHORIZED_CODES.has(code)) {
+  if (!response.ok) {
+    const { message, code } = await parseError(response);
+    if (response.status === 401 || UNAUTHORIZED_CODES.has(code)) {
       notifyUnauthorized();
     }
-    throw new ApiError('http', message, { status: res.status, code });
+    throw new ApiError('http', message, { status: response.status, code });
   }
 
   let body: ApiEnvelope<T>;
   try {
-    body = (await res.json()) as ApiEnvelope<T>;
+    body = (await response.json()) as ApiEnvelope<T>;
   } catch {
-    throw new ApiError('http', `响应不是合法 JSON（HTTP ${res.status}）`, {
-      status: res.status,
+    throw new ApiError('http', `响应不是合法 JSON（HTTP ${response.status}）`, {
+      status: response.status,
     });
   }
 
@@ -257,7 +257,7 @@ export async function apiFetch<T>(
     if (UNAUTHORIZED_CODES.has(body.code)) notifyUnauthorized();
     throw new ApiError('business', body.message || '未知错误', {
       code: body.code,
-      status: res.status,
+      status: response.status,
     });
   }
   return body.data;

@@ -71,27 +71,27 @@ class JudgeTaskProcessorTest {
     }
 
     private Submission submission(String status) {
-        Submission s = new Submission();
-        s.setId(1L);
-        s.setQuestionId(2L);
-        s.setLanguage("Java");
-        s.setCode("class Main {}");
-        s.setStatus(status);
-        return s;
+        Submission submission = new Submission();
+        submission.setId(1L);
+        submission.setQuestionId(2L);
+        submission.setLanguage("Java");
+        submission.setCode("class Main {}");
+        submission.setStatus(status);
+        return submission;
     }
 
     private Question question() {
-        Question q = new Question();
-        q.setId(2L);
-        q.setConvertStatus("ok");
-        return q;
+        Question question = new Question();
+        question.setId(2L);
+        question.setConvertStatus("ok");
+        return question;
     }
 
     private JudgeCase testCase() {
-        JudgeCase c = new JudgeCase();
-        c.setId(3L);
-        c.setInputText("1 2");
-        c.setExpectedOutput("3");
-        return c;
+        JudgeCase judgeCase = new JudgeCase();
+        judgeCase.setId(3L);
+        judgeCase.setInputText("1 2");
+        judgeCase.setExpectedOutput("3");
+        return judgeCase;
     }
 }

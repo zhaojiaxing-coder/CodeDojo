@@ -139,8 +139,8 @@ export default function ProblemDetailPage() {
   });
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
-      const mod = e.metaKey || e.ctrlKey;
-      if (mod && e.key === 'Enter') {
+      const isModifier = e.metaKey || e.ctrlKey;
+      if (isModifier && e.key === 'Enter') {
         e.preventDefault();
         if (e.shiftKey) submitRef.current();
         else runRef.current();

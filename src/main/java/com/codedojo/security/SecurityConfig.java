@@ -65,7 +65,7 @@ public class SecurityConfig {
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         http.csrf(AbstractHttpConfigurer::disable)
                 .cors(Customizer.withDefaults())
-                .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers("/api/auth/**").permitAll()
@@ -73,12 +73,12 @@ public class SecurityConfig {
                         .requestMatchers("/doc.html", "/webjars/**", "/v3/api-docs/**",
                                 "/swagger-ui/**", "/swagger-ui.html", "/favicon.ico", "/error").permitAll()
                         .anyRequest().authenticated())
-                .exceptionHandling(e -> e
-                        .authenticationEntryPoint((req, res, ex) ->
-                                writeJson(res, HttpServletResponse.SC_UNAUTHORIZED,
+                .exceptionHandling(handling -> handling
+                        .authenticationEntryPoint((request, response, exception) ->
+                                writeJson(response, HttpServletResponse.SC_UNAUTHORIZED,
                                         ErrorCode.UNAUTHORIZED.code, "未登录或登录已过期"))
-                        .accessDeniedHandler((req, res, ex) ->
-                                writeJson(res, HttpServletResponse.SC_FORBIDDEN,
+                        .accessDeniedHandler((request, response, exception) ->
+                                writeJson(response, HttpServletResponse.SC_FORBIDDEN,
                                         ErrorCode.FORBIDDEN.code, "无权访问")))
                 .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
         return http.build();

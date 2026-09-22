@@ -139,39 +139,39 @@ class ReAuditDryRunTest {
     @Test
     @DisplayName("dry-run 一列都不写：题目状态与每条用例的 enabled/confidence/expected 全部保持不变")
     void dryRunWritesNothing() {
-        Question q = newQuestion(STARTER, "ok");
-        insertOfficial(q.getId(), "1 2", "3");
-        insertAi(q.getId(), "2 3", "5", CaseConfidence.CONSENSUS, 1);
-        insertAi(q.getId(), "4 5", "999", CaseConfidence.CONSENSUS, 1);
-        insertRef(q.getId(), SUM_AC);
-        insertRef(q.getId(), SUM_AC);
+        Question question = newQuestion(STARTER, "ok");
+        insertOfficial(question.getId(), "1 2", "3");
+        insertAi(question.getId(), "2 3", "5", CaseConfidence.CONSENSUS, 1);
+        insertAi(question.getId(), "4 5", "999", CaseConfidence.CONSENSUS, 1);
+        insertRef(question.getId(), SUM_AC);
+        insertRef(question.getId(), SUM_AC);
 
-        String beforeQuestion = q.getConvertStatus();
-        String beforeCases = casesSnapshot(q.getId());
+        String beforeQuestion = question.getConvertStatus();
+        String beforeCases = casesSnapshot(question.getId());
 
-        ReAuditResult result = judgeCaseService.reAudit(q.getSlug(), true);
+        ReAuditResult result = judgeCaseService.reAudit(question.getSlug(), true);
 
         assertThat(result.isDryRun()).isTrue();
-        assertThat(questionMapper.selectById(q.getId()).getConvertStatus()).isEqualTo(beforeQuestion);
-        assertThat(casesSnapshot(q.getId())).isEqualTo(beforeCases);
+        assertThat(questionMapper.selectById(question.getId()).getConvertStatus()).isEqualTo(beforeQuestion);
+        assertThat(casesSnapshot(question.getId())).isEqualTo(beforeCases);
     }
 
     @Test
     @DisplayName("dry-run 的投影与随后真跑的结果逐字段一致（dry-run 不是第二个真相源）")
     void projectionEqualsAppliedResult() {
-        Question q = newQuestion(STARTER, "ok");
-        insertOfficial(q.getId(), "1 2", "3");
-        insertAi(q.getId(), "2 3", "5", CaseConfidence.CONSENSUS, 1);
-        insertAi(q.getId(), "4 5", "999", CaseConfidence.SUSPECT, 0);
-        insertRef(q.getId(), SUM_AC);
-        insertRef(q.getId(), SUM_AC);
+        Question question = newQuestion(STARTER, "ok");
+        insertOfficial(question.getId(), "1 2", "3");
+        insertAi(question.getId(), "2 3", "5", CaseConfidence.CONSENSUS, 1);
+        insertAi(question.getId(), "4 5", "999", CaseConfidence.SUSPECT, 0);
+        insertRef(question.getId(), SUM_AC);
+        insertRef(question.getId(), SUM_AC);
 
-        ReAuditResult plan = judgeCaseService.reAudit(q.getSlug(), true);
-        String beforeApply = casesSnapshot(q.getId());
+        ReAuditResult plan = judgeCaseService.reAudit(question.getSlug(), true);
+        String beforeApply = casesSnapshot(question.getId());
 
-        judgeCaseService.reAudit(q.getSlug(), false);
+        judgeCaseService.reAudit(question.getSlug(), false);
 
-        assertThat(questionMapper.selectById(q.getId()).getConvertStatus())
+        assertThat(questionMapper.selectById(question.getId()).getConvertStatus())
                 .isEqualTo(plan.getProjectedConvertStatus());
         // 真跑之后的状态就是 dry-run 报出来的目标状态
         for (ReAuditResult.ChangeVO change : plan.getChanges()) {
@@ -185,27 +185,27 @@ class ReAuditDryRunTest {
                 assertThat(after.getExpectedOutput()).isEqualTo(change.getToExpectedOutput());
             }
         }
-        assertThat(casesSnapshot(q.getId())).isNotEqualTo(beforeApply);
+        assertThat(casesSnapshot(question.getId())).isNotEqualTo(beforeApply);
     }
 
     @Test
     @DisplayName("参考解一致 → 授信 consensus 并写入参考解产出的期望输出")
     void agreeingReferencesGrantConsensusAndRewriteExpected() {
-        Question q = newQuestion(STARTER, "ok");
-        insertOfficial(q.getId(), "1 2", "3");
-        Long ai = insertAi(q.getId(), "4 5", "999", CaseConfidence.SUSPECT, 0);
-        insertRef(q.getId(), SUM_AC);
-        insertRef(q.getId(), SUM_AC);
+        Question question = newQuestion(STARTER, "ok");
+        insertOfficial(question.getId(), "1 2", "3");
+        Long aiCaseId = insertAi(question.getId(), "4 5", "999", CaseConfidence.SUSPECT, 0);
+        insertRef(question.getId(), SUM_AC);
+        insertRef(question.getId(), SUM_AC);
 
-        ReAuditResult plan = judgeCaseService.reAudit(q.getSlug(), true);
+        ReAuditResult plan = judgeCaseService.reAudit(question.getSlug(), true);
         assertThat(plan.getAnchoredReferences()).isEqualTo(2);
         assertThat(plan.getCasesToEnable()).isEqualTo(1);
         assertThat(plan.getExpectedOutputRewrites()).isEqualTo(1);
         assertThat(plan.getChanges()).singleElement()
-                .satisfies(c -> assertThat(c.getToExpectedOutput()).isEqualTo("9"));
+                .satisfies(change -> assertThat(change.getToExpectedOutput()).isEqualTo("9"));
 
-        judgeCaseService.reAudit(q.getSlug(), false);
-        JudgeCase after = judgeCaseMapper.selectById(ai);
+        judgeCaseService.reAudit(question.getSlug(), false);
+        JudgeCase after = judgeCaseMapper.selectById(aiCaseId);
         assertThat(after.getEnabled()).isEqualTo(1);
         assertThat(after.getConfidence()).isEqualTo(CaseConfidence.CONSENSUS);
         assertThat(after.getExpectedOutput()).isEqualTo("9");
@@ -214,20 +214,20 @@ class ReAuditDryRunTest {
     @Test
     @DisplayName("两条参考解都通过官方用例、但在别处输出不一致 → suspect 且停用")
     void disagreeingReferencesMakeCaseSuspect() {
-        Question q = newQuestion(STARTER, "ok");
-        insertOfficial(q.getId(), "1 2", "3");
-        Long ai = insertAi(q.getId(), "4 5", "9", CaseConfidence.CONSENSUS, 1);
-        insertRef(q.getId(), SUM_AC);
-        insertRef(q.getId(), SUM_SNEAKY); // 官方用例全过，但在 4 5 上输出 0
+        Question question = newQuestion(STARTER, "ok");
+        insertOfficial(question.getId(), "1 2", "3");
+        Long aiCaseId = insertAi(question.getId(), "4 5", "9", CaseConfidence.CONSENSUS, 1);
+        insertRef(question.getId(), SUM_AC);
+        insertRef(question.getId(), SUM_SNEAKY); // 官方用例全过，但在 4 5 上输出 0
 
-        ReAuditResult plan = judgeCaseService.reAudit(q.getSlug(), true);
+        ReAuditResult plan = judgeCaseService.reAudit(question.getSlug(), true);
 
         assertThat(plan.getAnchoredReferences()).isEqualTo(2);
         assertThat(plan.getCasesToDisable()).isEqualTo(1);
         assertThat(plan.getProjectedConvertStatus()).isEqualTo(ReplayDecision.CONVERT_OK);
 
-        judgeCaseService.reAudit(q.getSlug(), false);
-        JudgeCase after = judgeCaseMapper.selectById(ai);
+        judgeCaseService.reAudit(question.getSlug(), false);
+        JudgeCase after = judgeCaseMapper.selectById(aiCaseId);
         assertThat(after.getEnabled()).isZero();
         assertThat(after.getConfidence()).isEqualTo(CaseConfidence.SUSPECT);
     }
@@ -235,21 +235,21 @@ class ReAuditDryRunTest {
     @Test
     @DisplayName("只有 1 条参考解能锚定 → AI 用例停用，但置信度不被改写")
     void insufficientAnchoringDisablesWithoutRewritingConfidence() {
-        Question q = newQuestion(STARTER, "ok");
-        insertOfficial(q.getId(), "1 2", "3");
-        Long ai = insertAi(q.getId(), "4 5", "9", CaseConfidence.CONSENSUS, 1);
-        insertRef(q.getId(), SUM_AC);
-        insertRef(q.getId(), SUM_WRONG); // 通不过官方用例 → 不被锚定
+        Question question = newQuestion(STARTER, "ok");
+        insertOfficial(question.getId(), "1 2", "3");
+        Long aiCaseId = insertAi(question.getId(), "4 5", "9", CaseConfidence.CONSENSUS, 1);
+        insertRef(question.getId(), SUM_AC);
+        insertRef(question.getId(), SUM_WRONG); // 通不过官方用例 → 不被锚定
 
-        ReAuditResult plan = judgeCaseService.reAudit(q.getSlug(), true);
+        ReAuditResult plan = judgeCaseService.reAudit(question.getSlug(), true);
 
         assertThat(plan.getAnchoredReferences()).isEqualTo(1);
-        assertThat(plan.getBlockedReasons()).anySatisfy(r -> assertThat(r).contains("锚定参考解"));
+        assertThat(plan.getBlockedReasons()).anySatisfy(blockedReason -> assertThat(blockedReason).contains("锚定参考解"));
         assertThat(plan.getCasesToDisable()).isEqualTo(1);
         assertOnlyDisablesWithoutNewEvidence(plan);
 
-        judgeCaseService.reAudit(q.getSlug(), false);
-        JudgeCase after = judgeCaseMapper.selectById(ai);
+        judgeCaseService.reAudit(question.getSlug(), false);
+        JudgeCase after = judgeCaseMapper.selectById(aiCaseId);
         assertThat(after.getEnabled()).isZero();
         assertThat(after.getConfidence()).isEqualTo(CaseConfidence.CONSENSUS);
     }
@@ -257,21 +257,21 @@ class ReAuditDryRunTest {
     @Test
     @DisplayName("没有参考解 → AI 用例停用，但置信度不被改写（不伪造 suspect 证据）")
     void noReferencesDisablesWithoutRewritingConfidence() {
-        Question q = newQuestion(STARTER, "ok");
-        insertOfficial(q.getId(), "1 2", "3");
-        Long ai = insertAi(q.getId(), "4 5", "9", CaseConfidence.CONSENSUS, 1);
+        Question question = newQuestion(STARTER, "ok");
+        insertOfficial(question.getId(), "1 2", "3");
+        Long aiCaseId = insertAi(question.getId(), "4 5", "9", CaseConfidence.CONSENSUS, 1);
 
-        ReAuditResult plan = judgeCaseService.reAudit(q.getSlug(), true);
+        ReAuditResult plan = judgeCaseService.reAudit(question.getSlug(), true);
         assertThat(plan.getAnchoredReferences()).isZero();
         assertOnlyDisablesWithoutNewEvidence(plan);
 
-        judgeCaseService.reAudit(q.getSlug(), false);
+        judgeCaseService.reAudit(question.getSlug(), false);
 
-        JudgeCase after = judgeCaseMapper.selectById(ai);
+        JudgeCase after = judgeCaseMapper.selectById(aiCaseId);
         assertThat(after.getEnabled()).isZero();
         assertThat(after.getConfidence()).isEqualTo(CaseConfidence.CONSENSUS);
         assertThat(after.getExpectedOutput()).isEqualTo("9");
-        assertThat(questionMapper.selectById(q.getId()).getConvertStatus())
+        assertThat(questionMapper.selectById(question.getId()).getConvertStatus())
                 .as("没有参考解就没有判定依据，convert_status 必须原样不动")
                 .isEqualTo("ok");
     }
@@ -286,14 +286,14 @@ class ReAuditDryRunTest {
     @Test
     @DisplayName("起步骨架当参考解锚定不上：证明夹具里的模板确实不是可用 oracle")
     void starterTemplateIsNotAnOracle() {
-        Question q = newQuestion(STARTER, "ok");
-        insertOfficial(q.getId(), "1 2", "3");
-        insertAi(q.getId(), "4 5", "9", CaseConfidence.CONSENSUS, 1);
-        insertRef(q.getId(), STARTER);
-        insertRef(q.getId(), STARTER);
-        insertRef(q.getId(), SUM_AC); // 唯一一条真解
+        Question question = newQuestion(STARTER, "ok");
+        insertOfficial(question.getId(), "1 2", "3");
+        insertAi(question.getId(), "4 5", "9", CaseConfidence.CONSENSUS, 1);
+        insertRef(question.getId(), STARTER);
+        insertRef(question.getId(), STARTER);
+        insertRef(question.getId(), SUM_AC); // 唯一一条真解
 
-        ReAuditResult plan = judgeCaseService.reAudit(q.getSlug(), true);
+        ReAuditResult plan = judgeCaseService.reAudit(question.getSlug(), true);
 
         assertThat(plan.getAnchoredReferences())
                 .as("两条骨架都跑不过官方用例，只有真解能锚定")
@@ -315,23 +315,23 @@ class ReAuditDryRunTest {
         assertThat(plan.getExpectedOutputRewrites()).isZero();
         assertThat(plan.getChanges())
                 .isNotEmpty()
-                .allSatisfy(c -> {
-                    assertThat(c.getFromEnabled()).isEqualTo(1);
-                    assertThat(c.getToEnabled()).isZero();
-                    assertThat(c.getToConfidence()).as("不得伪造 suspect 证据").isNull();
-                    assertThat(c.getToExpectedOutput()).as("不得写期望输出").isNull();
+                .allSatisfy(change -> {
+                    assertThat(change.getFromEnabled()).isEqualTo(1);
+                    assertThat(change.getToEnabled()).isZero();
+                    assertThat(change.getToConfidence()).as("不得伪造 suspect 证据").isNull();
+                    assertThat(change.getToExpectedOutput()).as("不得写期望输出").isNull();
                 });
     }
 
     @Test
     @DisplayName("起步模板不参与判定：模板是错代码，只要参考解齐了仍判 ok")
     void brokenTemplateDoesNotDecideConvertStatus() {
-        Question q = newQuestion(SUM_WRONG, "ok");
-        insertOfficial(q.getId(), "1 2", "3");
-        insertRef(q.getId(), SUM_AC);
-        insertRef(q.getId(), SUM_AC);
+        Question question = newQuestion(SUM_WRONG, "ok");
+        insertOfficial(question.getId(), "1 2", "3");
+        insertRef(question.getId(), SUM_AC);
+        insertRef(question.getId(), SUM_AC);
 
-        ReAuditResult plan = judgeCaseService.reAudit(q.getSlug(), true);
+        ReAuditResult plan = judgeCaseService.reAudit(question.getSlug(), true);
 
         assertThat(plan.isConvertOk()).isTrue();
         assertThat(plan.getProjectedConvertStatus()).isEqualTo(ReplayDecision.CONVERT_OK);
@@ -341,10 +341,10 @@ class ReAuditDryRunTest {
     @DisplayName("一条参考解都没有 → 不写 convert_status：起步模板再烂也不能把题锁死")
     void noReferenceSolutionsLeavesConvertStatusUntouched() {
         // 起步模板是一段错代码、官方用例也在，但没有任何参考解可用作判定依据
-        Question q = newQuestion(SUM_WRONG, "ok");
-        insertOfficial(q.getId(), "1 2", "3");
+        Question question = newQuestion(SUM_WRONG, "ok");
+        insertOfficial(question.getId(), "1 2", "3");
 
-        ReAuditResult plan = judgeCaseService.reAudit(q.getSlug(), true);
+        ReAuditResult plan = judgeCaseService.reAudit(question.getSlug(), true);
 
         assertThat(plan.getProjectedConvertStatus())
                 .as("没有参考解就没有判定依据，不得写 convert_status").isNull();
@@ -355,101 +355,101 @@ class ReAuditDryRunTest {
     @Test
     @DisplayName("题目没有官方用例 → 不写 convert_status（既不判通过，也不锁死）")
     void noOfficialCasesLeavesConvertStatusUntouched() {
-        Question q = newQuestion(SUM_AC, "pending");
-        insertAi(q.getId(), "4 5", "9", CaseConfidence.PENDING, 0);
+        Question question = newQuestion(SUM_AC, "pending");
+        insertAi(question.getId(), "4 5", "9", CaseConfidence.PENDING, 0);
 
-        ReAuditResult plan = judgeCaseService.reAudit(q.getSlug(), true);
+        ReAuditResult plan = judgeCaseService.reAudit(question.getSlug(), true);
         assertThat(plan.getProjectedConvertStatus()).isNull();
-        assertThat(plan.getBlockedReasons()).anySatisfy(r -> assertThat(r).contains("没有官方用例"));
+        assertThat(plan.getBlockedReasons()).anySatisfy(blockedReason -> assertThat(blockedReason).contains("没有官方用例"));
 
-        judgeCaseService.reAudit(q.getSlug(), false);
-        assertThat(questionMapper.selectById(q.getId()).getConvertStatus()).isEqualTo("pending");
+        judgeCaseService.reAudit(question.getSlug(), false);
+        assertThat(questionMapper.selectById(question.getId()).getConvertStatus()).isEqualTo("pending");
     }
 
     @Test
     @DisplayName("HTTP 端点默认就是 dry-run：不传参数不会改动任何数据")
     void endpointDefaultsToDryRun() throws Exception {
-        Question q = newQuestion(STARTER, "ok");
-        insertOfficial(q.getId(), "1 2", "3");
-        insertAi(q.getId(), "4 5", "999", CaseConfidence.CONSENSUS, 1);
-        insertRef(q.getId(), SUM_AC);
-        insertRef(q.getId(), SUM_AC);
+        Question question = newQuestion(STARTER, "ok");
+        insertOfficial(question.getId(), "1 2", "3");
+        insertAi(question.getId(), "4 5", "999", CaseConfidence.CONSENSUS, 1);
+        insertRef(question.getId(), SUM_AC);
+        insertRef(question.getId(), SUM_AC);
 
-        String beforeCases = casesSnapshot(q.getId());
+        String beforeCases = casesSnapshot(question.getId());
         String token = adminToken();
 
-        mockMvc.perform(post("/api/questions/" + q.getSlug() + "/re-audit")
+        mockMvc.perform(post("/api/questions/" + question.getSlug() + "/re-audit")
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.dryRun").value(true))
                 .andExpect(jsonPath("$.data.projectedConvertStatus").value(ReplayDecision.CONVERT_OK))
                 .andExpect(jsonPath("$.data.changes.length()").value(1));
 
-        assertThat(casesSnapshot(q.getId())).isEqualTo(beforeCases);
-        assertThat(questionMapper.selectById(q.getId()).getConvertStatus()).isEqualTo("ok");
+        assertThat(casesSnapshot(question.getId())).isEqualTo(beforeCases);
+        assertThat(questionMapper.selectById(question.getId()).getConvertStatus()).isEqualTo("ok");
     }
 
     // ---------------------------------------------------------------- 夹具
 
     private Question newQuestion(String template, String convertStatus) {
-        Question q = new Question();
-        q.setSlug("reaudit-" + UUID.randomUUID());
-        q.setTitle("re-audit dry-run test");
-        q.setDifficulty(1);
-        q.setFrequency(0);
-        q.setContentHtml("<p>content</p>");
-        q.setMainTemplate(template);
-        q.setConvertStatus(convertStatus);
-        questionMapper.insert(q);
-        questionId = q.getId();
-        return q;
+        Question question = new Question();
+        question.setSlug("reaudit-" + UUID.randomUUID());
+        question.setTitle("re-audit dry-run test");
+        question.setDifficulty(1);
+        question.setFrequency(0);
+        question.setContentHtml("<p>content</p>");
+        question.setMainTemplate(template);
+        question.setConvertStatus(convertStatus);
+        questionMapper.insert(question);
+        questionId = question.getId();
+        return question;
     }
 
-    private void insertOfficial(Long qid, String input, String expected) {
-        insertCase(qid, input, expected, CaseSource.OFFICIAL, CaseConfidence.OFFICIAL, 1);
+    private void insertOfficial(Long questionId, String input, String expected) {
+        insertCase(questionId, input, expected, CaseSource.OFFICIAL, CaseConfidence.OFFICIAL, 1);
     }
 
-    private Long insertAi(Long qid, String input, String expected, String confidence, int enabled) {
-        return insertCase(qid, input, expected, CaseSource.AI, confidence, enabled);
+    private Long insertAi(Long questionId, String input, String expected, String confidence, int enabled) {
+        return insertCase(questionId, input, expected, CaseSource.AI, confidence, enabled);
     }
 
-    private Long insertCase(Long qid, String input, String expected, String source, String confidence, int enabled) {
-        JudgeCase c = new JudgeCase();
-        c.setQuestionId(qid);
-        c.setInputText(input);
-        c.setExpectedOutput(expected);
-        c.setSource(source);
-        c.setConfidence(confidence);
-        c.setEnabled(enabled);
-        judgeCaseMapper.insert(c);
-        return c.getId();
+    private Long insertCase(Long questionId, String input, String expected, String source, String confidence, int enabled) {
+        JudgeCase judgeCase = new JudgeCase();
+        judgeCase.setQuestionId(questionId);
+        judgeCase.setInputText(input);
+        judgeCase.setExpectedOutput(expected);
+        judgeCase.setSource(source);
+        judgeCase.setConfidence(confidence);
+        judgeCase.setEnabled(enabled);
+        judgeCaseMapper.insert(judgeCase);
+        return judgeCase.getId();
     }
 
-    private void insertRef(Long qid, String code) {
-        ReferenceSolution ref = new ReferenceSolution();
-        ref.setQuestionId(qid);
-        ref.setKind("test");
-        ref.setCode(code);
-        referenceSolutionMapper.insert(ref);
+    private void insertRef(Long questionId, String code) {
+        ReferenceSolution reference = new ReferenceSolution();
+        reference.setQuestionId(questionId);
+        reference.setKind("test");
+        reference.setCode(code);
+        referenceSolutionMapper.insert(reference);
     }
 
-    private String casesSnapshot(Long qid) {
+    private String casesSnapshot(Long questionId) {
         List<String> rows = new ArrayList<>();
-        for (JudgeCase c : judgeCaseMapper.selectList(new QueryWrapper<JudgeCase>()
-                .eq("question_id", qid).orderByAsc("id"))) {
-            rows.add(c.getId() + ":" + c.getSource() + ":" + c.getEnabled() + ":"
-                    + c.getConfidence() + ":" + c.getExpectedOutput());
+        for (JudgeCase judgeCase : judgeCaseMapper.selectList(new QueryWrapper<JudgeCase>()
+                .eq("question_id", questionId).orderByAsc("id"))) {
+            rows.add(judgeCase.getId() + ":" + judgeCase.getSource() + ":" + judgeCase.getEnabled() + ":"
+                    + judgeCase.getConfidence() + ":" + judgeCase.getExpectedOutput());
         }
         return String.join("|", rows);
     }
 
     private String adminToken() {
-        AppUser u = new AppUser();
-        u.setUsername("reaudit_admin_" + UUID.randomUUID());
-        u.setPasswordHash("x");
-        u.setRole("ADMIN");
-        appUserMapper.insert(u);
-        userId = u.getId();
-        return jwtUtil.generate(u.getId(), u.getUsername(), "ADMIN");
+        AppUser user = new AppUser();
+        user.setUsername("reaudit_admin_" + UUID.randomUUID());
+        user.setPasswordHash("x");
+        user.setRole("ADMIN");
+        appUserMapper.insert(user);
+        userId = user.getId();
+        return jwtUtil.generate(user.getId(), user.getUsername(), "ADMIN");
     }
 }

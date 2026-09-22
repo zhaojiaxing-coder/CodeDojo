@@ -96,13 +96,13 @@ public class JudgeEngine {
     }
 
     private JudgeReport doJudge(Language lang, String code, List<CaseInput> cases) {
-        String dir = workRoot + "/" + UUID.randomUUID();
+        String workDir = workRoot + "/" + UUID.randomUUID();
         try {
-            Path d = Files.createDirectories(Path.of(dir));
-            Files.writeString(d.resolve(lang.sourceFileName()), code);
+            Path workDirPath = Files.createDirectories(Path.of(workDir));
+            Files.writeString(workDirPath.resolve(lang.sourceFileName()), code);
 
             ExecutionResult compile = executor.execute(new ExecutionRequest(
-                    dir, lang.compileCommand(lang.sourceFileName()), "", compileTimeoutMs, COMPILE_OUTPUT_BYTES));
+                    workDir, lang.compileCommand(lang.sourceFileName()), "", compileTimeoutMs, COMPILE_OUTPUT_BYTES));
             ensureExecutionSucceeded(compile);
             if (compile.getExitCode() != 0) {
                 return JudgeReport.graded(Verdict.CE, List.of(), compile.getStderr());
@@ -114,23 +114,23 @@ public class JudgeEngine {
                 // 因此走 failureReason 而不是 verdict（上层本来也会在提交入口拦掉这种题）。
                 return JudgeReport.failure(FailureReason.NO_TEST_CASE, "该题没有可信用例，未执行任何代码");
             }
-            for (CaseInput c : cases) {
+            for (CaseInput caseInput : cases) {
                 long t0 = System.currentTimeMillis();
-                ExecutionResult r = executor.execute(new ExecutionRequest(
-                        dir, lang.runCommand("Main"), c.getInput(), caseTimeoutMs, outputBytes));
-                ensureExecutionSucceeded(r);
+                ExecutionResult result = executor.execute(new ExecutionRequest(
+                        workDir, lang.runCommand("Main"), caseInput.getInput(), caseTimeoutMs, outputBytes));
+                ensureExecutionSucceeded(result);
                 long ms = System.currentTimeMillis() - t0;
-                Verdict v = classify(r, c.getExpected());
-                results.add(new CaseResult(c.getJudgeCaseId(), v, r.getStdout(), ms));
-                if (v != Verdict.AC) {
-                    return JudgeReport.graded(v, results, null);
+                Verdict verdict = classify(result, caseInput.getExpected());
+                results.add(new CaseResult(caseInput.getJudgeCaseId(), verdict, result.getStdout(), ms));
+                if (verdict != Verdict.AC) {
+                    return JudgeReport.graded(verdict, results, null);
                 }
             }
             return JudgeReport.graded(Verdict.AC, results, null);
         } catch (IOException e) {
             throw new JudgeInfrastructureException("判题工作目录不可用", e);
         } finally {
-            deleteDir(Path.of(dir));
+            deleteDir(Path.of(workDir));
         }
     }
 
@@ -139,52 +139,52 @@ public class JudgeEngine {
      * 用于「运行」端点与共识自省中从参考解产出期望输出。
      */
     public RunReport run(Language lang, String code, String input) {
-        String dir = workRoot + "/" + UUID.randomUUID();
+        String workDir = workRoot + "/" + UUID.randomUUID();
         try {
-            Path d = Files.createDirectories(Path.of(dir));
-            Files.writeString(d.resolve(lang.sourceFileName()), code);
+            Path workDirPath = Files.createDirectories(Path.of(workDir));
+            Files.writeString(workDirPath.resolve(lang.sourceFileName()), code);
 
             ExecutionResult compile = executor.execute(new ExecutionRequest(
-                    dir, lang.compileCommand(lang.sourceFileName()), "", compileTimeoutMs, COMPILE_OUTPUT_BYTES));
+                    workDir, lang.compileCommand(lang.sourceFileName()), "", compileTimeoutMs, COMPILE_OUTPUT_BYTES));
             ensureExecutionSucceeded(compile);
             if (compile.getExitCode() != 0) {
                 return RunReport.ran(Verdict.CE, "", compile.getStderr(), 0);
             }
 
             long t0 = System.currentTimeMillis();
-            ExecutionResult r = executor.execute(new ExecutionRequest(
-                    dir, lang.runCommand("Main"), input, runTimeoutMs, outputBytes));
-            ensureExecutionSucceeded(r);
+            ExecutionResult result = executor.execute(new ExecutionRequest(
+                    workDir, lang.runCommand("Main"), input, runTimeoutMs, outputBytes));
+            ensureExecutionSucceeded(result);
             long ms = System.currentTimeMillis() - t0;
-            return RunReport.ran(classifyRun(r), r.getStdout(), r.getStderr(), ms);
+            return RunReport.ran(classifyRun(result), result.getStdout(), result.getStderr(), ms);
         } catch (JudgeInfrastructureException e) {
             return RunReport.failure(FailureReason.SYSTEM_ERROR, e.getMessage());
         } catch (IOException e) {
             return RunReport.failure(FailureReason.SYSTEM_ERROR, e.getMessage());
         } finally {
-            deleteDir(Path.of(dir));
+            deleteDir(Path.of(workDir));
         }
     }
 
-    private void deleteDir(Path dir) {
-        if (dir == null || !Files.exists(dir)) {
+    private void deleteDir(Path directory) {
+        if (directory == null || !Files.exists(directory)) {
             return;
         }
-        try (var stream = Files.walk(dir)) {
+        try (var stream = Files.walk(directory)) {
             stream.sorted(Comparator.reverseOrder()).map(Path::toFile).forEach(java.io.File::delete);
         } catch (IOException ignored) {
         }
     }
 
-    private Verdict classifyRun(ExecutionResult r) {
-        if (r.isTimedOut()) {
+    private Verdict classifyRun(ExecutionResult result) {
+        if (result.isTimedOut()) {
             return Verdict.TLE;
         }
-        if (r.isOutputTruncated()) {
+        if (result.isOutputTruncated()) {
             // 输出超限不是内存超限：此前一律报 MLE，会把用户往错误的方向引导
             return Verdict.OLE;
         }
-        if (r.getExitCode() != 0) {
+        if (result.getExitCode() != 0) {
             return Verdict.RE;
         }
         return Verdict.AC;
@@ -196,22 +196,22 @@ public class JudgeEngine {
         }
     }
 
-    private Verdict classify(ExecutionResult r, String expected) {
-        if (r.isTimedOut()) {
+    private Verdict classify(ExecutionResult result, String expected) {
+        if (result.isTimedOut()) {
             return Verdict.TLE;
         }
-        if (r.isOutputTruncated()) {
+        if (result.isOutputTruncated()) {
             return Verdict.OLE;
         }
-        if (r.getExitCode() != 0) {
+        if (result.getExitCode() != 0) {
             return Verdict.RE;
         }
-        String actual = OutputNormalizer.normalize(r.getStdout());
-        String exp = OutputNormalizer.normalize(expected);
-        if (exp.equals(actual)) {
+        String actual = OutputNormalizer.normalize(result.getStdout());
+        String expectedNormalized = OutputNormalizer.normalize(expected);
+        if (expectedNormalized.equals(actual)) {
             return Verdict.AC;
         }
-        if (isDoublePair(exp, actual) && OutputNormalizer.doublesMatch(exp, actual)) {
+        if (isDoublePair(expectedNormalized, actual) && OutputNormalizer.doublesMatch(expectedNormalized, actual)) {
             return Verdict.AC;
         }
         return Verdict.WA;

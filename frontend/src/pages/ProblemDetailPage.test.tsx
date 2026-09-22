@@ -39,7 +39,7 @@ vi.mock('../components/MonacoEditor', () => ({
 
 const SLUG = 'longest-substring-without-repeating-characters';
 
-const ok = (data: unknown) =>
+const jsonResponse = (data: unknown) =>
   HttpResponse.json({ code: 0, data, message: 'ok' });
 
 function renderPage() {
@@ -63,7 +63,7 @@ function baseHandlers() {
     http.get(`*/api/questions/${SLUG}/neighbors`, () =>
       HttpResponse.json(questionNeighbors),
     ),
-    http.get(`*/api/questions/${SLUG}/draft`, () => ok(null)),
+    http.get(`*/api/questions/${SLUG}/draft`, () => jsonResponse(null)),
     http.get(`*/api/questions/${SLUG}/submissions`, () =>
       HttpResponse.json(submissionsByQuestion),
     ),

@@ -72,10 +72,10 @@ def _norm(text: str) -> str:
 
 
 # 类型 → 归一化后的片段。空片段（DESERIALIZE.get 为假值）不可能被 main_template 写出。
-_SNIPPET = {t: _norm(s) for t, s in convert.DESERIALIZE.items() if s}
+_SNIPPET = {param_type: _norm(snippet) for param_type, snippet in convert.DESERIALIZE.items() if snippet}
 # 最长优先：integer 的片段是 integer[] / string[] 片段的第一条语句，反过来（短优先）
 # 会把一个 integer[] 误读成 integer 加一堆看不懂的东西。
-_BY_LEN = sorted(_SNIPPET.items(), key=lambda kv: -len(kv[1]))
+_BY_LEN = sorted(_SNIPPET.items(), key=lambda item: -len(item[1]))
 
 
 def emitted_types(main_template: str) -> list[str]:
@@ -84,18 +84,18 @@ def emitted_types(main_template: str) -> list[str]:
     只在归一化文本上做贪心最长匹配，认不出来的部分（scaffolding、被手改过的语句）
     逐字跳过，所以这个函数的结果永远是「模板里确实存在的片段」，不是猜测。
     """
-    s = _norm(main_template)
-    out: list[str] = []
+    normalized = _norm(main_template)
+    emitted: list[str] = []
     i = 0
-    while i < len(s):
-        for t, snippet in _BY_LEN:
-            if s.startswith(snippet, i):
-                out.append(t)
+    while i < len(normalized):
+        for param_type, snippet in _BY_LEN:
+            if normalized.startswith(snippet, i):
+                emitted.append(param_type)
                 i += len(snippet)
                 break
         else:
             i += 1
-    return out
+    return emitted
 
 
 # ---------------------------------------------------------- 变量名（重复声明）
@@ -103,8 +103,8 @@ def emitted_types(main_template: str) -> list[str]:
 _FOR_HEADER = re.compile(r"\bfor\s*\([^)]*\)")
 # `类型 变量 =`。类型这段允许 int[][] / String[] / java.util.List<String> 这些写法。
 _TYPED_DECL = re.compile(r"[A-Za-z_][\w.]*(?:\[\])*\s+([A-Za-z_]\w*)\s*=(?!=)")
-# 一个声明语句里的后续声明符：`int m = sc.nextInt(), n = sc.nextInt();` 的 n。
-# 漏了它，integer 与 integer[][] 同时出现时看不出两个 n 会撞名。
+# 一个声明语句里的后续声明符：`int match = sc.nextInt(), param_count = sc.nextInt();` 的 param_count。
+# 漏了它，integer 与 integer[][] 同时出现时看不出两个 param_count 会撞名。
 _MORE_DECL = re.compile(r",\s*([A-Za-z_]\w*)\s*=(?!=)")
 
 
@@ -115,8 +115,8 @@ def declared_vars(snippet: str) -> list[str]:
     那是合法 Java，不是编译错误。
     """
     body = _FOR_HEADER.sub(" ", _norm(snippet))
-    return ([m.group(1) for m in _TYPED_DECL.finditer(body)]
-            + [m.group(1) for m in _MORE_DECL.finditer(body)])
+    return ([match.group(1) for match in _TYPED_DECL.finditer(body)]
+            + [match.group(1) for match in _MORE_DECL.finditer(body)])
 
 
 def _duplicates(types: list[str]) -> list[tuple[str, list[str]]]:
@@ -127,10 +127,10 @@ def _duplicates(types: list[str]) -> list[tuple[str, list[str]]]:
     所以 integer + long 这种**不同类型**的组合同样编译不过。名字规则严格覆盖类型规则。
     """
     seen: dict[str, list[str]] = {}
-    for t in types:
-        for v in declared_vars(_SNIPPET[t]):
-            seen.setdefault(v, []).append(t)
-    return [(v, ts) for v, ts in seen.items() if len(ts) > 1]
+    for param_type in types:
+        for name in declared_vars(_SNIPPET[param_type]):
+            seen.setdefault(name, []).append(param_type)
+    return [(name, owner_types) for name, owner_types in seen.items() if len(owner_types) > 1]
 
 
 # ----------------------------------------------------------- 缺失的 helper 方法
@@ -142,10 +142,10 @@ _JAVA_KEYWORDS = {"for", "if", "while", "switch", "do", "else", "return", "new",
 # 而 main_template 从不输出的 helper（今天是 parseArray 与 build）。从 DESERIALIZE
 # 反查而不是在这里硬编码名字，片段一改这里就跟着变。
 HELPERS: tuple[str, ...] = tuple(sorted({
-    m.group(1)
+    match.group(1)
     for snippet in _SNIPPET.values()
-    for m in _NO_RECEIVER_CALL.finditer(snippet)
-    if m.group(1) not in _JAVA_KEYWORDS
+    for match in _NO_RECEIVER_CALL.finditer(snippet)
+    if match.group(1) not in _JAVA_KEYWORDS
 }))
 
 
@@ -167,8 +167,8 @@ def _missing_helpers(template: str) -> list[str]:
     候选名字限定在 HELPERS（来自 convert.py 的片段），不看模板里的任意 `foo(`——
     否则 ``new StringBuilder()`` 这类合法调用也会被当成缺 helper。
     """
-    return [h for h in HELPERS
-            if _calls_helper(template, h) and not _defines_helper(template, h)]
+    return [helper for helper in HELPERS
+            if _calls_helper(template, helper) and not _defines_helper(template, helper)]
 
 
 # ------------------------------------------------------------ 被丢掉的参数类型
@@ -184,14 +184,14 @@ def dropped_types(input_format: str | None) -> list[str]:
     与「17 处参数出现」这个口径一致。兜底文案里印着类型名，但类型名相同的多行无法
     区分是第几个参数，所以 detail 里只报类型。
     """
-    return [m.group(1).strip()
-            for m in _FORMAT_FALLBACK.finditer(input_format or "")
-            if m.group(1).strip() and m.group(1).strip() not in convert.DESERIALIZE]
+    return [match.group(1).strip()
+            for match in _FORMAT_FALLBACK.finditer(input_format or "")
+            if match.group(1).strip() and match.group(1).strip() not in convert.DESERIALIZE]
 
 
 def _param_count(input_format: str | None) -> int:
     """input_format 的行数 == 参数个数（convert.input_format 每个类型输出一行）。"""
-    return len([ln for ln in (input_format or "").split("\n") if ln.strip()])
+    return len([line for line in (input_format or "").split("\n") if line.strip()])
 
 
 # -------------------------------------------------------------------- 对外接口
@@ -219,8 +219,8 @@ def classify(main_template: str, input_format: str | None) -> list[Finding]:
         # 报告「是哪类参数引入的」时优先用本题实际出现的类型；模板被改过、一段片段
         # 都对不上时（types 为空）才退回全量反查，至少还能说出 ListNode/TreeNode。
         pool = types or list(_SNIPPET)
-        callers = sorted({t for t in pool
-                          if any(_calls_helper(_SNIPPET[t], h) for h in missing)})
+        callers = sorted({param_type for param_type in pool
+                          if any(_calls_helper(_SNIPPET[param_type], helper) for helper in missing)})
         findings.append(_finding(
             MISSING_HELPER,
             f"模板调用了未定义的 helper：{'、'.join(missing)}——它们由参数类型 "
@@ -228,19 +228,19 @@ def classify(main_template: str, input_format: str | None) -> list[Finding]:
             f"但 convert.main_template 只往 main 方法体里写语句，从不输出这些方法"
             f"→ 找不到符号，编译失败。"))
 
-    for t in dropped_types(input_format):
+    for param_type in dropped_types(input_format):
         findings.append(_finding(
             UNSUPPORTED_TYPE_DROPPED,
-            f"参数类型 {t} 不在 convert.DESERIALIZE 里，被 main_template 的"
+            f"参数类型 {param_type} 不在 convert.DESERIALIZE 里，被 main_template 的"
             f" `if DESERIALIZE.get(t)` 守卫整段丢弃：模板编译得过，但从不读取这个入参"
-            f"（input_format 里的兜底行「输入参数（类型 {t}）。」就是它的存在证明）"
+            f"（input_format 里的兜底行「输入参数（类型 {param_type}）。」就是它的存在证明）"
             f"→ 必然 Wrong Answer，且在学生侧完全隐形。"))
 
     if not types:
-        n = _param_count(input_format)
-        cause = (f"input_format 声明了 {n} 个入参，模板却一条读取语句都没有——"
+        param_count = _param_count(input_format)
+        cause = (f"input_format 声明了 {param_count} 个入参，模板却一条读取语句都没有——"
                  f"这些类型全部不被 DESERIALIZE 支持"
-                 if n else
+                 if param_count else
                  "input_format 也是空的：可能题目本身无参数（设计类/文字题），"
                  "也可能 metaData 解析失败导致模板整个没生成")
         findings.append(_finding(
@@ -260,11 +260,11 @@ def scan(conn) -> list[tuple]:
     """只读扫描：显式开一个 READ ONLY 事务，任何写操作都会被服务端直接拒绝
     （errno 1792），最后 rollback——体检脚本不该有第二条路能改数据。
     """
-    cur = conn.cursor()
-    cur.execute("START TRANSACTION READ ONLY")
+    cursor = conn.cursor()
+    cursor.execute("START TRANSACTION READ ONLY")
     try:
-        cur.execute(_SQL)
-        return list(cur.fetchall())
+        cursor.execute(_SQL)
+        return list(cursor.fetchall())
     finally:
         conn.rollback()
 
@@ -280,13 +280,13 @@ def summarize(rows: list[tuple]) -> tuple[int, Counter, Counter]:
     findings: Counter[str] = Counter()
     problems: Counter[str] = Counter()
     broken = 0
-    for _slug, _title, in_fmt, template in rows:
-        fs = classify(template, in_fmt)
-        if not fs:
+    for _slug, _title, input_format, template in rows:
+        found = classify(template, input_format)
+        if not found:
             continue
         broken += 1
-        findings.update(f.code for f in fs)          # 发现条数：一处撞名算一条
-        problems.update({f.code for f in fs})        # 命中题数：一题只算一次
+        findings.update(finding.code for finding in found)          # 发现条数：一处撞名算一条
+        problems.update({finding.code for finding in found})        # 命中题数：一题只算一次
     return broken, findings, problems
 
 

@@ -48,9 +48,9 @@ public class JwtUtil {
     }
 
     public Long parseUserId(Claims claims) {
-        Object uid = claims.get("uid");
-        if (uid instanceof Number n) {
-            return n.longValue();
+        Object userId = claims.get("uid");
+        if (userId instanceof Number number) {
+            return number.longValue();
         }
         return null;
     }

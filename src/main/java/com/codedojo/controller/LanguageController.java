@@ -22,7 +22,7 @@ public class LanguageController {
     @GetMapping
     public Result<List<LanguageInfo>> list() {
         return Result.ok(languageRegistry.all().stream()
-                .map(l -> new LanguageInfo(l.name(), l.template()))
+                .map(language -> new LanguageInfo(language.name(), language.template()))
                 .toList());
     }
 }

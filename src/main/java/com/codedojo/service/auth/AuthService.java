@@ -6,7 +6,7 @@ import com.codedojo.model.dto.auth.RegisterRequest;
 
 public interface AuthService {
 
-    AuthResponse register(RegisterRequest req);
+    AuthResponse register(RegisterRequest request);
 
-    AuthResponse login(LoginRequest req);
+    AuthResponse login(LoginRequest request);
 }

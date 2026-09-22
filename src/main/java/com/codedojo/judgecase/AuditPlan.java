@@ -97,7 +97,7 @@ public record AuditPlan(Long questionId,
     /** 投影后整题处于 consensus 的用例数（含本来就满足、无需变更的行）。 */
     public long projectedCount(String confidence) {
         return projections.stream()
-                .filter(p -> confidence.equals(p.toConfidence() == null ? p.fromConfidence() : p.toConfidence()))
+                .filter(projection -> confidence.equals(projection.toConfidence() == null ? projection.fromConfidence() : projection.toConfidence()))
                 .count();
     }
 }

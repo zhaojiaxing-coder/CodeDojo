@@ -78,7 +78,7 @@ describe('apiFetch', () => {
       ),
     );
     const listener = vi.fn();
-    const off = onUnauthorized(listener);
+    const unsubscribe = onUnauthorized(listener);
 
     await expect(apiFetch('/questions')).rejects.toMatchObject({
       kind: 'http',
@@ -87,7 +87,7 @@ describe('apiFetch', () => {
     expect(listener).toHaveBeenCalledTimes(1);
     expect(localStorage.getItem('codedojo.token')).toBeNull();
 
-    off();
+    unsubscribe();
   });
 
   it('无 token 时不带 Authorization 头', async () => {

@@ -3,27 +3,27 @@ import json
 import re
 
 
-def _strip_var_prefix(v: str) -> str:
-    m = re.match(r"^\w+\s*=\s*(.+)$", v.strip())
-    return m.group(1).strip() if m else v.strip()
+def _strip_var_prefix(value: str) -> str:
+    match = re.match(r"^\w+\s*=\s*(.+)$", value.strip())
+    return match.group(1).strip() if match else value.strip()
 
 
 def example_to_stdin(value: str, type_: str | None) -> str:
     """力扣示例值 → ACM stdin（形态 A）。type_ 为 None 表示多参数题，仅去前缀。"""
-    v = _strip_var_prefix(value)
+    value = _strip_var_prefix(value)
     if type_ is None:
-        return v
-    if type_ in ("string", "char") and v.startswith('"') and v.endswith('"'):
-        return v[1:-1]
+        return value
+    if type_ in ("string", "char") and value.startswith('"') and value.endswith('"'):
+        return value[1:-1]
     if type_ in ("integer[]", "string[]"):
-        arr = json.loads(v)
-        return f"{len(arr)}\n" + " ".join(str(x) for x in arr)
+        array = json.loads(value)
+        return f"{len(array)}\n" + " ".join(str(x) for x in array)
     if type_ == "integer[][]":
-        arr = json.loads(v)
-        m = len(arr)
-        n = len(arr[0]) if arr else 0
-        return f"{m} {n}\n" + "\n".join(" ".join(str(x) for x in row) for row in arr)
-    return v  # integer/ListNode/TreeNode/boolean/double 原样
+        array = json.loads(value)
+        rows = len(array)
+        cols = len(array[0]) if array else 0
+        return f"{rows} {cols}\n" + "\n".join(" ".join(str(x) for x in row) for row in array)
+    return value  # integer/ListNode/TreeNode/boolean/double 原样
 
 # 每种类型对应的 stdin 反序列化片段（ACM 形态 A）
 DESERIALIZE = {
@@ -59,11 +59,11 @@ FORMAT = {
 
 
 def input_format(types: list[str]) -> str:
-    return "\n".join(FORMAT.get(t, f"输入参数（类型 {t}）。") for t in types)
+    return "\n".join(FORMAT.get(param_type, f"输入参数（类型 {param_type}）。") for param_type in types)
 
 
 def main_template(types: list[str]) -> str:
-    reads = "\n        ".join(DESERIALIZE.get(t, "") for t in types if DESERIALIZE.get(t))
+    reads = "\n        ".join(DESERIALIZE.get(param_type, "") for param_type in types if DESERIALIZE.get(param_type))
     return (
         "import java.util.*;\n\n"
         "public class Main {\n"

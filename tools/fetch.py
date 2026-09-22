@@ -20,38 +20,38 @@ LEETCODE_URL = "https://leetcode.cn/graphql/"
 
 
 def parse_codetop_page(data: dict) -> list[dict]:
-    out = []
-    for it in data.get("list", []):
-        lc = it["leetcode"]
-        out.append({
-            "slug": lc["slug_title"],
-            "frontend_id": lc["frontend_question_id"],
-            "title": lc["title"],
-            "level": lc["level"],
-            "frequency": it.get("value", 0),
-            "content": lc.get("content", ""),
+    results = []
+    for item in data.get("list", []):
+        leetcode = item["leetcode"]
+        results.append({
+            "slug": leetcode["slug_title"],
+            "frontend_id": leetcode["frontend_question_id"],
+            "title": leetcode["title"],
+            "level": leetcode["level"],
+            "frequency": item.get("value", 0),
+            "content": leetcode.get("content", ""),
         })
-    return out
+    return results
 
 
 def parse_leetcode_question(data: dict) -> dict:
-    q = data["data"]["question"]
+    question = data["data"]["question"]
     return {
-        "metaData": json.loads(q.get("metaData") or "{}"),
-        "exampleTestcases": q.get("exampleTestcases", ""),
-        "jsonExampleTestcases": q.get("jsonExampleTestcases", []),
-        "content": q.get("translatedContent") or q.get("content", ""),
-        "frontend_id": q.get("questionFrontendId"),
-        "topicTags": [t.get("translatedName") or t["name"] for t in q.get("topicTags", [])],
-        "codeSnippets": q.get("codeSnippets", []),
+        "metaData": json.loads(question.get("metaData") or "{}"),
+        "exampleTestcases": question.get("exampleTestcases", ""),
+        "jsonExampleTestcases": question.get("jsonExampleTestcases", []),
+        "content": question.get("translatedContent") or question.get("content", ""),
+        "frontend_id": question.get("questionFrontendId"),
+        "topicTags": [tag.get("translatedName") or tag["name"] for tag in question.get("topicTags", [])],
+        "codeSnippets": question.get("codeSnippets", []),
     }
 
 
 def fetch_codetop(page: int) -> dict:
-    r = requests.get(CODETOP_URL, params={"page": page, "search": "", "ordering": "-frequency"},
+    response = requests.get(CODETOP_URL, params={"page": page, "search": "", "ordering": "-frequency"},
                      headers=HEADERS, timeout=30)
-    r.raise_for_status()
-    return r.json()
+    response.raise_for_status()
+    return response.json()
 
 
 def fetch_leetcode(slug: str) -> dict:
@@ -64,10 +64,10 @@ def fetch_leetcode(slug: str) -> dict:
         codeSnippets { lang langSlug code }
       }
     }"""
-    r = requests.post(LEETCODE_URL, json={"query": query, "variables": {"titleSlug": slug}},
+    response = requests.post(LEETCODE_URL, json={"query": query, "variables": {"titleSlug": slug}},
                       headers=HEADERS, timeout=30)
-    r.raise_for_status()
-    return parse_leetcode_question(r.json())
+    response.raise_for_status()
+    return parse_leetcode_question(response.json())
 
 
 def rate_limited(fn, min_interval=1.5, retries=3):

@@ -24,7 +24,7 @@ public class LocalRateLimitAspect {
     private final Clock clock = Clock.systemUTC();
 
     @Around("@annotation(rateLimit)")
-    public Object check(ProceedingJoinPoint pjp, RateLimit rateLimit) throws Throwable {
+    public Object check(ProceedingJoinPoint joinPoint, RateLimit rateLimit) throws Throwable {
         Long userId = SecurityUtil.currentUserId();
         String key = (userId == null ? "anon" : userId) + ":" + currentUri();
         long now = clock.millis();
@@ -38,7 +38,7 @@ public class LocalRateLimitAspect {
             log.warn("local rate limited: key={}, count={}", key, window.count);
             throw new BizException(ErrorCode.RATE_LIMITED, "请求过于频繁，请稍后再试");
         }
-        return pjp.proceed();
+        return joinPoint.proceed();
     }
 
     private String currentUri() {

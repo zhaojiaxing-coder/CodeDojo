@@ -21,7 +21,7 @@ public class LanguageRegistry {
 
     public LanguageRegistry(List<Language> languages) {
         this.byName = languages.stream()
-                .collect(Collectors.toMap(l -> l.name().toLowerCase(Locale.ROOT), Function.identity()));
+                .collect(Collectors.toMap(language -> language.name().toLowerCase(Locale.ROOT), Function.identity()));
     }
 
     public Language resolve(String name) {

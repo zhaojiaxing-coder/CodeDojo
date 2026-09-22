@@ -30,19 +30,19 @@ public class SubmissionController {
     @RateLimit(limit = 30, windowSeconds = 60)
     @PostMapping("/api/questions/{slug}/run")
     public Result<RunResult> run(@PathVariable String slug,
-                                 @Valid @RequestBody RunRequest req,
+                                 @Valid @RequestBody RunRequest request,
                                  @AuthenticationPrincipal LoginUser user) {
-        return Result.ok(submissionService.run(slug, req.getCode(), req.getInput(),
-                req.getLanguage(), req.getMode()));
+        return Result.ok(submissionService.run(slug, request.getCode(), request.getInput(),
+                request.getLanguage(), request.getMode()));
     }
 
     @RateLimit(limit = 30, windowSeconds = 60)
     @PostMapping("/api/questions/{slug}/submit")
     public Result<Long> submit(@PathVariable String slug,
-                               @Valid @RequestBody SubmitCodeRequest req,
+                               @Valid @RequestBody SubmitCodeRequest request,
                                @AuthenticationPrincipal LoginUser user) {
-        return Result.ok(submissionService.submit(slug, req.getCode(),
-                user == null ? null : user.getId(), req.getLanguage()));
+        return Result.ok(submissionService.submit(slug, request.getCode(),
+                user == null ? null : user.getId(), request.getLanguage()));
     }
 
     @GetMapping("/api/submissions")

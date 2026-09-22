@@ -68,9 +68,9 @@ public class QuestionController {
 
     @PutMapping("/{slug}/draft")
     public Result<Void> saveDraft(@PathVariable String slug,
-                                  @Valid @RequestBody DraftRequest req,
+                                  @Valid @RequestBody DraftRequest request,
                                   @AuthenticationPrincipal LoginUser user) {
-        questionDraftService.saveDraft(slug, user == null ? null : user.getId(), req.getCode(), req.getLanguage());
+        questionDraftService.saveDraft(slug, user == null ? null : user.getId(), request.getCode(), request.getLanguage());
         return Result.ok(null);
     }
 }

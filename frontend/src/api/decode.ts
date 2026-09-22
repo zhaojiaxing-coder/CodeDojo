@@ -144,17 +144,17 @@ export function decodeSubmissionResult(
   raw: unknown,
   path = 'result',
 ): SubmissionResultVO {
-  const o = requireRecord(raw, path);
+  const record = requireRecord(raw, path);
   return {
-    judgeCaseId: requireNumber(o.judgeCaseId, `${path}.judgeCaseId`),
+    judgeCaseId: requireNumber(record.judgeCaseId, `${path}.judgeCaseId`),
     // 展示型字段：它只决定徽章文案，不是判别式的输入。按 `optionalString` 解码，
     // 后端漏发或换了取值最多让徽章退化成「补充用例」，不会让整页提交详情解码失败。
-    source: optionalString(o.source),
-    input: optionalString(o.input) ?? null,
-    expected: optionalString(o.expected) ?? null,
-    verdict: requireVerdict(o.verdict, `${path}.verdict`),
-    actualOutput: optionalString(o.actualOutput) ?? '',
-    timeMs: optionalNumber(o.timeMs, `${path}.timeMs`),
+    source: optionalString(record.source),
+    input: optionalString(record.input) ?? null,
+    expected: optionalString(record.expected) ?? null,
+    verdict: requireVerdict(record.verdict, `${path}.verdict`),
+    actualOutput: optionalString(record.actualOutput) ?? '',
+    timeMs: optionalNumber(record.timeMs, `${path}.timeMs`),
   };
 }
 
@@ -165,18 +165,18 @@ export function decodeSubmissionResult(
  * 因此这些字段解码为 `null`，由 UI 自行判别「是否拿到了详情」。
  */
 export function decodeSubmission(raw: unknown): SubmissionVO {
-  const o = requireRecord(raw, 'submission');
-  const results = Array.isArray(o.results)
-    ? o.results.map((r, i) =>
-        decodeSubmissionResult(r, `submission.results[${i}]`),
+  const record = requireRecord(raw, 'submission');
+  const results = Array.isArray(record.results)
+    ? record.results.map((result, i) =>
+        decodeSubmissionResult(result, `submission.results[${i}]`),
       )
     : null;
-  const verdict = decodeVerdict(o.verdict, 'submission.verdict');
+  const verdict = decodeVerdict(record.verdict, 'submission.verdict');
   const failureReason = decodeFailureReason(
-    o.failureReason,
+    record.failureReason,
     'submission.failureReason',
   );
-  const status = decodeStatus(o.status, 'submission.status');
+  const status = decodeStatus(record.status, 'submission.status');
   if (verdict != null && failureReason != null) {
     fail('submission', 'verdict 与 failureReason 不能同时存在');
   }
@@ -184,42 +184,44 @@ export function decodeSubmission(raw: unknown): SubmissionVO {
     fail('submission', 'done 状态必须包含 verdict 或 failureReason');
   }
   return {
-    id: requireNumber(o.id, 'submission.id'),
-    questionId: requireNumber(o.questionId, 'submission.questionId'),
-    slug: optionalString(o.slug),
-    questionTitle: optionalString(o.questionTitle),
+    id: requireNumber(record.id, 'submission.id'),
+    questionId: requireNumber(record.questionId, 'submission.questionId'),
+    slug: optionalString(record.slug),
+    questionTitle: optionalString(record.questionTitle),
     verdict,
     failureReason,
     status,
-    timeMs: optionalNumber(o.timeMs, 'submission.timeMs'),
-    createdAt: optionalString(o.createdAt),
-    code: optionalString(o.code),
+    timeMs: optionalNumber(record.timeMs, 'submission.timeMs'),
+    createdAt: optionalString(record.createdAt),
+    code: optionalString(record.code),
     results,
-    passedCount: optionalNumber(o.passedCount, 'submission.passedCount'),
-    totalCount: optionalNumber(o.totalCount, 'submission.totalCount'),
-    compileError: optionalString(o.compileError),
-    failedCase: isRecord(o.failedCase)
-      ? decodeSubmissionResult(o.failedCase, 'submission.failedCase')
+    passedCount: optionalNumber(record.passedCount, 'submission.passedCount'),
+    totalCount: optionalNumber(record.totalCount, 'submission.totalCount'),
+    compileError: optionalString(record.compileError),
+    failedCase: isRecord(record.failedCase)
+      ? decodeSubmissionResult(record.failedCase, 'submission.failedCase')
       : null,
   };
 }
 
 function decodeRunCase(raw: unknown, path: string): RunCase {
-  const o = requireRecord(raw, path);
+  const record = requireRecord(raw, path);
   return {
-    input: optionalString(o.input) ?? '',
-    expected: optionalString(o.expected) ?? '',
-    actualOutput: optionalString(o.actualOutput) ?? '',
-    verdict: requireVerdict(o.verdict, `${path}.verdict`),
+    input: optionalString(record.input) ?? '',
+    expected: optionalString(record.expected) ?? '',
+    actualOutput: optionalString(record.actualOutput) ?? '',
+    verdict: requireVerdict(record.verdict, `${path}.verdict`),
   };
 }
 
 export function decodeRunResult(raw: unknown): RunResult {
-  const o = requireRecord(raw, 'runResult');
+  const record = requireRecord(raw, 'runResult');
   const verdict =
-    o.verdict == null ? null : decodeRunVerdict(o.verdict, 'runResult.verdict');
+    record.verdict == null
+      ? null
+      : decodeRunVerdict(record.verdict, 'runResult.verdict');
   const failureReason = decodeFailureReason(
-    o.failureReason,
+    record.failureReason,
     'runResult.failureReason',
   );
   if ((verdict == null) === (failureReason == null)) {
@@ -228,11 +230,11 @@ export function decodeRunResult(raw: unknown): RunResult {
   return {
     verdict,
     failureReason,
-    stdout: optionalString(o.stdout),
-    stderr: optionalString(o.stderr),
-    timeMs: optionalNumber(o.timeMs, 'runResult.timeMs') ?? 0,
-    cases: Array.isArray(o.cases)
-      ? o.cases.map((c, i) => decodeRunCase(c, `runResult.cases[${i}]`))
+    stdout: optionalString(record.stdout),
+    stderr: optionalString(record.stderr),
+    timeMs: optionalNumber(record.timeMs, 'runResult.timeMs') ?? 0,
+    cases: Array.isArray(record.cases)
+      ? record.cases.map((c, i) => decodeRunCase(c, `runResult.cases[${i}]`))
       : [],
   };
 }

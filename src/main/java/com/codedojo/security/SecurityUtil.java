@@ -27,22 +27,22 @@ public final class SecurityUtil {
     }
 
     public static Long currentUserId() {
-        LoginUser u = currentUser();
-        return u == null ? null : u.getId();
+        LoginUser user = currentUser();
+        return user == null ? null : user.getId();
     }
 
     public static LoginUser currentUser() {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth != null && auth.getPrincipal() instanceof LoginUser u) {
-            return u;
+        if (auth != null && auth.getPrincipal() instanceof LoginUser loginUser) {
+            return loginUser;
         }
         return null;
     }
 
     /** 当前用户是否是管理员（不抛异常，供「同一条数据按角色给不同字段」这类分支用）。 */
     public static boolean isAdmin() {
-        LoginUser u = currentUser();
-        return u != null && u.isAdmin();
+        LoginUser user = currentUser();
+        return user != null && user.isAdmin();
     }
 
     /**

@@ -22,12 +22,12 @@ public class AuthController {
     }
 
     @PostMapping("/register")
-    public Result<AuthResponse> register(@Valid @RequestBody RegisterRequest req) {
-        return Result.ok(authService.register(req));
+    public Result<AuthResponse> register(@Valid @RequestBody RegisterRequest request) {
+        return Result.ok(authService.register(request));
     }
 
     @PostMapping("/login")
-    public Result<AuthResponse> login(@Valid @RequestBody LoginRequest req) {
-        return Result.ok(authService.login(req));
+    public Result<AuthResponse> login(@Valid @RequestBody LoginRequest request) {
+        return Result.ok(authService.login(request));
     }
 }

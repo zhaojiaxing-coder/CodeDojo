@@ -43,25 +43,25 @@ public class ProblemListServiceImpl implements ProblemListService {
     }
 
     @Override
-    public ProblemListVO create(Long userId, ProblemListRequest req) {
-        ProblemList l = new ProblemList();
-        l.setUserId(userId);
-        l.setName(req.getName());
-        l.setDescription(req.getDescription());
-        l.setTargetDays(req.getTargetDays());
-        problemListMapper.insert(l);
-        return toVO(l, userId);
+    public ProblemListVO create(Long userId, ProblemListRequest request) {
+        ProblemList problemList = new ProblemList();
+        problemList.setUserId(userId);
+        problemList.setName(request.getName());
+        problemList.setDescription(request.getDescription());
+        problemList.setTargetDays(request.getTargetDays());
+        problemListMapper.insert(problemList);
+        return toVO(problemList, userId);
     }
 
     @Override
     public List<ProblemListVO> myLists(Long userId) {
         List<ProblemList> lists = problemListMapper.selectList(
                 new QueryWrapper<ProblemList>().eq("user_id", userId).orderByDesc("id"));
-        List<ProblemListVO> vos = new ArrayList<>();
-        for (ProblemList l : lists) {
-            vos.add(toVO(l, userId));
+        List<ProblemListVO> problemListVOs = new ArrayList<>();
+        for (ProblemList problemList : lists) {
+            problemListVOs.add(toVO(problemList, userId));
         }
-        return vos;
+        return problemListVOs;
     }
 
     @Override
@@ -73,25 +73,25 @@ public class ProblemListServiceImpl implements ProblemListService {
             return List.of();
         }
         List<Long> qids = items.stream().map(ProblemListItem::getQuestionId).toList();
-        List<Question> qs = questionMapper.selectList(new QueryWrapper<Question>().in("id", qids));
-        Map<Long, Question> qMap = qs.stream().collect(Collectors.toMap(Question::getId, q -> q));
+        List<Question> questions = questionMapper.selectList(new QueryWrapper<Question>().in("id", qids));
+        Map<Long, Question> questionById = questions.stream().collect(Collectors.toMap(Question::getId, question -> question));
         Map<Long, String> statusMap = statusByQuestion(qids, userId);
 
-        List<ProblemListItemVO> vos = new ArrayList<>();
-        for (ProblemListItem it : items) {
-            Question q = qMap.get(it.getQuestionId());
-            if (q == null) {
+        List<ProblemListItemVO> itemVOs = new ArrayList<>();
+        for (ProblemListItem listItem : items) {
+            Question question = questionById.get(listItem.getQuestionId());
+            if (question == null) {
                 continue;
             }
-            ProblemListItemVO vo = new ProblemListItemVO();
-            vo.setQuestionId(q.getId());
-            vo.setSlug(q.getSlug());
-            vo.setTitle(q.getTitle());
-            vo.setDifficulty(q.getDifficulty());
-            vo.setStatus(statusMap.getOrDefault(q.getId(), QuestionStatusType.TODO.value));
-            vos.add(vo);
+            ProblemListItemVO itemVO = new ProblemListItemVO();
+            itemVO.setQuestionId(question.getId());
+            itemVO.setSlug(question.getSlug());
+            itemVO.setTitle(question.getTitle());
+            itemVO.setDifficulty(question.getDifficulty());
+            itemVO.setStatus(statusMap.getOrDefault(question.getId(), QuestionStatusType.TODO.value));
+            itemVOs.add(itemVO);
         }
-        return vos;
+        return itemVOs;
     }
 
     @Override
@@ -103,10 +103,10 @@ public class ProblemListServiceImpl implements ProblemListService {
         long exists = problemListItemMapper.selectCount(new QueryWrapper<ProblemListItem>()
                 .eq("list_id", listId).eq("question_id", questionId));
         if (exists == 0) {
-            ProblemListItem it = new ProblemListItem();
-            it.setListId(listId);
-            it.setQuestionId(questionId);
-            problemListItemMapper.insert(it);
+            ProblemListItem listItem = new ProblemListItem();
+            listItem.setListId(listId);
+            listItem.setQuestionId(questionId);
+            problemListItemMapper.insert(listItem);
         }
     }
 
@@ -125,27 +125,27 @@ public class ProblemListServiceImpl implements ProblemListService {
     }
 
     private ProblemList requireOwnedList(Long listId, Long userId) {
-        ProblemList l = problemListMapper.selectById(listId);
-        if (l == null) {
+        ProblemList problemList = problemListMapper.selectById(listId);
+        if (problemList == null) {
             throw new BizException(ErrorCode.LIST_NOT_FOUND, "题单不存在");
         }
         // 走到 SecurityUtil 而不是就地比较：就地比较的历史写法把 user_id IS NULL 当成了
         // 「无主所以谁都能改」（现在列是 NOT NULL 撞不到，但这个模式不能留在代码里）。
-        SecurityUtil.requireOwner(userId, l.getUserId(), ErrorCode.LIST_NOT_FOUND, "题单不存在");
-        return l;
+        SecurityUtil.requireOwner(userId, problemList.getUserId(), ErrorCode.LIST_NOT_FOUND, "题单不存在");
+        return problemList;
     }
 
-    private ProblemListVO toVO(ProblemList l, Long userId) {
-        ProblemListVO vo = new ProblemListVO();
-        vo.setId(l.getId());
-        vo.setName(l.getName());
-        vo.setDescription(l.getDescription());
-        vo.setTargetDays(l.getTargetDays());
-        vo.setCreatedAt(l.getCreatedAt());
+    private ProblemListVO toVO(ProblemList problemList, Long userId) {
+        ProblemListVO problemListVO = new ProblemListVO();
+        problemListVO.setId(problemList.getId());
+        problemListVO.setName(problemList.getName());
+        problemListVO.setDescription(problemList.getDescription());
+        problemListVO.setTargetDays(problemList.getTargetDays());
+        problemListVO.setCreatedAt(problemList.getCreatedAt());
 
         List<ProblemListItem> items = problemListItemMapper.selectList(
-                new QueryWrapper<ProblemListItem>().eq("list_id", l.getId()));
-        vo.setTotal(items.size());
+                new QueryWrapper<ProblemListItem>().eq("list_id", problemList.getId()));
+        problemListVO.setTotal(items.size());
         long solved = 0;
         if (!items.isEmpty()) {
             List<Long> qids = items.stream().map(ProblemListItem::getQuestionId).toList();
@@ -153,17 +153,17 @@ public class ProblemListServiceImpl implements ProblemListService {
                     .eq("user_id", userId).in("question_id", qids)
                     .eq("status", QuestionStatusType.SOLVED.value));
         }
-        vo.setSolved(solved);
-        vo.setDonePct(items.isEmpty() ? 0 : (int) (solved * 100 / items.size()));
+        problemListVO.setSolved(solved);
+        problemListVO.setDonePct(items.isEmpty() ? 0 : (int) (solved * 100 / items.size()));
 
-        if (l.getCreatedAt() != null) {
-            long elapsed = ChronoUnit.DAYS.between(l.getCreatedAt().toLocalDate(), LocalDate.now());
-            vo.setDaysElapsed(elapsed);
-            if (l.getTargetDays() != null) {
-                vo.setDaysRemaining(l.getTargetDays() - elapsed);
+        if (problemList.getCreatedAt() != null) {
+            long elapsed = ChronoUnit.DAYS.between(problemList.getCreatedAt().toLocalDate(), LocalDate.now());
+            problemListVO.setDaysElapsed(elapsed);
+            if (problemList.getTargetDays() != null) {
+                problemListVO.setDaysRemaining(problemList.getTargetDays() - elapsed);
             }
         }
-        return vo;
+        return problemListVO;
     }
 
     private Map<Long, String> statusByQuestion(List<Long> questionIds, Long userId) {
@@ -174,7 +174,7 @@ public class ProblemListServiceImpl implements ProblemListService {
                 new QueryWrapper<QuestionStatus>().eq("user_id", userId).in("question_id", questionIds));
         return statuses.stream().collect(Collectors.toMap(
                 QuestionStatus::getQuestionId,
-                s -> s.getStatus() == null ? QuestionStatusType.TODO.value : s.getStatus(),
+                questionStatus -> questionStatus.getStatus() == null ? QuestionStatusType.TODO.value : questionStatus.getStatus(),
                 (a, b) -> a));
     }
 }

@@ -35,13 +35,13 @@ class LegacyJudgeEndpointTest {
 
     @BeforeEach
     void setUp() {
-        AppUser u = new AppUser();
-        u.setUsername("legacy_user");
-        u.setPasswordHash("x");
-        u.setRole("USER");
-        appUserMapper.insert(u);
-        userId = u.getId();
-        token = jwtUtil.generate(userId, u.getUsername(), "USER");
+        AppUser user = new AppUser();
+        user.setUsername("legacy_user");
+        user.setPasswordHash("x");
+        user.setRole("USER");
+        appUserMapper.insert(user);
+        userId = user.getId();
+        token = jwtUtil.generate(userId, user.getUsername(), "USER");
     }
 
     @AfterEach

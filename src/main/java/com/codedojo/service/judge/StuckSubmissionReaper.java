@@ -60,7 +60,7 @@ public class StuckSubmissionReaper {
     public int reclaimExpiredLeases() {
         return submissionMapper.update(null, new UpdateWrapper<Submission>()
                 .eq("status", JudgeConstants.STATUS_RUNNING)
-                .and(w -> w.isNull("lease_until").or().le("lease_until", LocalDateTime.now()))
+                .and(wrapper -> wrapper.isNull("lease_until").or().le("lease_until", LocalDateTime.now()))
                 .set("status", JudgeConstants.STATUS_QUEUED)
                 .set("worker_token", null)
                 .set("lease_until", null));
@@ -88,6 +88,6 @@ public class StuckSubmissionReaper {
                 .eq("status", JudgeConstants.STATUS_QUEUED)
                 .le(graceMs > 0, "created_at", LocalDateTime.now().minusNanos(graceMs * 1_000_000L))
                 .select("id"));
-        pending.forEach(s -> dispatcher.dispatch(s.getId()));
+        pending.forEach(submission -> dispatcher.dispatch(submission.getId()));
     }
 }

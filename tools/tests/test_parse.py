@@ -12,10 +12,10 @@ CONTENT = """<p>给定一个字符串 s。</p>
 
 
 def test_param_types():
-    meta = {"name": "lengthOfLongestSubstring",
+    metadata = {"name": "lengthOfLongestSubstring",
             "params": [{"name": "s", "type": "string"}],
             "return": {"type": "integer"}}
-    assert param_types(meta) == ["string"]
+    assert param_types(metadata) == ["string"]
 
 
 def test_method_name():
@@ -23,9 +23,9 @@ def test_method_name():
 
 
 def test_official_examples():
-    ex = official_examples(CONTENT)
-    assert ex[0] == ('s = "abcabcbb"', "3")
-    assert ex[1] == ('s = "bbbbb"', "1")
+    examples = official_examples(CONTENT)
+    assert examples[0] == ('s = "abcabcbb"', "3")
+    assert examples[1] == ('s = "bbbbb"', "1")
 
 
 def test_official_examples_example_block():
@@ -33,8 +33,8 @@ def test_official_examples_example_block():
 <p><strong>输入：</strong><span class="example-io">root = [1,null,2,3]</span></p>
 <p><strong>输出：</strong><span class="example-io">[1,2,3]</span></p>
 </div>"""
-    ex = official_examples(content)
-    assert ex[0] == ("root = [1,null,2,3]", "[1,2,3]")
+    examples = official_examples(content)
+    assert examples[0] == ("root = [1,null,2,3]", "[1,2,3]")
 
 
 def test_official_examples_multiline_no_colon():
@@ -45,6 +45,6 @@ def test_official_examples_multiline_no_colon():
 <strong>输出</strong>
 [null, null]
 </pre>"""
-    ex = official_examples(content)
-    assert ex[0][0].startswith('["LRUCache"')
-    assert ex[0][1] == "[null, null]"
+    examples = official_examples(content)
+    assert examples[0][0].startswith('["LRUCache"')
+    assert examples[0][1] == "[null, null]"

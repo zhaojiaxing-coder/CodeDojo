@@ -56,7 +56,7 @@ class JwtAuthFilterTest {
 
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.addHeader("Authorization", "Bearer tok");
-        filter.doFilter(request, new MockHttpServletResponse(), (rq, rs) -> {
+        filter.doFilter(request, new MockHttpServletResponse(), (servletRequest, servletResponse) -> {
         });
     }
 

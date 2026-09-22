@@ -26,16 +26,16 @@ class StuckSubmissionReaperTest {
     private StuckSubmissionReaper reaper;
 
     private Long insertRunning(String token, LocalDateTime leaseUntil) {
-        Submission s = new Submission();
-        s.setUserId(1L);
-        s.setQuestionId(1L);
-        s.setCode("public class Main{}");
-        s.setLanguage("Java");
-        s.setStatus(JudgeConstants.STATUS_RUNNING);
-        s.setWorkerToken(token);
-        s.setLeaseUntil(leaseUntil);
-        submissionMapper.insert(s);
-        return s.getId();
+        Submission submission = new Submission();
+        submission.setUserId(1L);
+        submission.setQuestionId(1L);
+        submission.setCode("public class Main{}");
+        submission.setLanguage("Java");
+        submission.setStatus(JudgeConstants.STATUS_RUNNING);
+        submission.setWorkerToken(token);
+        submission.setLeaseUntil(leaseUntil);
+        submissionMapper.insert(submission);
+        return submission.getId();
     }
 
     private Submission reload(Long id) {

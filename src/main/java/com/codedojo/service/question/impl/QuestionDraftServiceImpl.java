@@ -20,29 +20,29 @@ public class QuestionDraftServiceImpl implements QuestionDraftService {
 
     @Override
     public String getDraft(String slug, Long userId, String language) {
-        Long qid = questionService.requireQuestion(slug).getId();
-        QuestionDraft d = questionDraftMapper.selectOne(new QueryWrapper<QuestionDraft>()
-                .eq("user_id", userId).eq("question_id", qid)
+        Long questionId = questionService.requireQuestion(slug).getId();
+        QuestionDraft draft = questionDraftMapper.selectOne(new QueryWrapper<QuestionDraft>()
+                .eq("user_id", userId).eq("question_id", questionId)
                 .eq("language", normalizeLanguage(language)));
-        return d == null ? null : d.getCode();
+        return draft == null ? null : draft.getCode();
     }
 
     @Override
     public void saveDraft(String slug, Long userId, String code, String language) {
-        Long qid = questionService.requireQuestion(slug).getId();
-        QuestionDraft d = questionDraftMapper.selectOne(new QueryWrapper<QuestionDraft>()
-                .eq("user_id", userId).eq("question_id", qid)
+        Long questionId = questionService.requireQuestion(slug).getId();
+        QuestionDraft draft = questionDraftMapper.selectOne(new QueryWrapper<QuestionDraft>()
+                .eq("user_id", userId).eq("question_id", questionId)
                 .eq("language", normalizeLanguage(language)));
-        if (d == null) {
-            d = new QuestionDraft();
-            d.setUserId(userId);
-            d.setQuestionId(qid);
-            d.setLanguage(normalizeLanguage(language));
-            d.setCode(code);
-            questionDraftMapper.insert(d);
+        if (draft == null) {
+            draft = new QuestionDraft();
+            draft.setUserId(userId);
+            draft.setQuestionId(questionId);
+            draft.setLanguage(normalizeLanguage(language));
+            draft.setCode(code);
+            questionDraftMapper.insert(draft);
         } else {
-            d.setCode(code);
-            questionDraftMapper.updateById(d);
+            draft.setCode(code);
+            questionDraftMapper.updateById(draft);
         }
     }
 

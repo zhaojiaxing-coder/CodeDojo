@@ -46,42 +46,42 @@ class JudgeResultWriterUnitTest {
 
     @Test
     void rejectsResultWithoutCaseIdentity() {
-        Submission s = newSubmission();
+        Submission submission = newSubmission();
         JudgeReport report = JudgeReport.graded(Verdict.AC,
                 List.of(new CaseResult(null, Verdict.AC, "3", 5)), null);
 
-        assertThatThrownBy(() -> writer.persist(s, report, List.of(caseWithId(9L))))
+        assertThatThrownBy(() -> writer.persist(submission, report, List.of(caseWithId(9L))))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("judgeCaseId");
     }
 
     @Test
     void rejectsResultWhoseCaseIsNotAmongTheCases() {
-        Submission s = newSubmission();
+        Submission submission = newSubmission();
         JudgeReport report = JudgeReport.graded(Verdict.AC,
                 List.of(new CaseResult(404L, Verdict.AC, "3", 5)), null);
 
-        assertThatThrownBy(() -> writer.persist(s, report, List.of(caseWithId(9L))))
+        assertThatThrownBy(() -> writer.persist(submission, report, List.of(caseWithId(9L))))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("404");
     }
 
     @Test
     void writesEachResultUnderItsOwnCaseId() {
-        Submission s = newSubmission();
+        Submission submission = newSubmission();
         JudgeReport report = JudgeReport.graded(Verdict.WA, List.of(
                 new CaseResult(11L, Verdict.AC, "3", 5),
                 new CaseResult(22L, Verdict.WA, "0", 6)), null);
 
-        writer.persist(s, report, List.of(caseWithId(11L), caseWithId(22L)));
+        writer.persist(submission, report, List.of(caseWithId(11L), caseWithId(22L)));
 
         ArgumentCaptor<SubmissionResult> captor = ArgumentCaptor.forClass(SubmissionResult.class);
         verify(submissionResultMapper, times(2)).insert(captor.capture());
         assertThat(captor.getAllValues()).extracting(SubmissionResult::getJudgeCaseId)
                 .containsExactly(11L, 22L);
         // 统计的单一真相源：总数是本次参与判题的用例数，通过数是明细里的 AC 数
-        assertThat(s.getPassedCount()).isEqualTo(1);
-        assertThat(s.getTotalCount()).isEqualTo(2);
+        assertThat(submission.getPassedCount()).isEqualTo(1);
+        assertThat(submission.getTotalCount()).isEqualTo(2);
     }
 
     /**
@@ -93,38 +93,38 @@ class JudgeResultWriterUnitTest {
      */
     @Test
     void losingTheQuestionStatusRaceKeepsTheJudgeResults() {
-        Submission s = newSubmission();
+        Submission submission = newSubmission();
         JudgeReport report = JudgeReport.graded(Verdict.AC,
                 List.of(new CaseResult(11L, Verdict.AC, "3", 5)), null);
         when(questionStatusMapper.selectOne(any())).thenReturn(null);
         when(questionStatusMapper.insert(any(QuestionStatus.class)))
                 .thenThrow(new DuplicateKeyException("question_status.PRIMARY"));
 
-        writer.persist(s, report, List.of(caseWithId(11L)));
+        writer.persist(submission, report, List.of(caseWithId(11L)));
 
         verify(submissionResultMapper).insert(any(SubmissionResult.class));
-        assertThat(s.getStatus()).isEqualTo(JudgeConstants.STATUS_DONE);
-        assertThat(s.getVerdict()).isEqualTo("AC");
-        verify(submissionMapper).updateById(s);
+        assertThat(submission.getStatus()).isEqualTo(JudgeConstants.STATUS_DONE);
+        assertThat(submission.getVerdict()).isEqualTo("AC");
+        verify(submissionMapper).updateById(submission);
         // 输的一方退化成不看行的 UPDATE：本事务快照在更早的读取时就定了，
         // 看不到并发赢家刚提交的那行，所以不能再 selectOne 一次
         verify(questionStatusMapper).update(isNull(), any());
     }
 
     private Submission newSubmission() {
-        Submission s = new Submission();
-        s.setId(1L);
-        s.setUserId(7L);
-        s.setQuestionId(3L);
-        s.setStatus("running");
-        return s;
+        Submission submission = new Submission();
+        submission.setId(1L);
+        submission.setUserId(7L);
+        submission.setQuestionId(3L);
+        submission.setStatus("running");
+        return submission;
     }
 
     private JudgeCase caseWithId(Long id) {
-        JudgeCase c = new JudgeCase();
-        c.setId(id);
-        c.setInputText("1 2");
-        c.setExpectedOutput("3");
-        return c;
+        JudgeCase judgeCase = new JudgeCase();
+        judgeCase.setId(id);
+        judgeCase.setInputText("1 2");
+        judgeCase.setExpectedOutput("3");
+        return judgeCase;
     }
 }

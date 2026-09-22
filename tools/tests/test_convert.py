@@ -6,8 +6,8 @@ def test_input_format_scalar():
 
 
 def test_input_format_array():
-    fmt = input_format(["integer[]"])
-    assert "n" in fmt and "整数" in fmt
+    format_desc = input_format(["integer[]"])
+    assert "n" in format_desc and "整数" in format_desc
 
 
 def test_main_template_has_deserialize():

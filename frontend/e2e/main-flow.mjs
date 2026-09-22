@@ -90,8 +90,12 @@ async function setCode(page, text) {
 async function waitVerdict(page) {
   await page.waitForFunction(
     () => {
-      const el = document.querySelector('.r-verdict');
-      return el && el.textContent && !el.textContent.includes('判题中');
+      const element = document.querySelector('.r-verdict');
+      return (
+        element &&
+        element.textContent &&
+        !element.textContent.includes('判题中')
+      );
     },
     { timeout: 90000 },
   );
@@ -109,8 +113,8 @@ async function mainFlow(browser) {
   section('主链路：登录 → 题库 → 开题 → 运行 → 提交');
   const page = await browser.newPage();
   const consoleErrors = [];
-  page.on('console', (m) => {
-    if (m.type() === 'error') consoleErrors.push(m.text());
+  page.on('console', (message) => {
+    if (message.type() === 'error') consoleErrors.push(message.text());
   });
   page.on('pageerror', (e) => consoleErrors.push(`pageerror: ${e.message}`));
 
@@ -143,7 +147,8 @@ async function mainFlow(browser) {
     (await page
       .locator('.problem-html ul')
       .first()
-      .evaluate((el) => getComputedStyle(el).listStyleType)) === 'disc',
+      .evaluate((element) => getComputedStyle(element).listStyleType)) ===
+      'disc',
   );
 
   await setCode(page, VALID_JAVA);
@@ -230,7 +235,7 @@ async function mainFlow(browser) {
   await splitter.focus();
   ok(
     '分隔条可被键盘聚焦',
-    await splitter.evaluate((el) => el === document.activeElement),
+    await splitter.evaluate((element) => element === document.activeElement),
   );
   await page.keyboard.press('Home');
   await page.waitForTimeout(200);
@@ -247,8 +252,9 @@ async function mainFlow(browser) {
   await page.waitForTimeout(200);
   ok(
     'Enter 恢复用例面板',
-    (await page.locator('.tc-panel').evaluate((el) => el.style.height)) ===
-      '130px',
+    (await page
+      .locator('.tc-panel')
+      .evaluate((element) => element.style.height)) === '130px',
   );
 
   const realErrors = consoleErrors.filter(
@@ -328,8 +334,8 @@ async function offlineFlow(browser) {
     blocked.push(url);
     return route.abort();
   });
-  const errs = [];
-  page.on('pageerror', (e) => errs.push(e.message));
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
 
   await login(page);
   ok('离线状态：登录可用', true);
@@ -364,8 +370,8 @@ async function offlineFlow(browser) {
   );
   ok(
     '离线状态：无页面级 JS 错误',
-    errs.length === 0,
-    errs.slice(0, 2).join(' | '),
+    errors.length === 0,
+    errors.slice(0, 2).join(' | '),
   );
   await page.close();
 }
@@ -381,9 +387,9 @@ async function responsiveFlow(browser) {
     { name: 'phone-390', width: 390, height: 844 },
   ];
 
-  for (const vp of viewports) {
+  for (const viewport of viewports) {
     const page = await browser.newPage({
-      viewport: { width: vp.width, height: vp.height },
+      viewport: { width: viewport.width, height: viewport.height },
     });
     await login(page);
     await page.waitForSelector('.p-row', { timeout: 20000 });
@@ -401,12 +407,12 @@ async function responsiveFlow(browser) {
     const cols = await page.evaluate(() => {
       const head = [...document.querySelectorAll('.p-head > *')];
       const rows = [...document.querySelectorAll('.p-row')];
-      return head.map((h, i) => {
-        const cells = [h, ...rows.map((r) => r.children[i])].filter(
-          (el) => el && el.getBoundingClientRect().width > 0,
+      return head.map((headCell, i) => {
+        const cells = [headCell, ...rows.map((row) => row.children[i])].filter(
+          (element) => element && element.getBoundingClientRect().width > 0,
         );
-        const lefts = cells.map((el) =>
-          Math.round(el.getBoundingClientRect().left),
+        const lefts = cells.map((element) =>
+          Math.round(element.getBoundingClientRect().left),
         );
         return {
           col: i + 1,
@@ -415,20 +421,20 @@ async function responsiveFlow(browser) {
         };
       });
     });
-    const measured = cols.filter((c) => c.cells >= 3);
+    const measured = cols.filter((column) => column.cells >= 3);
     ok(
-      `${vp.name} 列对齐：表头与每行同列左边界一致（≤1px）`,
-      measured.length > 0 && measured.every((c) => c.spread <= 1),
+      `${viewport.name} 列对齐：表头与每行同列左边界一致（≤1px）`,
+      measured.length > 0 && measured.every((column) => column.spread <= 1),
       JSON.stringify(cols),
     );
 
     const heights = await page.evaluate(() =>
-      [...document.querySelectorAll('.p-row')].map((r) =>
-        Math.round(r.getBoundingClientRect().height),
+      [...document.querySelectorAll('.p-row')].map((row) =>
+        Math.round(row.getBoundingClientRect().height),
       ),
     );
     ok(
-      `${vp.name} 行高一致（没有哪一行因标签换行被撑高）`,
+      `${viewport.name} 行高一致（没有哪一行因标签换行被撑高）`,
       heights.length > 0 && Math.max(...heights) - Math.min(...heights) <= 1,
       `${Math.min(...heights)}~${Math.max(...heights)}px`,
     );
@@ -437,7 +443,7 @@ async function responsiveFlow(browser) {
       () => getComputedStyle(document.querySelector('.p-row > *')).display,
     );
     ok(
-      `${vp.name} 单元格是真的 table-cell`,
+      `${viewport.name} 单元格是真的 table-cell`,
       cellDisplay === 'table-cell',
       cellDisplay,
     );
@@ -452,11 +458,12 @@ async function responsiveFlow(browser) {
     );
 
     ok(
-      `${vp.name} 无横向溢出（题库 ${listOverflow}px / 详情 ${detailOverflow}px）`,
+      `${viewport.name} 无横向溢出（题库 ${listOverflow}px / 详情 ${detailOverflow}px）`,
       listOverflow <= 1 && detailOverflow <= 1,
     );
-    if (vp.width >= 1200) ok(`${vp.name} 保持左右两栏`, direction === 'row');
-    else ok(`${vp.name} 退化为上下两段`, direction === 'column');
+    if (viewport.width >= 1200)
+      ok(`${viewport.name} 保持左右两栏`, direction === 'row');
+    else ok(`${viewport.name} 退化为上下两段`, direction === 'column');
 
     await page.close();
   }

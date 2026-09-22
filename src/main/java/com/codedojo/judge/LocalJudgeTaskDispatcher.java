@@ -22,8 +22,8 @@ import java.util.concurrent.TimeUnit;
 public class LocalJudgeTaskDispatcher implements JudgeTaskDispatcher {
     private final JudgeTaskProcessor processor;
     private final SubmissionMapper submissionMapper;
-    private final ExecutorService executor = Executors.newFixedThreadPool(2, r -> {
-        Thread thread = new Thread(r, "local-judge-worker");
+    private final ExecutorService executor = Executors.newFixedThreadPool(2, runnable -> {
+        Thread thread = new Thread(runnable, "local-judge-worker");
         thread.setDaemon(false);
         return thread;
     });

@@ -50,9 +50,9 @@ public class ReAuditPlanner {
         List<JudgeCase> officials = casesWithSource(questionId, CaseSource.OFFICIAL);
         List<JudgeCase> aiCases = casesWithSource(questionId, CaseSource.AI);
 
-        List<ReferenceSolution> refs = referenceSolutionMapper.selectList(
+        List<ReferenceSolution> referenceSolutions = referenceSolutionMapper.selectList(
                 new QueryWrapper<ReferenceSolution>().eq("question_id", questionId));
-        List<ReferenceSolution> anchored = anchor(refs, officials);
+        List<ReferenceSolution> anchored = anchor(referenceSolutions, officials);
 
         ReplayDecision replay = replayDecision(officials, anchored);
 
@@ -65,8 +65,8 @@ public class ReAuditPlanner {
         }
 
         List<AuditPlan.CaseProjection> projections = new ArrayList<>();
-        for (JudgeCase tc : aiCases) {
-            projections.add(project(anchored, tc));
+        for (JudgeCase judgeCase : aiCases) {
+            projections.add(project(anchored, judgeCase));
         }
 
         return new AuditPlan(questionId, question.getConvertStatus(), replay.convertStatus(),
@@ -92,29 +92,29 @@ public class ReAuditPlanner {
     }
 
     /** 参考解锚定：必须全部官方示例 AC；没有任何官方示例时全部视为锚定（沿用旧行为）。 */
-    private List<ReferenceSolution> anchor(List<ReferenceSolution> refs, List<JudgeCase> officials) {
+    private List<ReferenceSolution> anchor(List<ReferenceSolution> referenceSolutions, List<JudgeCase> officials) {
         List<CaseInput> officialInputs = inputsOf(officials);
         List<ReferenceSolution> anchored = new ArrayList<>();
-        for (ReferenceSolution ref : refs) {
-            if (ref.getCode() == null || ref.getCode().isBlank()) {
+        for (ReferenceSolution reference : referenceSolutions) {
+            if (reference.getCode() == null || reference.getCode().isBlank()) {
                 continue;
             }
             if (officialInputs.isEmpty()) {
-                anchored.add(ref);
+                anchored.add(reference);
                 continue;
             }
-            if (judgeEngine.judge(javaLanguage, ref.getCode(), officialInputs).verdict() == Verdict.AC) {
-                anchored.add(ref);
+            if (judgeEngine.judge(javaLanguage, reference.getCode(), officialInputs).verdict() == Verdict.AC) {
+                anchored.add(reference);
             }
         }
         return anchored;
     }
 
-    private AuditPlan.CaseProjection project(List<ReferenceSolution> anchored, JudgeCase tc) {
+    private AuditPlan.CaseProjection project(List<ReferenceSolution> anchored, JudgeCase judgeCase) {
         List<ConsensusDecision.ReferenceRun> runs = new ArrayList<>();
         if (anchored.size() >= 2) {
-            for (ReferenceSolution ref : anchored) {
-                RunReport run = judgeEngine.run(javaLanguage, ref.getCode(), tc.getInputText());
+            for (ReferenceSolution reference : anchored) {
+                RunReport run = judgeEngine.run(javaLanguage, reference.getCode(), judgeCase.getInputText());
                 runs.add(run.verdict() == Verdict.AC
                         ? ConsensusDecision.ReferenceRun.ok(OutputNormalizer.normalize(run.stdout()))
                         : ConsensusDecision.ReferenceRun.failed());
@@ -122,12 +122,12 @@ public class ReAuditPlanner {
         }
         ConsensusDecision decision = ConsensusDecision.of(anchored.size(), runs);
         return new AuditPlan.CaseProjection(
-                tc.getId(),
-                tc.getEnabled(),
+                judgeCase.getId(),
+                judgeCase.getEnabled(),
                 decision.enabled(),
-                tc.getConfidence(),
+                judgeCase.getConfidence(),
                 decision.confidence(),
-                tc.getExpectedOutput(),
+                judgeCase.getExpectedOutput(),
                 decision.expectedOutput(),
                 decision.reason());
     }
@@ -141,7 +141,7 @@ public class ReAuditPlanner {
 
     private List<CaseInput> inputsOf(List<JudgeCase> cases) {
         return cases.stream()
-                .map(c -> new CaseInput(c.getInputText(), c.getExpectedOutput()))
+                .map(judgeCase -> new CaseInput(judgeCase.getInputText(), judgeCase.getExpectedOutput()))
                 .toList();
     }
 }

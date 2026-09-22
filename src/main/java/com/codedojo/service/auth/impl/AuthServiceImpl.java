@@ -27,26 +27,26 @@ public class AuthServiceImpl implements AuthService {
     }
 
     @Override
-    public AuthResponse register(RegisterRequest req) {
+    public AuthResponse register(RegisterRequest request) {
         Long count = appUserMapper.selectCount(
-                new QueryWrapper<AppUser>().eq("username", req.getUsername()));
+                new QueryWrapper<AppUser>().eq("username", request.getUsername()));
         if (count != null && count > 0) {
             throw new BizException(ErrorCode.USERNAME_EXISTS, "用户名已存在");
         }
         AppUser user = new AppUser();
-        user.setUsername(req.getUsername());
-        user.setEmail(req.getEmail());
-        user.setPasswordHash(passwordEncoder.encode(req.getPassword()));
+        user.setUsername(request.getUsername());
+        user.setEmail(request.getEmail());
+        user.setPasswordHash(passwordEncoder.encode(request.getPassword()));
         user.setRole("USER");
         appUserMapper.insert(user);
         return buildResponse(user);
     }
 
     @Override
-    public AuthResponse login(LoginRequest req) {
+    public AuthResponse login(LoginRequest request) {
         AppUser user = appUserMapper.selectOne(
-                new QueryWrapper<AppUser>().eq("username", req.getUsername()));
-        if (user == null || !passwordEncoder.matches(req.getPassword(), user.getPasswordHash())) {
+                new QueryWrapper<AppUser>().eq("username", request.getUsername()));
+        if (user == null || !passwordEncoder.matches(request.getPassword(), user.getPasswordHash())) {
             throw new BizException(ErrorCode.WRONG_PASSWORD, "用户名或密码错误");
         }
         return buildResponse(user);

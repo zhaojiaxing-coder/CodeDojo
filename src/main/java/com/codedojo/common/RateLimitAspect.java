@@ -31,7 +31,7 @@ public class RateLimitAspect {
     }
 
     @Around("@annotation(rateLimit)")
-    public Object check(ProceedingJoinPoint pjp, RateLimit rateLimit) throws Throwable {
+    public Object check(ProceedingJoinPoint joinPoint, RateLimit rateLimit) throws Throwable {
         Long userId = SecurityUtil.currentUserId();
         String key = "rl:" + (userId == null ? "anon" : userId) + ":" + currentUri();
         Long count = redis.opsForValue().increment(key);
@@ -42,7 +42,7 @@ public class RateLimitAspect {
             log.warn("rate limited: key={}, count={}", key, count);
             throw new BizException(ErrorCode.RATE_LIMITED, "请求过于频繁，请稍后再试");
         }
-        return pjp.proceed();
+        return joinPoint.proceed();
     }
 
     private String currentUri() {

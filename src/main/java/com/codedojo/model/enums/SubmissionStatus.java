@@ -18,8 +18,8 @@ public enum SubmissionStatus {
         if (status == null) {
             return false;
         }
-        for (SubmissionStatus s : values()) {
-            if (s.value.equals(status)) {
+        for (SubmissionStatus candidate : values()) {
+            if (candidate.value.equals(status)) {
                 return true;
             }
         }

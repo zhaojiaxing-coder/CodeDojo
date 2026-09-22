@@ -30,7 +30,7 @@ public class KafkaConsumerConfig {
         factory.setConcurrency(2);
         factory.getContainerProperties().setAckMode(ContainerProperties.AckMode.MANUAL);
         factory.setCommonErrorHandler(new DefaultErrorHandler(
-                (record, ex) -> log.error("judge message failed after retries, offset={}", record.offset(), ex),
+                (record, exception) -> log.error("judge message failed after retries, offset={}", record.offset(), exception),
                 new FixedBackOff(2000L, 3)));
         return factory;
     }

@@ -72,14 +72,14 @@ class JudgeCaseVisibilityTest {
         adminUserId = admin.getId();
         adminToken = jwtUtil.generate(adminUserId, admin.getUsername(), "ADMIN");
 
-        Question q = new Question();
-        q.setSlug(SLUG);
-        q.setTitle("Visibility Test");
-        q.setDifficulty(1);
-        q.setContentHtml("<p>content</p>");
-        q.setConvertStatus("ok");
-        questionMapper.insert(q);
-        questionId = q.getId();
+        Question question = new Question();
+        question.setSlug(SLUG);
+        question.setTitle("Visibility Test");
+        question.setDifficulty(1);
+        question.setContentHtml("<p>content</p>");
+        question.setConvertStatus("ok");
+        questionMapper.insert(question);
+        questionId = question.getId();
 
         insertCase(OFFICIAL_INPUT, "3", "official", "official", 1);
         insertCase(HIDDEN_INPUT, "199", "ai", "consensus", 1);
@@ -95,14 +95,14 @@ class JudgeCaseVisibilityTest {
     }
 
     private void insertCase(String input, String expected, String source, String confidence, int enabled) {
-        JudgeCase c = new JudgeCase();
-        c.setQuestionId(questionId);
-        c.setInputText(input);
-        c.setExpectedOutput(expected);
-        c.setSource(source);
-        c.setConfidence(confidence);
-        c.setEnabled(enabled);
-        judgeCaseMapper.insert(c);
+        JudgeCase judgeCase = new JudgeCase();
+        judgeCase.setQuestionId(questionId);
+        judgeCase.setInputText(input);
+        judgeCase.setExpectedOutput(expected);
+        judgeCase.setSource(source);
+        judgeCase.setConfidence(confidence);
+        judgeCase.setEnabled(enabled);
+        judgeCaseMapper.insert(judgeCase);
     }
 
     @Test

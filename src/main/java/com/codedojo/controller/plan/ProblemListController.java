@@ -30,9 +30,9 @@ public class ProblemListController {
     }
 
     @PostMapping
-    public Result<ProblemListVO> create(@Valid @RequestBody ProblemListRequest req,
+    public Result<ProblemListVO> create(@Valid @RequestBody ProblemListRequest request,
                                         @AuthenticationPrincipal LoginUser user) {
-        return Result.ok(problemListService.create(user.getId(), req));
+        return Result.ok(problemListService.create(user.getId(), request));
     }
 
     @GetMapping
@@ -48,9 +48,9 @@ public class ProblemListController {
 
     @PostMapping("/{id}/items")
     public Result<Void> addItem(@PathVariable Long id,
-                                @Valid @RequestBody AddItemRequest req,
+                                @Valid @RequestBody AddItemRequest request,
                                 @AuthenticationPrincipal LoginUser user) {
-        problemListService.addItem(id, user.getId(), req.getQuestionId());
+        problemListService.addItem(id, user.getId(), request.getQuestionId());
         return Result.ok(null);
     }
 

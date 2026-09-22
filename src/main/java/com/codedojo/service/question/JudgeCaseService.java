@@ -35,7 +35,7 @@ public interface JudgeCaseService {
      */
     List<JudgeCaseVO> list(String slug, boolean includeHidden);
 
-    JudgeCaseVO add(String slug, JudgeCaseRequest req);
+    JudgeCaseVO add(String slug, JudgeCaseRequest request);
 
     /** 管理员审核：通过 → enabled=1, confidence=approved。 */
     JudgeCaseVO approve(Long caseId);
@@ -59,7 +59,7 @@ public interface JudgeCaseService {
         return new QueryWrapper<JudgeCase>()
                 .eq("question_id", questionId)
                 .eq("enabled", 1)
-                .and(w -> w.eq("source", SOURCE_OFFICIAL)
+                .and(wrapper -> wrapper.eq("source", SOURCE_OFFICIAL)
                         .or()
                         .in("confidence", List.of("consensus", CONFIDENCE_APPROVED)));
     }

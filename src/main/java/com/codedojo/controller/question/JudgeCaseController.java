@@ -50,8 +50,8 @@ public class JudgeCaseController {
     @RateLimit(limit = 20, windowSeconds = 60)
     @PostMapping("/api/questions/{slug}/judge-cases")
     public Result<JudgeCaseVO> add(@PathVariable String slug,
-                                   @Valid @RequestBody JudgeCaseRequest req) {
-        return Result.ok(judgeCaseService.add(slug, req));
+                                   @Valid @RequestBody JudgeCaseRequest request) {
+        return Result.ok(judgeCaseService.add(slug, request));
     }
 
     /** 管理员审核：通过用例，参与正式判题。 */

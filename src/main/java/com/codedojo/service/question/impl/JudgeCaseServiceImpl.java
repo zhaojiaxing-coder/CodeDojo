@@ -49,58 +49,58 @@ public class JudgeCaseServiceImpl implements JudgeCaseService {
      */
     @Override
     public List<JudgeCaseVO> list(String slug, boolean includeHidden) {
-        Question q = requireQuestion(slug);
-        QueryWrapper<JudgeCase> qw = includeHidden
-                ? new QueryWrapper<JudgeCase>().eq("question_id", q.getId())
-                : JudgeCaseService.publicCases(q.getId());
-        List<JudgeCase> cases = judgeCaseMapper.selectList(qw.orderByAsc("id"));
-        List<JudgeCaseVO> vos = new ArrayList<>();
-        for (JudgeCase c : cases) {
-            vos.add(includeHidden ? toVO(c) : toPublicVO(c));
+        Question question = requireQuestion(slug);
+        QueryWrapper<JudgeCase> queryWrapper = includeHidden
+                ? new QueryWrapper<JudgeCase>().eq("question_id", question.getId())
+                : JudgeCaseService.publicCases(question.getId());
+        List<JudgeCase> cases = judgeCaseMapper.selectList(queryWrapper.orderByAsc("id"));
+        List<JudgeCaseVO> judgeCaseVOs = new ArrayList<>();
+        for (JudgeCase judgeCase : cases) {
+            judgeCaseVOs.add(includeHidden ? toVO(judgeCase) : toPublicVO(judgeCase));
         }
-        return vos;
+        return judgeCaseVOs;
     }
 
     @Override
-    public JudgeCaseVO add(String slug, JudgeCaseRequest req) {
-        Question q = requireQuestion(slug);
-        JudgeCase tc = new JudgeCase();
-        tc.setQuestionId(q.getId());
-        tc.setInputText(req.getInputText());
-        tc.setExpectedOutput(req.getExpectedOutput());
-        tc.setSource(SOURCE_MANUAL);
+    public JudgeCaseVO add(String slug, JudgeCaseRequest request) {
+        Question question = requireQuestion(slug);
+        JudgeCase judgeCase = new JudgeCase();
+        judgeCase.setQuestionId(question.getId());
+        judgeCase.setInputText(request.getInputText());
+        judgeCase.setExpectedOutput(request.getExpectedOutput());
+        judgeCase.setSource(SOURCE_MANUAL);
         // 手动用例默认进入待审核（pending），不参与正式判题；管理员审核通过后才启用。
-        tc.setConfidence(CONFIDENCE_PENDING);
-        tc.setEnabled(0);
-        judgeCaseMapper.insert(tc);
-        return toVO(tc);
+        judgeCase.setConfidence(CONFIDENCE_PENDING);
+        judgeCase.setEnabled(0);
+        judgeCaseMapper.insert(judgeCase);
+        return toVO(judgeCase);
     }
 
     @Override
     public JudgeCaseVO approve(Long caseId) {
-        JudgeCase tc = requireCase(caseId);
-        tc.setConfidence(CONFIDENCE_APPROVED);
-        tc.setEnabled(1);
-        judgeCaseMapper.updateById(tc);
+        JudgeCase judgeCase = requireCase(caseId);
+        judgeCase.setConfidence(CONFIDENCE_APPROVED);
+        judgeCase.setEnabled(1);
+        judgeCaseMapper.updateById(judgeCase);
         // 用例变更会影响题目详情的 examples，必须失效缓存
         questionService.evictAll();
-        return toVO(tc);
+        return toVO(judgeCase);
     }
 
     @Override
     public JudgeCaseVO reject(Long caseId) {
-        JudgeCase tc = requireCase(caseId);
-        tc.setConfidence(CONFIDENCE_REJECTED);
-        tc.setEnabled(0);
-        judgeCaseMapper.updateById(tc);
+        JudgeCase judgeCase = requireCase(caseId);
+        judgeCase.setConfidence(CONFIDENCE_REJECTED);
+        judgeCase.setEnabled(0);
+        judgeCaseMapper.updateById(judgeCase);
         questionService.evictAll();
-        return toVO(tc);
+        return toVO(judgeCase);
     }
 
     @Override
     public ReAuditResult reAudit(String slug, boolean dryRun) {
-        Question q = requireQuestion(slug);
-        AuditPlan plan = reAuditPlanner.plan(q);
+        Question question = requireQuestion(slug);
+        AuditPlan plan = reAuditPlanner.plan(question);
         if (!dryRun) {
             reAuditApplier.apply(plan);
             // 重审会改写用例置信度与 convert_status，缓存的详情与列表都要失效；
@@ -111,62 +111,62 @@ public class JudgeCaseServiceImpl implements JudgeCaseService {
     }
 
     private ReAuditResult toResult(AuditPlan plan, boolean dryRun) {
-        ReAuditResult r = new ReAuditResult();
-        r.setDryRun(dryRun);
-        r.setConvertOk(plan.converted());
-        r.setCurrentConvertStatus(plan.currentConvertStatus());
-        r.setProjectedConvertStatus(plan.projectedConvertStatus());
-        r.setConvertReason(plan.convertReason());
-        r.setAnchoredReferences(plan.anchoredReferences());
-        r.setConsensusCount((int) plan.projectedCount(JudgeCaseService.CONFIDENCE_CONSENSUS));
-        r.setSuspectCount((int) plan.projectedCount(JudgeCaseService.CONFIDENCE_SUSPECT));
-        r.setCasesToDisable(plan.casesToDisable());
-        r.setCasesToEnable(plan.casesToEnable());
-        r.setExpectedOutputRewrites(plan.expectedOutputRewrites());
-        r.setChanges(plan.changes().stream().map(c -> new ReAuditResult.ChangeVO(
-                c.caseId(), c.fromEnabled(), c.toEnabled(), c.fromConfidence(),
-                c.toConfidence(), c.toExpectedOutput(), c.reason())).toList());
-        r.setBlockedReasons(plan.blockedReasons());
-        return r;
+        ReAuditResult reAuditResult = new ReAuditResult();
+        reAuditResult.setDryRun(dryRun);
+        reAuditResult.setConvertOk(plan.converted());
+        reAuditResult.setCurrentConvertStatus(plan.currentConvertStatus());
+        reAuditResult.setProjectedConvertStatus(plan.projectedConvertStatus());
+        reAuditResult.setConvertReason(plan.convertReason());
+        reAuditResult.setAnchoredReferences(plan.anchoredReferences());
+        reAuditResult.setConsensusCount((int) plan.projectedCount(JudgeCaseService.CONFIDENCE_CONSENSUS));
+        reAuditResult.setSuspectCount((int) plan.projectedCount(JudgeCaseService.CONFIDENCE_SUSPECT));
+        reAuditResult.setCasesToDisable(plan.casesToDisable());
+        reAuditResult.setCasesToEnable(plan.casesToEnable());
+        reAuditResult.setExpectedOutputRewrites(plan.expectedOutputRewrites());
+        reAuditResult.setChanges(plan.changes().stream().map(change -> new ReAuditResult.ChangeVO(
+                change.caseId(), change.fromEnabled(), change.toEnabled(), change.fromConfidence(),
+                change.toConfidence(), change.toExpectedOutput(), change.reason())).toList());
+        reAuditResult.setBlockedReasons(plan.blockedReasons());
+        return reAuditResult;
     }
 
     private JudgeCase requireCase(Long caseId) {
         if (caseId == null) {
             throw new BizException(ErrorCode.JUDGE_CASE_NOT_FOUND, "用例不存在");
         }
-        JudgeCase tc = judgeCaseMapper.selectById(caseId);
-        if (tc == null) {
+        JudgeCase judgeCase = judgeCaseMapper.selectById(caseId);
+        if (judgeCase == null) {
             throw new BizException(ErrorCode.JUDGE_CASE_NOT_FOUND, "用例不存在");
         }
-        return tc;
+        return judgeCase;
     }
 
     private Question requireQuestion(String slug) {
-        Question q = questionMapper.selectOne(new QueryWrapper<Question>().eq("slug", slug));
-        if (q == null) {
+        Question question = questionMapper.selectOne(new QueryWrapper<Question>().eq("slug", slug));
+        if (question == null) {
             throw new BizException(ErrorCode.QUESTION_NOT_FOUND, "题目不存在");
         }
-        return q;
+        return question;
     }
 
-    private JudgeCaseVO toVO(JudgeCase tc) {
-        JudgeCaseVO vo = new JudgeCaseVO();
-        vo.setId(tc.getId());
-        vo.setInputText(tc.getInputText());
-        vo.setExpectedOutput(tc.getExpectedOutput());
-        vo.setSource(tc.getSource());
-        vo.setConfidence(tc.getConfidence());
-        vo.setEnabled(tc.getEnabled());
-        return vo;
+    private JudgeCaseVO toVO(JudgeCase judgeCase) {
+        JudgeCaseVO judgeCaseVO = new JudgeCaseVO();
+        judgeCaseVO.setId(judgeCase.getId());
+        judgeCaseVO.setInputText(judgeCase.getInputText());
+        judgeCaseVO.setExpectedOutput(judgeCase.getExpectedOutput());
+        judgeCaseVO.setSource(judgeCase.getSource());
+        judgeCaseVO.setConfidence(judgeCase.getConfidence());
+        judgeCaseVO.setEnabled(judgeCase.getEnabled());
+        return judgeCaseVO;
     }
 
     /** 公开视图：不带 confidence/enabled 等内部审核字段。 */
-    private JudgeCaseVO toPublicVO(JudgeCase tc) {
-        JudgeCaseVO vo = new JudgeCaseVO();
-        vo.setId(tc.getId());
-        vo.setInputText(tc.getInputText());
-        vo.setExpectedOutput(tc.getExpectedOutput());
-        vo.setSource(tc.getSource());
-        return vo;
+    private JudgeCaseVO toPublicVO(JudgeCase judgeCase) {
+        JudgeCaseVO judgeCaseVO = new JudgeCaseVO();
+        judgeCaseVO.setId(judgeCase.getId());
+        judgeCaseVO.setInputText(judgeCase.getInputText());
+        judgeCaseVO.setExpectedOutput(judgeCase.getExpectedOutput());
+        judgeCaseVO.setSource(judgeCase.getSource());
+        return judgeCaseVO;
     }
 }

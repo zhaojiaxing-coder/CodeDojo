@@ -34,8 +34,11 @@ export default function AddToListButton({
 
   useEffect(() => {
     function onDocClick(e: MouseEvent) {
-      const t = e.target as Node;
-      if (triggerRef.current?.contains(t) || menuRef.current?.contains(t)) {
+      const target = e.target as Node;
+      if (
+        triggerRef.current?.contains(target) ||
+        menuRef.current?.contains(target)
+      ) {
         return;
       }
       setOpen(false);
@@ -47,11 +50,11 @@ export default function AddToListButton({
   function toggle() {
     setOpen((prev) => {
       if (!prev && triggerRef.current) {
-        const r = triggerRef.current.getBoundingClientRect();
+        const rect = triggerRef.current.getBoundingClientRect();
         setMenuStyle({
           position: 'fixed',
-          top: r.bottom + 6,
-          left: r.right,
+          top: rect.bottom + 6,
+          left: rect.right,
           transform: 'translateX(-100%)',
         });
       }

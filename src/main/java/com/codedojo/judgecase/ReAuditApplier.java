@@ -31,10 +31,10 @@ public class ReAuditApplier {
     @Transactional
     public void apply(AuditPlan plan) {
         if (plan.convertStatusChanges()) {
-            Question q = new Question();
-            q.setId(plan.questionId());
-            q.setConvertStatus(plan.projectedConvertStatus());
-            questionMapper.updateById(q);
+            Question question = new Question();
+            question.setId(plan.questionId());
+            question.setConvertStatus(plan.projectedConvertStatus());
+            questionMapper.updateById(question);
         }
         for (AuditPlan.CaseProjection projection : plan.changes()) {
             LambdaUpdateWrapper<JudgeCase> update = new LambdaUpdateWrapper<JudgeCase>()

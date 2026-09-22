@@ -3,8 +3,8 @@
 /** `2026-09-10T13:36:50` → `2026-09-10 13:36`；无法解析时原样返回 */
 export function formatDateTime(value: string | null | undefined): string {
   if (!value) return '—';
-  const m = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})/.exec(value);
-  return m ? `${m[1]} ${m[2]}` : value;
+  const match = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})/.exec(value);
+  return match ? `${match[1]} ${match[2]}` : value;
 }
 
 /** 耗时；后端没给（null）时不要显示成 "null ms" */

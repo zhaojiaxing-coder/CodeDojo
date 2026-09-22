@@ -93,10 +93,10 @@ class SubmissionServiceTest {
         submissionId = submissionService.submit("submit-slug", AC_CODE, userId, "Java");
         assertThat(submissionId).isNotNull();
 
-        SubmissionVO vo = pollUntilDone(submissionId, userId, 60_000);
-        assertThat(vo.getStatus()).isEqualTo("done");
-        assertThat(vo.getVerdict()).isEqualTo("AC");
-        assertThat(vo.getResults()).hasSize(1);
+        SubmissionVO submissionVO = pollUntilDone(submissionId, userId, 60_000);
+        assertThat(submissionVO.getStatus()).isEqualTo("done");
+        assertThat(submissionVO.getVerdict()).isEqualTo("AC");
+        assertThat(submissionVO.getResults()).hasSize(1);
 
         QuestionStatus status = questionStatusMapper.selectOne(new QueryWrapper<QuestionStatus>()
                 .eq("user_id", userId).eq("question_id", questionId));
@@ -104,12 +104,12 @@ class SubmissionServiceTest {
         assertThat(status.getStatus()).isEqualTo("solved");
     }
 
-    private SubmissionVO pollUntilDone(Long id, Long uid, long timeoutMs) throws InterruptedException {
+    private SubmissionVO pollUntilDone(Long id, Long userId, long timeoutMs) throws InterruptedException {
         long deadline = System.currentTimeMillis() + timeoutMs;
         while (System.currentTimeMillis() < deadline) {
-            SubmissionVO vo = submissionService.getSubmission(id, uid);
-            if ("done".equals(vo.getStatus())) {
-                return vo;
+            SubmissionVO submissionVO = submissionService.getSubmission(id, userId);
+            if ("done".equals(submissionVO.getStatus())) {
+                return submissionVO;
             }
             Thread.sleep(100);
         }
@@ -118,32 +118,32 @@ class SubmissionServiceTest {
     }
 
     private Long newQuestion(String slug) {
-        Question q = new Question();
-        q.setSlug(slug);
-        q.setTitle(slug);
-        q.setDifficulty(1);
-        q.setFrequency(0);
-        q.setConvertStatus("ok");
-        questionMapper.insert(q);
-        return q.getId();
+        Question question = new Question();
+        question.setSlug(slug);
+        question.setTitle(slug);
+        question.setDifficulty(1);
+        question.setFrequency(0);
+        question.setConvertStatus("ok");
+        questionMapper.insert(question);
+        return question.getId();
     }
 
     private void insertJudgeCase(Long questionId, String input, String expected) {
-        JudgeCase tc = new JudgeCase();
-        tc.setQuestionId(questionId);
-        tc.setInputText(input);
-        tc.setExpectedOutput(expected);
-        tc.setSource("official");
-        tc.setConfidence("official");
-        tc.setEnabled(1);
-        judgeCaseMapper.insert(tc);
+        JudgeCase judgeCase = new JudgeCase();
+        judgeCase.setQuestionId(questionId);
+        judgeCase.setInputText(input);
+        judgeCase.setExpectedOutput(expected);
+        judgeCase.setSource("official");
+        judgeCase.setConfidence("official");
+        judgeCase.setEnabled(1);
+        judgeCaseMapper.insert(judgeCase);
     }
 
     private Long newUser() {
-        AppUser u = new AppUser();
-        u.setUsername("judge_user_" + System.nanoTime());
-        u.setPasswordHash("x");
-        appUserMapper.insert(u);
-        return u.getId();
+        AppUser user = new AppUser();
+        user.setUsername("judge_user_" + System.nanoTime());
+        user.setPasswordHash("x");
+        appUserMapper.insert(user);
+        return user.getId();
     }
 }

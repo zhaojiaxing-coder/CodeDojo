@@ -149,5 +149,12 @@ mysql -uroot -e "RENAME TABLE codedojo.x TO codedojo_new.x, ...; "   # 逐表换
   `feat / fix / docs / style / refactor / perf / test / build / ci / chore / revert`
   （由 `~/.git-hooks/commit-msg` 强制，`--no-verify` 可绕过）
 - 注释写「为什么」，不写「是什么」。这个仓库的注释密度是刻意维持的，别顺手精简掉
+- **标识符不用非惯例缩写**：`queryWrapper` 而不是 `qw`，`request` 而不是 `req`，
+  `judgeCase` 而不是 `tc`，`submissionVO` 而不是 `vo`。豁免名单（这些缩写是圈内共识读法，
+  展开反而变噪音）：循环下标 `i`/`j`、异常变量 `e`、lambda 形参 `k`/`v`、`prev`/`next`、
+  `id`/`url`/`key`/`log`、`SecurityConfig` 里的 `http`。
+  边界：**类名不动**（`*VO`/`*DTO`/`*Request` 后缀是 Java 惯例，且改名会连带前端契约），
+  **字符串里的示例程序不动**（`JavaLanguage#template`、测试夹具里的 `Scanner sc` 那类是给用户看的起步代码，
+  不是我们的变量）。Java 侧暂无 checkstyle，靠 review 与这条约定兜。
 - 用例可信模型：官方 + AI 共识 + 管理员审核三类才参与判题；AI 生成走
   「暴力解与优化解输出一致才入库」——**宁可少，不能多**

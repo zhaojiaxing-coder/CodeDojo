@@ -15,48 +15,48 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 class ProcessExecutorTest {
     @TempDir
-    Path dir;
+    Path workDir;
     private final ProcessExecutor executor = new ProcessExecutor();
 
     @Test
     void capturesStdoutAndStderr() {
-        ExecutionResult r = executor.execute(new ExecutionRequest(
-                dir.toString(),
+        ExecutionResult result = executor.execute(new ExecutionRequest(
+                workDir.toString(),
                 new String[]{"sh", "-c", "echo out; echo err >&2"},
                 "", 5000, 1024 * 1024));
-        assertThat(r.getExitCode()).isZero();
-        assertThat(r.getStdout()).startsWith("out");
-        assertThat(r.getStderr()).startsWith("err");
+        assertThat(result.getExitCode()).isZero();
+        assertThat(result.getStdout()).startsWith("out");
+        assertThat(result.getStderr()).startsWith("err");
     }
 
     @Test
     void killsOnTimeout() {
         long t0 = System.currentTimeMillis();
-        ExecutionResult r = executor.execute(new ExecutionRequest(
-                dir.toString(),
+        ExecutionResult result = executor.execute(new ExecutionRequest(
+                workDir.toString(),
                 new String[]{"sh", "-c", "sleep 10"},
                 "", 300, 1024 * 1024));
-        assertThat(r.isTimedOut()).isTrue();
+        assertThat(result.isTimedOut()).isTrue();
         assertThat(System.currentTimeMillis() - t0).isLessThan(3000);
     }
 
     @Test
     void feedsStdin() {
-        ExecutionResult r = executor.execute(new ExecutionRequest(
-                dir.toString(),
+        ExecutionResult result = executor.execute(new ExecutionRequest(
+                workDir.toString(),
                 new String[]{"sh", "-c", "read x; echo got:$x"},
                 "hi", 5000, 1024 * 1024));
-        assertThat(r.getStdout()).contains("got:hi");
+        assertThat(result.getStdout()).contains("got:hi");
     }
 
     @Test
     void reportsProcessStartFailureSeparatelyFromUserRuntimeError() {
-        ExecutionResult r = executor.execute(new ExecutionRequest(
-                dir.toString(), new String[]{"command-that-does-not-exist"}, "", 5000, 1024));
+        ExecutionResult result = executor.execute(new ExecutionRequest(
+                workDir.toString(), new String[]{"command-that-does-not-exist"}, "", 5000, 1024));
 
-        assertThat(r.isInfrastructureFailure()).isTrue();
-        assertThat(r.getFailureReason()).isEqualTo(ExecutionFailureReason.PROCESS_START_FAILED);
-        assertThat(r.getExitCode()).isEqualTo(-1);
+        assertThat(result.isInfrastructureFailure()).isTrue();
+        assertThat(result.getFailureReason()).isEqualTo(ExecutionFailureReason.PROCESS_START_FAILED);
+        assertThat(result.getExitCode()).isEqualTo(-1);
     }
 
     /**
@@ -67,16 +67,16 @@ class ProcessExecutorTest {
      */
     @Test
     void childProcessInheritsNoHostEnvironmentButKeepsPathAndSandboxHome() {
-        ExecutionResult r = executor.execute(new ExecutionRequest(
-                dir.toString(),
+        ExecutionResult result = executor.execute(new ExecutionRequest(
+                workDir.toString(),
                 new String[]{"sh", "-c", "printf 'HOME=[%s]\\nUSER=[%s]\\nLOGNAME=[%s]\\n"
                         + "JAVA_HOME=[%s]\\nGOCACHE=[%s]\\nDBPW=[%s]\\nJWT=[%s]\\nPATHLEN=%d\\n' "
                         + "\"$HOME\" \"$USER\" \"$LOGNAME\" \"$JAVA_HOME\" \"$GOCACHE\" "
                         + "\"$CODEDOJO_DB_PASSWORD\" \"$JWT_SECRET\" \"${#PATH}\""},
                 "", 5000, 1024 * 1024));
 
-        assertThat(r.getExitCode()).isZero();
-        assertThat(r.getStdout())
+        assertThat(result.getExitCode()).isZero();
+        assertThat(result.getStdout())
                 .as("用户代码不应看到宿主环境与任何凭据")
                 .contains("USER=[]")
                 .contains("LOGNAME=[]")
@@ -84,11 +84,11 @@ class ProcessExecutorTest {
                 .contains("GOCACHE=[]")
                 .contains("DBPW=[]")
                 .contains("JWT=[]");
-        assertThat(r.getStdout())
+        assertThat(result.getStdout())
                 .as("HOME 必须指向本次判题目录，不能是宿主家目录")
-                .contains("HOME=[" + dir + "]")
+                .contains("HOME=[" + workDir + "]")
                 .doesNotContain(System.getProperty("user.home"));
-        assertThat(r.getStdout())
+        assertThat(result.getStdout())
                 .as("PATH 必须留着，否则所有语言都找不到解释器/编译器")
                 .doesNotContain("PATHLEN=0");
     }
@@ -100,16 +100,16 @@ class ProcessExecutorTest {
      */
     @Test
     void normalExitIsNotBrokenByBackgroundProcessHoldingThePipe() {
-        ExecutionResult r = executor.execute(new ExecutionRequest(
-                dir.toString(),
+        ExecutionResult result = executor.execute(new ExecutionRequest(
+                workDir.toString(),
                 new String[]{"sh", "-c", "sleep 8 & echo done"},
                 "", 5000, 1024 * 1024));
 
-        assertThat(r.isInfrastructureFailure())
-                .as("后台进程占住管道不能被当成基础设施故障：%s", r.getStderr())
+        assertThat(result.isInfrastructureFailure())
+                .as("后台进程占住管道不能被当成基础设施故障：%s", result.getStderr())
                 .isFalse();
-        assertThat(r.getExitCode()).isZero();
-        assertThat(r.getStdout().trim()).isEqualTo("done");
+        assertThat(result.getExitCode()).isZero();
+        assertThat(result.getStdout().trim()).isEqualTo("done");
     }
 
     /**
@@ -120,18 +120,18 @@ class ProcessExecutorTest {
     @Test
     void compilesAndRunsGoWithSandboxEnvironmentOnly() throws Exception {
         assumeTrue(goAvailable(), "本机没有 go 工具链，跳过");
-        java.nio.file.Files.writeString(dir.resolve("main.go"),
+        java.nio.file.Files.writeString(workDir.resolve("main.go"),
                 "package main\nimport \"fmt\"\nfunc main(){fmt.Println(\"hi\")}\n");
 
         ExecutionResult build = executor.execute(new ExecutionRequest(
-                dir.toString(), new String[]{"go", "build", "-o", "main", "main.go"},
+                workDir.toString(), new String[]{"go", "build", "-o", "main", "main.go"},
                 "", 120000, 1024 * 1024));
         assertThat(build.getExitCode())
                 .as("沙箱环境必须能编译 Go，否则 Go 用户全部变成编译失败：%s", build.getStderr())
                 .isZero();
 
         ExecutionResult run = executor.execute(new ExecutionRequest(
-                dir.toString(), new String[]{"./main"}, "", 10000, 1024 * 1024));
+                workDir.toString(), new String[]{"./main"}, "", 10000, 1024 * 1024));
         assertThat(run.getStdout().trim()).isEqualTo("hi");
     }
 
@@ -142,12 +142,12 @@ class ProcessExecutorTest {
      */
     @Test
     void childInheritsCpuAndFileSizeLimits() {
-        ExecutionResult r = executor.execute(new ExecutionRequest(
-                dir.toString(), new String[]{"/bin/sh", "-c", "ulimit -t; ulimit -f"},
+        ExecutionResult result = executor.execute(new ExecutionRequest(
+                workDir.toString(), new String[]{"/bin/sh", "-c", "ulimit -t; ulimit -f"},
                 "", 5000, 1024 * 1024));
 
-        assertThat(r.getExitCode()).as(r.getStderr()).isZero();
-        String[] limits = r.getStdout().trim().split("\\s+");
+        assertThat(result.getExitCode()).as(result.getStderr()).isZero();
+        String[] limits = result.getStdout().trim().split("\\s+");
         assertThat(limits[0]).as("CPU 秒 = ceil(5000/1000)+5").isEqualTo("10");
         assertThat(limits[1]).as("文件块 = MAX_FILE_BYTES/1024")
                 .isEqualTo(String.valueOf(ProcessExecutor.MAX_FILE_BYTES / 1024));
@@ -160,13 +160,13 @@ class ProcessExecutorTest {
     @Test
     void fileSizeLimitStopsAProgramFromFillingTheDisk() {
         long attempt = ProcessExecutor.MAX_FILE_BYTES * 2;
-        ExecutionResult r = executor.execute(new ExecutionRequest(
-                dir.toString(),
+        ExecutionResult result = executor.execute(new ExecutionRequest(
+                workDir.toString(),
                 new String[]{"/bin/sh", "-c", "head -c " + attempt + " /dev/zero > big"},
                 "", 20000, 1024 * 1024));
 
-        assertThat(r.getExitCode()).as("超限即被杀（非 0 退出）").isNotZero();
-        java.io.File written = new java.io.File(dir.toFile(), "big");
+        assertThat(result.getExitCode()).as("超限即被杀（非 0 退出）").isNotZero();
+        java.io.File written = new java.io.File(workDir.toFile(), "big");
         assertThat(written).exists();
         assertThat(written.length())
                 .as("尝试写 %d 字节，实际必须被截在更小处", attempt)
@@ -191,13 +191,13 @@ class ProcessExecutorTest {
     @Test
     void truncatesSingleHugeLineWithoutNewline() {
         long max = 1024 * 1024;
-        ExecutionResult r = executor.execute(new ExecutionRequest(
-                dir.toString(),
+        ExecutionResult result = executor.execute(new ExecutionRequest(
+                workDir.toString(),
                 new String[]{"sh", "-c", "head -c 4000000 /dev/zero | tr '\\0' 'a'"},
                 "", 10000, max));
 
-        assertThat(r.isOutputTruncated()).isTrue();
-        assertThat(r.getStdout().length()).isGreaterThan((int) max - 4);
-        assertThat(r.getStdout().length()).isLessThanOrEqualTo((int) max);
+        assertThat(result.isOutputTruncated()).isTrue();
+        assertThat(result.getStdout().length()).isGreaterThan((int) max - 4);
+        assertThat(result.getStdout().length()).isLessThanOrEqualTo((int) max);
     }
 }

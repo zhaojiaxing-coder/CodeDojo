@@ -130,12 +130,12 @@ class SubmitEndToEndTest {
     @Test
     @DisplayName("全部用例通过：verdict=AC、逐用例明细与用例一一对应、题目状态变 solved")
     void acceptedSubmissionRecordsEveryCaseInOrder() throws Exception {
-        Question q = newQuestion();
-        insertCase(q.getId(), "1 2", "3");
-        insertCase(q.getId(), "5 7", "12");
+        Question question = newQuestion();
+        insertCase(question.getId(), "1 2", "3");
+        insertCase(question.getId(), "5 7", "12");
         String token = userToken();
 
-        Long id = submit(q.getSlug(), SUM_AC, token);
+        Long id = submit(question.getSlug(), SUM_AC, token);
         JsonNode detail = pollUntilDone(id, token);
 
         assertThat(detail.get("status").asText()).isEqualTo("done");
@@ -151,19 +151,19 @@ class SubmitEndToEndTest {
         assertThat(results.get(1).get("input").asText()).isEqualTo("5 7");
         assertThat(results.get(1).get("expected").asText()).isEqualTo("12");
 
-        assertThat(questionStatusOf(q.getId())).isEqualTo("solved");
+        assertThat(questionStatusOf(question.getId())).isEqualTo("solved");
     }
 
     @Test
     @DisplayName("中途失败：verdict=WA、只记录执行过的用例、题目状态变 tried")
     void wrongAnswerStopsAtFirstFailureAndRecordsTheRightCase() throws Exception {
-        Question q = newQuestion();
-        insertCase(q.getId(), "1 2", "3");
-        insertCase(q.getId(), "5 7", "12");
-        insertCase(q.getId(), "9 9", "18");
+        Question question = newQuestion();
+        insertCase(question.getId(), "1 2", "3");
+        insertCase(question.getId(), "5 7", "12");
+        insertCase(question.getId(), "9 9", "18");
         String token = userToken();
 
-        Long id = submit(q.getSlug(), SUM_FIRST_CASE_ONLY, token);
+        Long id = submit(question.getSlug(), SUM_FIRST_CASE_ONLY, token);
         JsonNode detail = pollUntilDone(id, token);
 
         assertThat(detail.get("verdict").asText()).isEqualTo("WA");
@@ -184,24 +184,24 @@ class SubmitEndToEndTest {
         assertThat(detail.get("passedCount").asInt())
                 .isEqualTo(storedPassedCount(id));
 
-        assertThat(questionStatusOf(q.getId())).isEqualTo("tried");
+        assertThat(questionStatusOf(question.getId())).isEqualTo("tried");
     }
 
     @Test
     @DisplayName("solved 不回退：拿到 AC 之后再次提交失败，状态仍是 solved，只推进最近一次提交")
     void solvedDoesNotRegressWhenALaterSubmissionFails() throws Exception {
-        Question q = newQuestion();
-        insertCase(q.getId(), "5 7", "12");
+        Question question = newQuestion();
+        insertCase(question.getId(), "5 7", "12");
         String token = userToken();
 
-        Long first = submit(q.getSlug(), SUM_AC, token);
+        Long first = submit(question.getSlug(), SUM_AC, token);
         assertThat(pollUntilDone(first, token).get("verdict").asText()).isEqualTo("AC");
-        assertThat(questionStatusOf(q.getId())).isEqualTo("solved");
+        assertThat(questionStatusOf(question.getId())).isEqualTo("solved");
 
-        Long second = submit(q.getSlug(), SUM_FIRST_CASE_ONLY, token);
+        Long second = submit(question.getSlug(), SUM_FIRST_CASE_ONLY, token);
         assertThat(pollUntilDone(second, token).get("verdict").asText()).isEqualTo("WA");
 
-        QuestionStatus after = questionStatusRow(q.getId());
+        QuestionStatus after = questionStatusRow(question.getId());
         assertThat(after.getStatus())
                 .as("solved 一旦达成不回退（这条规则现在写在 UPDATE 的 SQL 条件里，"
                         + "不再依赖「先读一遍再决定」的旧值）")
@@ -214,18 +214,18 @@ class SubmitEndToEndTest {
     @Test
     @DisplayName("平台侧原因（无可信用例）不落成用户结果：failureReason 独立记录且题目状态不被改成 tried")
     void platformSideFailureDoesNotTouchQuestionStatus() {
-        Question q = newQuestion();
-        Submission s = new Submission();
-        s.setUserId(newUser());
-        s.setQuestionId(q.getId());
-        s.setCode(SUM_AC);
-        s.setLanguage("Java");
-        s.setStatus(JudgeConstants.STATUS_QUEUED);
-        submissionMapper.insert(s);
+        Question question = newQuestion();
+        Submission submission = new Submission();
+        submission.setUserId(newUser());
+        submission.setQuestionId(question.getId());
+        submission.setCode(SUM_AC);
+        submission.setLanguage("Java");
+        submission.setStatus(JudgeConstants.STATUS_QUEUED);
+        submissionMapper.insert(submission);
 
-        judgeTaskProcessor.process(s.getId());
+        judgeTaskProcessor.process(submission.getId());
 
-        Submission after = submissionMapper.selectById(s.getId());
+        Submission after = submissionMapper.selectById(submission.getId());
         assertThat(after.getStatus()).isEqualTo(JudgeConstants.STATUS_DONE);
         assertThat(after.getVerdict())
                 .as("平台侧失败时 verdict 必须为空：verdict 只装用户代码的结果")
@@ -233,7 +233,7 @@ class SubmitEndToEndTest {
         assertThat(after.getFailureReason())
                 .as("平台侧原因走独立列")
                 .isEqualTo("NO_TEST_CASE");
-        assertThat(questionStatusOf(q.getId()))
+        assertThat(questionStatusOf(question.getId()))
                 .as("没有跑过用户代码，就不该产生「尝试过」的记录")
                 .isNull();
     }
@@ -241,59 +241,59 @@ class SubmitEndToEndTest {
     @Test
     @DisplayName("重复派发只判一次：第二次 process 不会重复写明细")
     void duplicateDispatchIsIdempotent() {
-        Question q = newQuestion();
-        insertCase(q.getId(), "1 2", "3");
-        Submission s = new Submission();
-        s.setUserId(newUser());
-        s.setQuestionId(q.getId());
-        s.setCode(SUM_AC);
-        s.setLanguage("Java");
-        s.setStatus(JudgeConstants.STATUS_QUEUED);
-        submissionMapper.insert(s);
+        Question question = newQuestion();
+        insertCase(question.getId(), "1 2", "3");
+        Submission submission = new Submission();
+        submission.setUserId(newUser());
+        submission.setQuestionId(question.getId());
+        submission.setCode(SUM_AC);
+        submission.setLanguage("Java");
+        submission.setStatus(JudgeConstants.STATUS_QUEUED);
+        submissionMapper.insert(submission);
 
-        judgeTaskProcessor.process(s.getId());
-        judgeTaskProcessor.process(s.getId());
+        judgeTaskProcessor.process(submission.getId());
+        judgeTaskProcessor.process(submission.getId());
 
         List<SubmissionResult> results = submissionResultMapper.selectList(
-                new QueryWrapper<SubmissionResult>().eq("submission_id", s.getId()));
+                new QueryWrapper<SubmissionResult>().eq("submission_id", submission.getId()));
         assertThat(results).hasSize(1);
-        assertThat(submissionMapper.selectById(s.getId()).getVerdict()).isEqualTo("AC");
+        assertThat(submissionMapper.selectById(submission.getId()).getVerdict()).isEqualTo("AC");
     }
 
     // ------------------------------------------------------------------ 工具
 
     private Question newQuestion() {
-        Question q = new Question();
-        q.setSlug("e2e-" + UUID.randomUUID());
-        q.setTitle("端到端判题测试");
-        q.setDifficulty(1);
-        q.setFrequency(0);
-        q.setConvertStatus("ok");
-        q.setMainTemplate(SUM_AC);
-        questionMapper.insert(q);
-        questionId = q.getId();
-        return q;
+        Question question = new Question();
+        question.setSlug("e2e-" + UUID.randomUUID());
+        question.setTitle("端到端判题测试");
+        question.setDifficulty(1);
+        question.setFrequency(0);
+        question.setConvertStatus("ok");
+        question.setMainTemplate(SUM_AC);
+        questionMapper.insert(question);
+        questionId = question.getId();
+        return question;
     }
 
-    private void insertCase(Long qid, String input, String expected) {
-        JudgeCase c = new JudgeCase();
-        c.setQuestionId(qid);
-        c.setInputText(input);
-        c.setExpectedOutput(expected);
-        c.setSource("official");
-        c.setConfidence("official");
-        c.setEnabled(1);
-        judgeCaseMapper.insert(c);
+    private void insertCase(Long questionId, String input, String expected) {
+        JudgeCase judgeCase = new JudgeCase();
+        judgeCase.setQuestionId(questionId);
+        judgeCase.setInputText(input);
+        judgeCase.setExpectedOutput(expected);
+        judgeCase.setSource("official");
+        judgeCase.setConfidence("official");
+        judgeCase.setEnabled(1);
+        judgeCaseMapper.insert(judgeCase);
     }
 
     private Long newUser() {
-        AppUser u = new AppUser();
-        u.setUsername("e2e_" + UUID.randomUUID());
-        u.setPasswordHash("x");
-        u.setRole("USER");
-        appUserMapper.insert(u);
-        userId = u.getId();
-        return u.getId();
+        AppUser user = new AppUser();
+        user.setUsername("e2e_" + UUID.randomUUID());
+        user.setPasswordHash("x");
+        user.setRole("USER");
+        appUserMapper.insert(user);
+        userId = user.getId();
+        return user.getId();
     }
 
     private String userToken() {
@@ -302,13 +302,13 @@ class SubmitEndToEndTest {
     }
 
     private Long submit(String slug, String code, String token) throws Exception {
-        MvcResult res = mockMvc.perform(post("/api/questions/" + slug + "/submit")
+        MvcResult mvcResult = mockMvc.perform(post("/api/questions/" + slug + "/submit")
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of("code", code, "language", "Java"))))
                 .andExpect(status().isOk())
                 .andReturn();
-        JsonNode body = objectMapper.readTree(res.getResponse().getContentAsString());
+        JsonNode body = objectMapper.readTree(mvcResult.getResponse().getContentAsString());
         return body.get("data").asLong();
     }
 
@@ -316,11 +316,11 @@ class SubmitEndToEndTest {
         long deadline = System.currentTimeMillis() + 60_000;
         List<String> seen = new ArrayList<>();
         while (System.currentTimeMillis() < deadline) {
-            MvcResult res = mockMvc.perform(get("/api/submissions/" + submissionId)
+            MvcResult mvcResult = mockMvc.perform(get("/api/submissions/" + submissionId)
                             .header("Authorization", "Bearer " + token))
                     .andExpect(status().isOk())
                     .andReturn();
-            JsonNode body = objectMapper.readTree(res.getResponse().getContentAsString());
+            JsonNode body = objectMapper.readTree(mvcResult.getResponse().getContentAsString());
             JsonNode data = body.get("data");
             String state = data.get("status").asText() + "/" + data.get("verdict");
             if (seen.isEmpty() || !seen.get(seen.size() - 1).equals(state)) {
@@ -343,13 +343,13 @@ class SubmitEndToEndTest {
         return submissionMapper.selectById(submissionId).getPassedCount();
     }
 
-    private String questionStatusOf(Long qid) {
-        QuestionStatus st = questionStatusRow(qid);
-        return st == null ? null : st.getStatus();
+    private String questionStatusOf(Long questionId) {
+        QuestionStatus questionStatus = questionStatusRow(questionId);
+        return questionStatus == null ? null : questionStatus.getStatus();
     }
 
-    private QuestionStatus questionStatusRow(Long qid) {
+    private QuestionStatus questionStatusRow(Long questionId) {
         return questionStatusMapper.selectOne(new QueryWrapper<QuestionStatus>()
-                .eq("user_id", userId).eq("question_id", qid));
+                .eq("user_id", userId).eq("question_id", questionId));
     }
 }
