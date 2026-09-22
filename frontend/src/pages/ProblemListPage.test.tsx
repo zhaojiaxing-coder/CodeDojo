@@ -259,7 +259,7 @@ describe('ProblemListPage', () => {
     const user = userEvent.setup();
 
     renderPage(
-      '/?difficulty=2&tag=哈希表&search=abc&status=todo&sort=frontendId',
+      '/?difficulty=2&tag=哈希表&search=abc&status=todo&sort=difficulty&order=asc',
     );
 
     await screen.findByText(/无重复字符的最长子串/);
@@ -268,7 +268,8 @@ describe('ProblemListPage', () => {
       tag: '哈希表',
       search: 'abc',
       status: 'todo',
-      sort: 'frontendId',
+      sort: 'difficulty',
+      order: 'asc',
     });
 
     await user.click(screen.getByRole('button', { name: /下一页/ }));
@@ -278,7 +279,8 @@ describe('ProblemListPage', () => {
       tag: '哈希表',
       search: 'abc',
       status: 'todo',
-      sort: 'frontendId',
+      sort: 'difficulty',
+      order: 'asc',
       page: '2',
     });
 
@@ -290,6 +292,183 @@ describe('ProblemListPage', () => {
     expect(secondUrl.searchParams.get('tag')).toBe('哈希表');
     expect(secondUrl.searchParams.get('search')).toBe('abc');
     expect(secondUrl.searchParams.get('status')).toBe('todo');
-    expect(secondUrl.searchParams.get('sort')).toBe('frontendId');
+    expect(secondUrl.searchParams.get('sort')).toBe('difficulty');
+    // 翻页必须把方向一起带上：丢了它第 2 页会静默变回降序
+    expect(secondUrl.searchParams.get('order')).toBe('asc');
+  });
+
+  it('点「难度」列头：请求带 sort=difficulty&order=asc，列头 aria-sort 与箭头跟着变', async () => {
+    const requestedUrls: string[] = [];
+    server.use(
+      http.get('*/api/questions', ({ request }) => {
+        requestedUrls.push(request.url);
+        return HttpResponse.json(questionsListFixture);
+      }),
+      http.get('*/api/tags', () => HttpResponse.json(tagsFixture)),
+    );
+    const user = userEvent.setup();
+
+    renderPage();
+    await screen.findByText(/无重复字符的最长子串/);
+
+    // 默认是频次降序，难度列头没在排序态
+    expect(screen.getByRole('columnheader', { name: '难度' })).toHaveAttribute(
+      'aria-sort',
+      'none',
+    );
+
+    await user.click(screen.getByRole('button', { name: '难度' }));
+
+    await waitFor(() =>
+      expect(currentLocation().params).toEqual({
+        sort: 'difficulty',
+        order: 'asc',
+      }),
+    );
+    const headerCell = screen.getByRole('columnheader', { name: '难度' });
+    expect(headerCell).toHaveAttribute('aria-sort', 'ascending');
+    // 箭头是装饰（aria-hidden），所以列头的可访问名仍然只是「难度」
+    expect(within(headerCell).getByText('▲')).toHaveAttribute(
+      'aria-hidden',
+      'true',
+    );
+    expect(screen.getByText(/按难度排序，由易到难/)).toBeInTheDocument();
+
+    const url = new URL(requestedUrls[requestedUrls.length - 1]);
+    expect(url.searchParams.get('sort')).toBe('difficulty');
+    expect(url.searchParams.get('order')).toBe('asc');
+  });
+
+  it('再点一次「难度」：方向翻转，副标题与列头一起翻', async () => {
+    mockListAndTags();
+    const user = userEvent.setup();
+
+    renderPage('/?sort=difficulty&order=asc');
+    await screen.findByText(/无重复字符的最长子串/);
+    expect(screen.getByText(/由易到难/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: '难度' }));
+
+    await waitFor(() =>
+      expect(currentLocation().params).toEqual({
+        sort: 'difficulty',
+        order: 'desc',
+      }),
+    );
+    expect(screen.getByRole('columnheader', { name: '难度' })).toHaveAttribute(
+      'aria-sort',
+      'descending',
+    );
+    expect(screen.getByText(/难到易/)).toBeInTheDocument();
+  });
+
+  it('换一列排序：用该列的默认方向，上一列的 aria-sort 回到 none', async () => {
+    mockListAndTags();
+    const user = userEvent.setup();
+
+    renderPage('/?sort=difficulty&order=desc');
+    await screen.findByText(/无重复字符的最长子串/);
+
+    await user.click(screen.getByRole('button', { name: '频次' }));
+
+    await waitFor(() =>
+      expect(currentLocation().params).toEqual({
+        sort: 'frequency',
+        order: 'desc',
+      }),
+    );
+    expect(screen.getByRole('columnheader', { name: '频次' })).toHaveAttribute(
+      'aria-sort',
+      'descending',
+    );
+    expect(screen.getByRole('columnheader', { name: '难度' })).toHaveAttribute(
+      'aria-sort',
+      'none',
+    );
+    expect(screen.getByText(/按面试频次排序，先刷高频/)).toBeInTheDocument();
+  });
+
+  it('点「题目」：sort=frontendId 且不带 order；再点一次不反向（题号没有反向）', async () => {
+    const requestedUrls: string[] = [];
+    server.use(
+      http.get('*/api/questions', ({ request }) => {
+        requestedUrls.push(request.url);
+        return HttpResponse.json(questionsListFixture);
+      }),
+      http.get('*/api/tags', () => HttpResponse.json(tagsFixture)),
+    );
+    const user = userEvent.setup();
+
+    renderPage();
+    await screen.findByText(/无重复字符的最长子串/);
+
+    await user.click(screen.getByRole('button', { name: '题目' }));
+
+    await waitFor(() =>
+      expect(currentLocation().params).toEqual({ sort: 'frontendId' }),
+    );
+    expect(screen.getByRole('columnheader', { name: '题目' })).toHaveAttribute(
+      'aria-sort',
+      'ascending',
+    );
+    // 后端对 frontendId 忽略 order，所以别发它
+    const url = new URL(requestedUrls[requestedUrls.length - 1]);
+    expect(url.searchParams.get('sort')).toBe('frontendId');
+    expect(url.searchParams.has('order')).toBe(false);
+
+    await user.click(screen.getByRole('button', { name: '题目' }));
+
+    expect(currentLocation().params).toEqual({ sort: 'frontendId' });
+    expect(screen.getByRole('columnheader', { name: '题目' })).toHaveAttribute(
+      'aria-sort',
+      'ascending',
+    );
+  });
+
+  it('换排序回到第 1 页：排序变了还留在第 5 页会看到一堆不相干的行', async () => {
+    mockListAndTags();
+    const user = userEvent.setup();
+
+    renderPage('/?page=5');
+    await screen.findByText(/无重复字符的最长子串/);
+    expect(currentLocation().params).toEqual({ page: '5' });
+
+    await user.click(screen.getByRole('button', { name: '难度' }));
+
+    await waitFor(() =>
+      expect(currentLocation().params).toEqual({
+        sort: 'difficulty',
+        order: 'asc',
+      }),
+    );
+  });
+
+  it('默认状态就是频次降序，列头照实显示为选中；点它翻成升序', async () => {
+    mockListAndTags();
+    const user = userEvent.setup();
+
+    renderPage();
+    await screen.findByText(/无重复字符的最长子串/);
+
+    // 首页 URL 没有 sort/order，但生效的是频次降序，列头必须如实标注
+    expect(screen.getByRole('columnheader', { name: '频次' })).toHaveAttribute(
+      'aria-sort',
+      'descending',
+    );
+    expect(screen.getByText(/按面试频次排序，先刷高频/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: '频次' }));
+
+    await waitFor(() =>
+      expect(currentLocation().params).toEqual({
+        sort: 'frequency',
+        order: 'asc',
+      }),
+    );
+    expect(screen.getByRole('columnheader', { name: '频次' })).toHaveAttribute(
+      'aria-sort',
+      'ascending',
+    );
+    expect(screen.getByText(/从低频开始/)).toBeInTheDocument();
   });
 });

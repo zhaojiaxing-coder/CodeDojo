@@ -797,8 +797,33 @@ pre.example {
 .p-row:last-child > td {
   border-bottom: none;
 }
-.p-th-right {
-  text-align: right;
+/* 列头可点：里面是**真的 <button>**（键盘能聚焦、读屏会念成按钮），
+   按钮本身去掉边框与内边距，视觉上仍然是表头文字。
+   aria-sort 挂在 <th> 上而不是这里——那个属性只有 columnheader 角色支持。 */
+.th-sort {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.th-sort:hover {
+  color: var(--brand);
+}
+/* 箭头是纯装饰（aria-hidden）：未选中时灰、选中时用品牌色，方向由 aria-sort 表达 */
+.th-sort-dir {
+  font-size: 9px;
+  line-height: 1;
+  color: var(--muted-faint);
+}
+.p-head > th[aria-sort='ascending'] .th-sort-dir,
+.p-head > th[aria-sort='descending'] .th-sort-dir {
+  color: var(--brand);
 }
 /* 列宽按**页面的列集**声明：状态/难度/操作三列在三个页面里同义，都是第 1/3/末列；
    频次与标签只有 6 列页有——若把它们也写进共用规则，题单页的第 4 格（「移除」）
@@ -888,7 +913,10 @@ pre.example {
   display: flex;
   gap: 6px;
   flex-wrap: wrap;
-  justify-content: flex-end;
+  /* 左对齐、与表头文字同一条竖线：标签是分类枚举，首标签的 x 固定才好逐行扫。
+     这里曾经是 flex-end（右贴边），而表头是 text-align:left——两处各自为政，
+     实测同一行里表头与第一个标签差 65～156px，标签越少错得越远。 */
+  justify-content: flex-start;
 }
 .p-tags .tag {
   padding: 2px 8px;

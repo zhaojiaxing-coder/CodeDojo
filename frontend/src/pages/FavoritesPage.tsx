@@ -75,9 +75,7 @@ export default function FavoritesPage() {
               <th scope="col">题目</th>
               <th scope="col">难度</th>
               <th scope="col">频次</th>
-              <th scope="col" className="p-th-right">
-                标签
-              </th>
+              <th scope="col">标签</th>
               <th scope="col">
                 <span className="sr-only">操作</span>
               </th>

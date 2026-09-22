@@ -13,6 +13,97 @@ import { useToast } from '../hooks/useToast';
 
 const PAGE_SIZE = 20;
 
+/** 后端排序白名单里的三个键（见 `QuestionServiceImpl#applySort`） */
+const SORT_KEYS = ['frequency', 'difficulty', 'frontendId'] as const;
+type SortKey = (typeof SORT_KEYS)[number];
+type SortOrder = 'asc' | 'desc';
+
+/** 首次点某一列时用的方向：难度由易到难，频次从高到低（与页面默认取向一致） */
+const FIRST_CLICK_ORDER: Record<Exclude<SortKey, 'frontendId'>, SortOrder> = {
+  difficulty: 'asc',
+  frequency: 'desc',
+};
+
+function isSortKey(v: string | null): v is SortKey {
+  return v != null && (SORT_KEYS as readonly string[]).includes(v);
+}
+
+/**
+ * 某一列**实际生效**的方向。
+ *
+ * 题号没有反向：后端对 `sort=frontendId` 忽略 `order`（列表顺序必须与详情页的
+ * 「上一题/下一题」一致），所以这里不能照搬 URL 里的 order——URL 没带 order 时
+ * `order` 是 'desc'，直接拿去渲染会让题号列头显示成降序。
+ */
+function effectiveOrder(key: SortKey, order: SortOrder): SortOrder {
+  return key === 'frontendId' ? 'asc' : order;
+}
+
+interface SortHeaderProps {
+  label: string;
+  sortKey: SortKey;
+  /** 当前生效的排序键 */
+  active: SortKey;
+  /** URL 里的方向（未做「某列实际方向」的折算，交给本组件处理） */
+  order: SortOrder;
+  onSort: (key: SortKey) => void;
+  /** 鼠标悬停提示；题号那种「点了不反向」的列需要靠它解释一句 */
+  hint?: string;
+}
+
+/**
+ * 可点的列头。
+ *
+ * 里面是**真的 `<button>`**，不是给 `<th>` 挂 onClick：键盘能 Tab 到、回车触发，
+ * 读屏也会把它念成按钮。
+ *
+ * 两个属性各司其职：`aria-sort` 挂在 `<th>` 上——这个属性只有 `columnheader` 角色支持，
+ * 挂到 `button` 上会被读屏忽略；箭头是纯装饰，所以 `aria-hidden`。这样列头的可访问名
+ * 仍然是干净的「难度」，方向由 `aria-sort` 表达，两点测试都能钉住。
+ */
+function SortHeader({
+  label,
+  sortKey,
+  active,
+  order,
+  onSort,
+  hint,
+}: SortHeaderProps) {
+  const isActive = active === sortKey;
+  const direction = effectiveOrder(sortKey, order);
+  return (
+    <th
+      scope="col"
+      aria-sort={
+        isActive ? (direction === 'asc' ? 'ascending' : 'descending') : 'none'
+      }
+    >
+      <button
+        type="button"
+        className="th-sort"
+        title={hint}
+        onClick={() => onSort(sortKey)}
+      >
+        {label}
+        <span className="th-sort-dir" aria-hidden="true">
+          {isActive ? (direction === 'asc' ? '▲' : '▼') : '▲▼'}
+        </span>
+      </button>
+    </th>
+  );
+}
+
+/** 副标题必须如实反映当前排序，否则按难度排时页面还在说「先刷高频」 */
+function sortLabel(sort: SortKey, order: SortOrder): string {
+  if (sort === 'frontendId') {
+    return '按题号排序';
+  }
+  if (sort === 'difficulty') {
+    return `按难度排序，由${order === 'asc' ? '易到难' : '难到易'}`;
+  }
+  return `按面试频次排序，${order === 'asc' ? '从低频开始' : '先刷高频'}`;
+}
+
 /** 面试常见标签白名单，筛选下拉只显示这些 */
 const COMMON_TAGS = [
   '数组',
@@ -135,8 +226,9 @@ export default function ProblemListPage() {
   const tag = searchParams.get('tag') ?? '';
   const statusParam = searchParams.get('status') ?? '';
   const status = isStatus(statusParam) ? statusParam : null;
-  const sort =
-    searchParams.get('sort') === 'frontendId' ? 'frontendId' : 'frequency';
+  const sortParam = searchParams.get('sort');
+  const sort: SortKey = isSortKey(sortParam) ? sortParam : 'frequency';
+  const order: SortOrder = searchParams.get('order') === 'asc' ? 'asc' : 'desc';
 
   const [searchInput, setSearchInput] = useState(search);
   const [randomStatus, setRandomStatus] = useState('');
@@ -167,10 +259,12 @@ export default function ProblemListPage() {
           search: search || null,
           status,
           sort,
+          // 题号忽略 order，就别发一个服务端不会看的参数
+          order: sort === 'frontendId' ? null : order,
         },
         signal,
       ),
-    [page, difficulty, tag, search, status, sort],
+    [page, difficulty, tag, search, status, sort, order],
   );
   const questions = useResource(loadQuestions);
 
@@ -202,9 +296,9 @@ export default function ProblemListPage() {
     questions.state.status === 'ready'
       ? (questions.state.data.records ?? [])
       : [];
-  const rows = records.map((q) => ({
-    ...q,
-    favorite: favoriteOverrides[q.id] ?? q.favorite,
+  const rows = records.map((question) => ({
+    ...question,
+    favorite: favoriteOverrides[question.id] ?? question.favorite,
   }));
 
   const handleFavoriteChange = useCallback(
@@ -241,18 +335,38 @@ export default function ProblemListPage() {
     setSearchParams(params);
   }
 
+  /**
+   * 点列头：同一列反向，换一列用该列的默认方向。
+   *
+   * 题号是例外——它没有反向（后端忽略 order，见 `effectiveOrder` 的注释），所以
+   * 再点一次不会翻转，只把 order 参数从 URL 里去掉。
+   */
+  function toggleSort(key: SortKey) {
+    if (key === 'frontendId') {
+      patch({ sort: key, order: null });
+      return;
+    }
+    const nextOrder =
+      sort === key
+        ? order === 'asc'
+          ? 'desc'
+          : 'asc'
+        : FIRST_CLICK_ORDER[key];
+    patch({ sort: key, order: nextOrder });
+  }
+
   async function handleRandom() {
     setRandomLoading(true);
     try {
-      const q = await getRandomQuestion({
+      const question = await getRandomQuestion({
         status: isStatus(randomStatus) ? randomStatus : null,
       });
-      if (q == null) {
+      if (question == null) {
         // 后端返回 null 是「这个筛选条件下没有题」，属于正常结果，不该冒成异常
         push('当前筛选条件下没有题目，换个条件再试', 'error');
         return;
       }
-      void navigate(`/questions/${q.slug}`);
+      void navigate(`/questions/${question.slug}`);
     } catch (err) {
       push(err instanceof Error ? err.message : '抽取失败', 'error');
     } finally {
@@ -265,7 +379,9 @@ export default function ProblemListPage() {
   return (
     <div className="plist-page">
       <h1 className="plist-title">题库</h1>
-      <p className="plist-sub">共 {total} 道题 · 按面试频次排序，先刷高频</p>
+      <p className="plist-sub">
+        共 {total} 道题 · {sortLabel(sort, order)}
+      </p>
 
       <div className="plist-actions">
         <button
@@ -334,14 +450,6 @@ export default function ProblemListPage() {
           <option value="tried">尝试过</option>
           <option value="solved">已解决</option>
         </select>
-        <select
-          value={sort}
-          aria-label="排序"
-          onChange={(e) => patch({ sort: e.target.value || 'frequency' })}
-        >
-          <option value="frequency">按频次</option>
-          <option value="frontendId">按题号</option>
-        </select>
       </div>
 
       {tagsState.state.status === 'error' && (
@@ -362,12 +470,29 @@ export default function ProblemListPage() {
           <thead>
             <tr className="p-head">
               <th scope="col">状态</th>
-              <th scope="col">题目</th>
-              <th scope="col">难度</th>
-              <th scope="col">频次</th>
-              <th scope="col" className="p-th-right">
-                标签
-              </th>
+              <SortHeader
+                label="题目"
+                sortKey="frontendId"
+                active={sort}
+                order={order}
+                onSort={toggleSort}
+                hint="按题号排序：与题目详情的「上一题/下一题」同序，固定升序"
+              />
+              <SortHeader
+                label="难度"
+                sortKey="difficulty"
+                active={sort}
+                order={order}
+                onSort={toggleSort}
+              />
+              <SortHeader
+                label="频次"
+                sortKey="frequency"
+                active={sort}
+                order={order}
+                onSort={toggleSort}
+              />
+              <th scope="col">标签</th>
               <th scope="col">
                 <span className="sr-only">操作</span>
               </th>
@@ -375,10 +500,10 @@ export default function ProblemListPage() {
           </thead>
           {rows.length > 0 && (
             <tbody>
-              {rows.map((q) => (
+              {rows.map((question) => (
                 <ProblemRow
-                  key={q.id}
-                  question={q}
+                  key={question.id}
+                  question={question}
                   onFavoriteChange={handleFavoriteChange}
                   onFavoriteError={handleFavoriteError}
                 />

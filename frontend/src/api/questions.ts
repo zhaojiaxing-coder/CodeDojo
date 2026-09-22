@@ -16,8 +16,13 @@ export interface QuestionListParams {
   tag?: string | null;
   search?: string | null;
   status?: QuestionStatus | null;
-  /** 排序字段：frequency（频次）/ frontendId（题号，默认） */
-  sort?: 'frequency' | 'frontendId' | null;
+  /** 排序字段：frequency（频次）/ difficulty（难度）/ frontendId（题号） */
+  sort?: 'frequency' | 'difficulty' | 'frontendId' | null;
+  /**
+   * 排序方向。`frontendId` 忽略它（后端固定升序，与详情页的上一题/下一题同序），
+   * 这种时候别发，服务端不会看。
+   */
+  order?: 'asc' | 'desc' | null;
 }
 
 /** 题库列表：GET /api/questions */
@@ -25,16 +30,17 @@ export function listQuestions(
   params: QuestionListParams = {},
   signal?: AbortSignal,
 ): Promise<Page<QuestionSummary>> {
-  const qs = new URLSearchParams();
-  if (params.page != null) qs.set('page', String(params.page));
-  if (params.size != null) qs.set('size', String(params.size));
+  const queryParams = new URLSearchParams();
+  if (params.page != null) queryParams.set('page', String(params.page));
+  if (params.size != null) queryParams.set('size', String(params.size));
   if (params.difficulty != null)
-    qs.set('difficulty', String(params.difficulty));
-  if (params.tag) qs.set('tag', params.tag);
-  if (params.search) qs.set('search', params.search);
-  if (params.status) qs.set('status', params.status);
-  if (params.sort) qs.set('sort', params.sort);
-  const query = qs.toString();
+    queryParams.set('difficulty', String(params.difficulty));
+  if (params.tag) queryParams.set('tag', params.tag);
+  if (params.search) queryParams.set('search', params.search);
+  if (params.status) queryParams.set('status', params.status);
+  if (params.sort) queryParams.set('sort', params.sort);
+  if (params.order) queryParams.set('order', params.order);
+  const query = queryParams.toString();
   return apiFetch<Page<QuestionSummary>>(
     `/questions${query ? `?${query}` : ''}`,
     { signal },
@@ -89,12 +95,12 @@ export function getRandomQuestion(
   params: RandomQuestionParams = {},
   signal?: AbortSignal,
 ): Promise<QuestionDetail | null> {
-  const qs = new URLSearchParams();
+  const queryParams = new URLSearchParams();
   if (params.difficulty != null)
-    qs.set('difficulty', String(params.difficulty));
-  if (params.tag) qs.set('tag', params.tag);
-  if (params.status) qs.set('status', params.status);
-  const query = qs.toString();
+    queryParams.set('difficulty', String(params.difficulty));
+  if (params.tag) queryParams.set('tag', params.tag);
+  if (params.status) queryParams.set('status', params.status);
+  const query = queryParams.toString();
   return apiFetch<QuestionDetail | null>(
     `/questions/random${query ? `?${query}` : ''}`,
     { signal },
