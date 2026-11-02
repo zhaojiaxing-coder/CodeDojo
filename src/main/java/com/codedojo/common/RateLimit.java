@@ -6,7 +6,7 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * 接口限流注解：配合 RateLimitAspect 使用，基于 Redis 原子计数器（INCR + EXPIRE）。
+ * 接口限流注解：按路由模板、HTTP 方法和调用主体计数；具体存储由 RateLimiter 适配器决定。
  */
 @Target(ElementType.METHOD)
 @Retention(RetentionPolicy.RUNTIME)

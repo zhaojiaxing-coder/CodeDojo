@@ -1,5 +1,6 @@
 package com.codedojo.question.draft.api;
 
+import com.codedojo.common.RateLimit;
 import com.codedojo.common.Result;
 import com.codedojo.question.browse.model.dto.DraftRequest;
 import com.codedojo.question.draft.application.QuestionDraftService;
@@ -32,6 +33,7 @@ public class QuestionDraftController {
     }
 
     @PutMapping("/{slug}/draft")
+    @RateLimit(limit = 120, windowSeconds = 60)
     public Result<Void> saveDraft(@PathVariable String slug,
                                   @Valid @RequestBody DraftRequest request,
                                   @AuthenticationPrincipal LoginUser user) {
