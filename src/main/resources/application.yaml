@@ -5,8 +5,6 @@ spring:
     default: local
   datasource:
     url: jdbc:mysql://localhost:3306/codedojo?useSSL=false&serverTimezone=Asia/Shanghai&characterEncoding=utf8&allowPublicKeyRetrieval=true
-    username: root
-    password: root
   flyway:
     # 表结构只有一个真相源：db/migration/V1__baseline.sql。本项目不做增量版本演进——
     # 改结构的方式是改 V1 然后重建库（原因见该文件头注释；已建过表的老库不受支持）。
