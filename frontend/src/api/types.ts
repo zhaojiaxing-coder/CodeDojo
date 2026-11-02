@@ -13,7 +13,7 @@
  *
  * | 前端类型          | 后端                                                         |
  * | ----------------- | ------------------------------------------------------------ |
- * | `Page<T>`         | `com.codedojo.model.dto.common.PageResult<T>`                 |
+ * | `Page<T>`         | `com.codedojo.common.model.PageResult<T>`                     |
  * | `QuestionSummary` | `model.dto.question.QuestionListItem`                         |
  * | `QuestionDetail`  | `model.dto.question.QuestionDetail`                           |
  * | `RunResult`       | `model.dto.judge.RunResult`                                   |
@@ -29,7 +29,7 @@ export type Difficulty = 1 | 2 | 3;
 export type QuestionStatus = 'todo' | 'tried' | 'solved';
 
 /**
- * 提交判定结果 —— 与后端 `com.codedojo.model.enums.Verdict` **逐项一一对应**。
+ * 提交判定结果 —— 与后端 `com.codedojo.question.model.enums.Verdict` **逐项一一对应**。
  *
  * 后端枚举是这个联合类型的唯一真源：后端 `Verdict` 增删一项，这里必须同步，
  * 否则 UI 的判定分支（`lib/verdict.ts`）会漏项。

@@ -156,12 +156,11 @@ UPDATE app_user SET role = 'ADMIN' WHERE username = '你的用户名';
 ```text
 .
 ├── src/main/java/com/codedojo/   # Spring Boot 后端
-│   ├── controller/               # REST 接口
-│   ├── service/                  # 业务逻辑（判题/题目/计划/认证）
-│   ├── judge/                    # 判题引擎：engine/executor/language/kafka
-│   ├── judgecase/                # 用例共识审计 / 转换回放校验
+│   ├── question/                 # 题目功能链：浏览/用例/草稿/进度/提交
+│   ├── judge/                    # 纯判题内核：engine/executor/language/model
+│   ├── auth/                     # 注册、登录与用户模型
 │   ├── security/                 # JWT / 角色 / 安全配置
-│   └── mapper/ model/ common/    # 持久层 / 实体 / 公共组件
+│   └── common/ config/           # 公共组件与装配
 ├── frontend/                     # React + Vite + Monaco 前端
 ├── tools/                        # Python 导入管线 + LLM 用例生成
 ├── deploy/                       # Prometheus / Grafana 配置

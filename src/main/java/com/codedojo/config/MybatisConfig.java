@@ -8,7 +8,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 @Configuration
-@MapperScan("com.codedojo.mapper")
+@MapperScan({"com.codedojo.question.persistence", "com.codedojo.auth.persistence"})
 public class MybatisConfig {
 
     @Bean

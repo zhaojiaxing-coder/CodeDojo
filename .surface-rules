@@ -7,8 +7,8 @@
 
 src/main/java/com/codedojo/judge/**          | 判题沙箱：执行用户提交的任意代码，改的是安全边界（这里出错是漏洞，不是 bug）。executor/ 下是编译与沙箱进程执行——资源限制、超时、逃逸；kafka/ 下是判题消息投递——重复消息与丢失消息的语义在这里定
 # 注意：不要写父子重叠的 glob（比如再写一条 judge/executor/**），否则同一个文件会在报告里出现两次，看多了就麻木了
-src/main/java/com/codedojo/service/judge/**  | 判题状态机 + 原子抢占 + requeuePending：并发态数据损坏回退代码救不回来
-src/main/java/com/codedojo/judgecase/**      | 用例可信模型：未经审核的用例会影响判题结果
+src/main/java/com/codedojo/question/submission/** | 判题状态机、原子抢占、worker 与消息投递：并发态数据损坏回退代码救不回来
+src/main/java/com/codedojo/question/judgecase/** | 用例可信模型：未经审核的用例会影响判题结果
 src/main/java/com/codedojo/security/**       | 鉴权与 JWT：权限判断放宽一行就是越权
 src/main/java/com/codedojo/config/**         | 配置装配：改了它影响所有环境的启动
 src/main/resources/db/migration/**           | 表结构唯一真相源（只有一个 V1）：改它不会传播到任何已有库，必须逐环境重建，漏建的环境下次启动即失败——回退代码救不回来

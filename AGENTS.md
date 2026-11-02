@@ -14,8 +14,8 @@
 
 - `src/main/java/com/codedojo/judge/**` —— 执行用户提交的任意代码，改的是安全边界，
   这里出错不是 bug 是漏洞
-- `src/main/java/com/codedojo/service/judge/**` —— 判题状态机 + Kafka 原子抢占 +
-  `requeuePending`，并发态的数据损坏**回退代码救不回来**
+- `src/main/java/com/codedojo/question/submission/**` —— 判题状态机、Kafka 原子抢占、
+  worker 编排与任务回收，并发态的数据损坏**回退代码救不回来**
 - `src/main/resources/db/migration/**` —— **只有一个 `V1__baseline.sql`**，它是表结构的
   唯一真相源。改它不会传播到任何已有的库，所以改完必须重建每个库（见下「改表结构怎么做」）；
   漏重建的环境下次启动直接失败。故意冻结的历史遗留字段就写在该文件头部

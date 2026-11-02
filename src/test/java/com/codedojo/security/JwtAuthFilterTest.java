@@ -1,7 +1,7 @@
 package com.codedojo.security;
 
-import com.codedojo.mapper.AppUserMapper;
-import com.codedojo.model.entity.auth.AppUser;
+import com.codedojo.auth.persistence.AppUserMapper;
+import com.codedojo.auth.model.entity.AppUser;
 import io.jsonwebtoken.Claims;
 import jakarta.servlet.ServletException;
 import org.junit.jupiter.api.AfterEach;
