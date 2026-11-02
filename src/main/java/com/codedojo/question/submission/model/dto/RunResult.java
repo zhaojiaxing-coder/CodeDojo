@@ -14,7 +14,8 @@ public class RunResult {
      * 判定结果。
      *
      * <p>取值域**不等于** {@link com.codedojo.question.model.enums.Verdict}：单输入调试模式
-     * （{@code SubmissionServiceImpl#run}）跑通时返回字符串 {@code "OK"} 而不是 {@code "AC"} ——
+     * （{@link com.codedojo.question.submission.application.RunCodeService#run}）跑通时返回
+     * 字符串 {@code "OK"} 而不是 {@code "AC"} ——
      * 单输入调试没有期望输出可比对，只能说明「跑通了」，语义上不是「答案正确」。
      * 前端对应类型见 {@code frontend/src/api/types.ts} 的 {@code RunVerdict}。
      */

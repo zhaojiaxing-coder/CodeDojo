@@ -1,4 +1,4 @@
-package com.codedojo.question.submission.application;
+package com.codedojo.question.submission.integration;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.codedojo.auth.persistence.AppUserMapper;
@@ -7,6 +7,9 @@ import com.codedojo.question.persistence.QuestionStatusMapper;
 import com.codedojo.question.persistence.SubmissionMapper;
 import com.codedojo.question.persistence.SubmissionResultMapper;
 import com.codedojo.question.persistence.JudgeCaseMapper;
+import com.codedojo.question.submission.application.RunCodeService;
+import com.codedojo.question.submission.application.SubmitCodeService;
+import com.codedojo.question.submission.application.SubmissionQueryService;
 import com.codedojo.question.submission.model.dto.RunResult;
 import com.codedojo.question.submission.model.dto.SubmissionVO;
 import com.codedojo.auth.model.entity.AppUser;
@@ -15,7 +18,6 @@ import com.codedojo.question.model.entity.QuestionStatus;
 import com.codedojo.question.submission.model.entity.Submission;
 import com.codedojo.question.submission.model.entity.SubmissionResult;
 import com.codedojo.question.model.entity.JudgeCase;
-import com.codedojo.question.submission.application.SubmissionService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -25,7 +27,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.fail;
 
 @SpringBootTest
-class SubmissionServiceTest {
+class SubmissionFlowIntegrationTest {
 
     private static final String AC_CODE = """
             import java.util.*;
@@ -39,7 +41,11 @@ class SubmissionServiceTest {
             """;
 
     @Autowired
-    private SubmissionService submissionService;
+    private RunCodeService runCodeService;
+    @Autowired
+    private SubmitCodeService submitCodeService;
+    @Autowired
+    private SubmissionQueryService submissionQueryService;
     @Autowired
     private QuestionMapper questionMapper;
     @Autowired
@@ -79,7 +85,7 @@ class SubmissionServiceTest {
     @Test
     void runReturnsOutput() {
         questionId = newQuestion("run-slug");
-        RunResult result = submissionService.run("run-slug", AC_CODE, "7 8", "Java", "single");
+        RunResult result = runCodeService.run("run-slug", AC_CODE, "7 8", "Java", "single");
         assertThat(result.getVerdict()).isEqualTo("OK");
         assertThat(result.getStdout().trim()).isEqualTo("15");
     }
@@ -90,7 +96,7 @@ class SubmissionServiceTest {
         questionId = newQuestion("submit-slug");
         insertJudgeCase(questionId, "1 2", "3");
 
-        submissionId = submissionService.submit("submit-slug", AC_CODE, userId, "Java");
+        submissionId = submitCodeService.submit("submit-slug", AC_CODE, userId, "Java");
         assertThat(submissionId).isNotNull();
 
         SubmissionVO submissionVO = pollUntilDone(submissionId, userId, 60_000);
@@ -107,7 +113,7 @@ class SubmissionServiceTest {
     private SubmissionVO pollUntilDone(Long id, Long userId, long timeoutMs) throws InterruptedException {
         long deadline = System.currentTimeMillis() + timeoutMs;
         while (System.currentTimeMillis() < deadline) {
-            SubmissionVO submissionVO = submissionService.getSubmission(id, userId);
+            SubmissionVO submissionVO = submissionQueryService.getSubmission(id, userId);
             if ("done".equals(submissionVO.getStatus())) {
                 return submissionVO;
             }

@@ -7,7 +7,9 @@ import com.codedojo.question.submission.model.dto.RunResult;
 import com.codedojo.question.submission.model.dto.SubmitCodeRequest;
 import com.codedojo.question.submission.model.dto.SubmissionVO;
 import com.codedojo.security.LoginUser;
-import com.codedojo.question.submission.application.SubmissionService;
+import com.codedojo.question.submission.application.RunCodeService;
+import com.codedojo.question.submission.application.SubmitCodeService;
+import com.codedojo.question.submission.application.SubmissionQueryService;
 import jakarta.validation.Valid;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -21,10 +23,15 @@ import java.util.List;
 @RestController
 public class SubmissionController {
 
-    private final SubmissionService submissionService;
+    private final RunCodeService runCodeService;
+    private final SubmitCodeService submitCodeService;
+    private final SubmissionQueryService submissionQueryService;
 
-    public SubmissionController(SubmissionService submissionService) {
-        this.submissionService = submissionService;
+    public SubmissionController(RunCodeService runCodeService, SubmitCodeService submitCodeService,
+                                SubmissionQueryService submissionQueryService) {
+        this.runCodeService = runCodeService;
+        this.submitCodeService = submitCodeService;
+        this.submissionQueryService = submissionQueryService;
     }
 
     @RateLimit(limit = 30, windowSeconds = 60)
@@ -32,7 +39,7 @@ public class SubmissionController {
     public Result<RunResult> run(@PathVariable String slug,
                                  @Valid @RequestBody RunRequest request,
                                  @AuthenticationPrincipal LoginUser user) {
-        return Result.ok(submissionService.run(slug, request.getCode(), request.getInput(),
+        return Result.ok(runCodeService.run(slug, request.getCode(), request.getInput(),
                 request.getLanguage(), request.getMode()));
     }
 
@@ -41,24 +48,24 @@ public class SubmissionController {
     public Result<Long> submit(@PathVariable String slug,
                                @Valid @RequestBody SubmitCodeRequest request,
                                @AuthenticationPrincipal LoginUser user) {
-        return Result.ok(submissionService.submit(slug, request.getCode(),
+        return Result.ok(submitCodeService.submit(slug, request.getCode(),
                 user == null ? null : user.getId(), request.getLanguage()));
     }
 
     @GetMapping("/api/submissions")
     public Result<List<SubmissionVO>> list(@AuthenticationPrincipal LoginUser user) {
-        return Result.ok(submissionService.listAllSubmissions(user == null ? null : user.getId()));
+        return Result.ok(submissionQueryService.listAllSubmissions(user == null ? null : user.getId()));
     }
 
     @GetMapping("/api/submissions/{id}")
     public Result<SubmissionVO> get(@PathVariable Long id,
                                     @AuthenticationPrincipal LoginUser user) {
-        return Result.ok(submissionService.getSubmission(id, user == null ? null : user.getId()));
+        return Result.ok(submissionQueryService.getSubmission(id, user == null ? null : user.getId()));
     }
 
     @GetMapping("/api/questions/{slug}/submissions")
     public Result<List<SubmissionVO>> history(@PathVariable String slug,
                                               @AuthenticationPrincipal LoginUser user) {
-        return Result.ok(submissionService.listSubmissions(slug, user == null ? null : user.getId()));
+        return Result.ok(submissionQueryService.listSubmissions(slug, user == null ? null : user.getId()));
     }
 }
