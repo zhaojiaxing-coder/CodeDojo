@@ -40,7 +40,7 @@ public class RateLimitAspect {
         }
         if (count != null && count > rateLimit.limit()) {
             log.warn("rate limited: key={}, count={}", key, count);
-            throw new BizException(ErrorCode.RATE_LIMITED, "请求过于频繁，请稍后再试");
+            throw new BizException(ErrorCode.RATE_LIMITED);
         }
         return joinPoint.proceed();
     }

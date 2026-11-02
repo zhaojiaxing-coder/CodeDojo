@@ -32,7 +32,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<Result<Void>> handleAccessDenied(AccessDeniedException e) {
         return ResponseEntity.status(HttpStatus.FORBIDDEN)
-                .body(Result.error(ErrorCode.FORBIDDEN.code, "无权访问"));
+                .body(Result.error(ErrorCode.FORBIDDEN.code, ErrorCode.FORBIDDEN.message));
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -50,7 +50,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler({NoHandlerFoundException.class, NoResourceFoundException.class})
     public ResponseEntity<Result<Void>> handleNotFound(Exception e) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                .body(Result.error(ErrorCode.NOT_FOUND.code, "接口不存在"));
+                .body(Result.error(ErrorCode.NOT_FOUND.code, ErrorCode.NOT_FOUND.message));
     }
 
     /**
@@ -61,6 +61,6 @@ public class GlobalExceptionHandler {
     public ResponseEntity<Result<Void>> handleOther(Exception e) {
         log.error("未处理异常", e);
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(Result.error(ErrorCode.SYSTEM_ERROR.code, "服务器内部错误，请稍后重试"));
+                .body(Result.error(ErrorCode.SYSTEM_ERROR.code, ErrorCode.SYSTEM_ERROR.message));
     }
 }

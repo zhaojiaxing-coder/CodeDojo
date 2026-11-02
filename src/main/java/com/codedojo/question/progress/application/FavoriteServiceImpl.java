@@ -39,7 +39,7 @@ public class FavoriteServiceImpl implements FavoriteService {
     public boolean toggle(Long questionId, Long userId) {
         SecurityUtil.requireLogin(userId);
         if (questionMapper.selectById(questionId) == null) {
-            throw new BizException(ErrorCode.QUESTION_NOT_FOUND, "题目不存在");
+            throw new BizException(ErrorCode.QUESTION_NOT_FOUND);
         }
         Favorite existing = favoriteMapper.selectOne(new QueryWrapper<Favorite>()
                 .eq("user_id", userId).eq("question_id", questionId));

@@ -49,9 +49,9 @@ public class SubmissionQueryService {
     public SubmissionVO getSubmission(Long id, Long userId) {
         Submission submission = submissionMapper.selectById(id);
         if (submission == null) {
-            throw new BizException(ErrorCode.SUBMISSION_NOT_FOUND, "提交记录不存在");
+            throw new BizException(ErrorCode.SUBMISSION_NOT_FOUND);
         }
-        SecurityUtil.requireOwner(userId, submission.getUserId(), ErrorCode.SUBMISSION_NOT_FOUND, "提交记录不存在");
+        SecurityUtil.requireOwner(userId, submission.getUserId(), ErrorCode.SUBMISSION_NOT_FOUND);
         Question question = questionMapper.selectById(submission.getQuestionId());
         return toVO(submission, question, true);
     }

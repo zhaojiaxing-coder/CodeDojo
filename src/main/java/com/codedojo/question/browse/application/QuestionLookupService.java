@@ -20,7 +20,7 @@ public class QuestionLookupService {
     public Question requireQuestion(String slug) {
         Question question = questionMapper.selectOne(new QueryWrapper<Question>().eq("slug", slug));
         if (question == null) {
-            throw new BizException(ErrorCode.QUESTION_NOT_FOUND, "题目不存在");
+            throw new BizException(ErrorCode.QUESTION_NOT_FOUND);
         }
         return question;
     }

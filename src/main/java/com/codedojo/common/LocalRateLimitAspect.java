@@ -36,7 +36,7 @@ public class LocalRateLimitAspect {
         });
         if (window.count > rateLimit.limit()) {
             log.warn("local rate limited: key={}, count={}", key, window.count);
-            throw new BizException(ErrorCode.RATE_LIMITED, "请求过于频繁，请稍后再试");
+            throw new BizException(ErrorCode.RATE_LIMITED);
         }
         return joinPoint.proceed();
     }

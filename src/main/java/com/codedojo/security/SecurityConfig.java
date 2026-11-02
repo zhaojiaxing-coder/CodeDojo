@@ -76,10 +76,10 @@ public class SecurityConfig {
                 .exceptionHandling(handling -> handling
                         .authenticationEntryPoint((request, response, exception) ->
                                 writeJson(response, HttpServletResponse.SC_UNAUTHORIZED,
-                                        ErrorCode.UNAUTHORIZED.code, "未登录或登录已过期"))
+                                        ErrorCode.UNAUTHORIZED.code, ErrorCode.UNAUTHORIZED.message))
                         .accessDeniedHandler((request, response, exception) ->
                                 writeJson(response, HttpServletResponse.SC_FORBIDDEN,
-                                        ErrorCode.FORBIDDEN.code, "无权访问")))
+                                        ErrorCode.FORBIDDEN.code, ErrorCode.FORBIDDEN.message)))
                 .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
         return http.build();
     }

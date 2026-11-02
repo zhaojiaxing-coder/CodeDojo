@@ -17,7 +17,9 @@ import com.codedojo.question.model.entity.QuestionStatus;
 import com.codedojo.question.model.enums.QuestionStatusType;
 import com.codedojo.security.SecurityUtil;
 import com.codedojo.question.progress.application.ProblemListService;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
@@ -98,7 +100,7 @@ public class ProblemListServiceImpl implements ProblemListService {
     public void addItem(Long listId, Long userId, Long questionId) {
         requireOwnedList(listId, userId);
         if (questionMapper.selectById(questionId) == null) {
-            throw new BizException(ErrorCode.QUESTION_NOT_FOUND, "题目不存在");
+            throw new BizException(ErrorCode.QUESTION_NOT_FOUND);
         }
         long exists = problemListItemMapper.selectCount(new QueryWrapper<ProblemListItem>()
                 .eq("list_id", listId).eq("question_id", questionId));
@@ -106,7 +108,11 @@ public class ProblemListServiceImpl implements ProblemListService {
             ProblemListItem listItem = new ProblemListItem();
             listItem.setListId(listId);
             listItem.setQuestionId(questionId);
-            problemListItemMapper.insert(listItem);
+            try {
+                problemListItemMapper.insert(listItem);
+            } catch (DuplicateKeyException ignored) {
+                // 同一道题重复加入是幂等操作；唯一键负责并发下的最终判定。
+            }
         }
     }
 
@@ -118,6 +124,7 @@ public class ProblemListServiceImpl implements ProblemListService {
     }
 
     @Override
+    @Transactional
     public void deleteList(Long listId, Long userId) {
         requireOwnedList(listId, userId);
         problemListItemMapper.delete(new QueryWrapper<ProblemListItem>().eq("list_id", listId));
@@ -127,11 +134,11 @@ public class ProblemListServiceImpl implements ProblemListService {
     private ProblemList requireOwnedList(Long listId, Long userId) {
         ProblemList problemList = problemListMapper.selectById(listId);
         if (problemList == null) {
-            throw new BizException(ErrorCode.LIST_NOT_FOUND, "题单不存在");
+            throw new BizException(ErrorCode.LIST_NOT_FOUND);
         }
         // 走到 SecurityUtil 而不是就地比较：就地比较的历史写法把 user_id IS NULL 当成了
         // 「无主所以谁都能改」（现在列是 NOT NULL 撞不到，但这个模式不能留在代码里）。
-        SecurityUtil.requireOwner(userId, problemList.getUserId(), ErrorCode.LIST_NOT_FOUND, "题单不存在");
+        SecurityUtil.requireOwner(userId, problemList.getUserId(), ErrorCode.LIST_NOT_FOUND);
         return problemList;
     }
 

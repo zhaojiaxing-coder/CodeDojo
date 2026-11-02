@@ -67,4 +67,8 @@ public final class SecurityUtil {
             throw new BizException(notFoundCode, message);
         }
     }
+
+    public static void requireOwner(Long userId, Long ownerId, ErrorCode notFoundCode) {
+        requireOwner(userId, ownerId, notFoundCode, notFoundCode.message);
+    }
 }

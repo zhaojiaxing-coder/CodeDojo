@@ -11,6 +11,7 @@ import com.codedojo.auth.model.entity.AppUser;
 import com.codedojo.auth.model.UserRole;
 import com.codedojo.security.JwtUtil;
 import com.codedojo.auth.application.AuthService;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -32,14 +33,18 @@ public class AuthServiceImpl implements AuthService {
         Long count = appUserMapper.selectCount(
                 new QueryWrapper<AppUser>().eq("username", request.getUsername()));
         if (count != null && count > 0) {
-            throw new BizException(ErrorCode.USERNAME_EXISTS, "用户名已存在");
+            throw new BizException(ErrorCode.USERNAME_EXISTS);
         }
         AppUser user = new AppUser();
         user.setUsername(request.getUsername());
         user.setEmail(request.getEmail());
         user.setPasswordHash(passwordEncoder.encode(request.getPassword()));
         user.setRole(UserRole.USER.value());
-        appUserMapper.insert(user);
+        try {
+            appUserMapper.insert(user);
+        } catch (DuplicateKeyException e) {
+            throw new BizException(ErrorCode.USERNAME_EXISTS);
+        }
         return buildResponse(user);
     }
 
@@ -48,7 +53,7 @@ public class AuthServiceImpl implements AuthService {
         AppUser user = appUserMapper.selectOne(
                 new QueryWrapper<AppUser>().eq("username", request.getUsername()));
         if (user == null || !passwordEncoder.matches(request.getPassword(), user.getPasswordHash())) {
-            throw new BizException(ErrorCode.WRONG_PASSWORD, "用户名或密码错误");
+            throw new BizException(ErrorCode.WRONG_PASSWORD);
         }
         return buildResponse(user);
     }

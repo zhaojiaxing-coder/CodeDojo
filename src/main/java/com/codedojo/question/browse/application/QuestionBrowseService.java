@@ -59,7 +59,7 @@ public class QuestionBrowseService {
         Question question = questionLookupService.requireQuestion(slug);
         QuestionDetailSnapshot cached = questionBrowseCache.detail(question.getId());
         if (cached == null) {
-            throw new BizException(ErrorCode.QUESTION_NOT_FOUND, "题目不存在");
+            throw new BizException(ErrorCode.QUESTION_NOT_FOUND);
         }
         QuestionDetail detail = toDetail(cached);
         detail.setStatus(questionListAssembler.statusOf(question.getId(), userId));
