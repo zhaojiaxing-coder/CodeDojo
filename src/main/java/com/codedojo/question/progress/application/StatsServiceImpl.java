@@ -14,6 +14,7 @@ import com.codedojo.question.progress.application.StatsService;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -27,12 +28,14 @@ public class StatsServiceImpl implements StatsService {
     private final QuestionMapper questionMapper;
     private final QuestionStatusMapper questionStatusMapper;
     private final SubmissionMapper submissionMapper;
+    private final Clock clock;
 
     public StatsServiceImpl(QuestionMapper questionMapper, QuestionStatusMapper questionStatusMapper,
-                            SubmissionMapper submissionMapper) {
+                            SubmissionMapper submissionMapper, Clock clock) {
         this.questionMapper = questionMapper;
         this.questionStatusMapper = questionStatusMapper;
         this.submissionMapper = submissionMapper;
+        this.clock = clock;
     }
 
     @Override
@@ -74,7 +77,7 @@ public class StatsServiceImpl implements StatsService {
         stats.setTotalSubmissions(submissionMapper.selectCount(
                 new QueryWrapper<Submission>().eq("user_id", userId)));
 
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(clock);
         List<Submission> submissions = submissionMapper.selectList(new QueryWrapper<Submission>()
                 .eq("user_id", userId).ge("created_at", today.minusDays(13).atStartOfDay()));
         Map<String, Long> byDay = new HashMap<>();

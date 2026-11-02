@@ -22,6 +22,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.time.Clock;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
@@ -36,13 +37,16 @@ public class ProblemListServiceImpl implements ProblemListService {
     private final ProblemListItemMapper problemListItemMapper;
     private final QuestionMapper questionMapper;
     private final QuestionStatusMapper questionStatusMapper;
+    private final Clock clock;
 
     public ProblemListServiceImpl(ProblemListMapper problemListMapper, ProblemListItemMapper problemListItemMapper,
-                                  QuestionMapper questionMapper, QuestionStatusMapper questionStatusMapper) {
+                                  QuestionMapper questionMapper, QuestionStatusMapper questionStatusMapper,
+                                  Clock clock) {
         this.problemListMapper = problemListMapper;
         this.problemListItemMapper = problemListItemMapper;
         this.questionMapper = questionMapper;
         this.questionStatusMapper = questionStatusMapper;
+        this.clock = clock;
     }
 
     @Override
@@ -184,7 +188,8 @@ public class ProblemListServiceImpl implements ProblemListService {
         problemListVO.setDonePct(total == 0 ? 0 : (int) (solved * 100 / total));
 
         if (problemList.getCreatedAt() != null) {
-            long elapsed = ChronoUnit.DAYS.between(problemList.getCreatedAt().toLocalDate(), LocalDate.now());
+            long elapsed = ChronoUnit.DAYS.between(
+                    problemList.getCreatedAt().toLocalDate(), LocalDate.now(clock));
             problemListVO.setDaysElapsed(elapsed);
             if (problemList.getTargetDays() != null) {
                 problemListVO.setDaysRemaining(problemList.getTargetDays() - elapsed);

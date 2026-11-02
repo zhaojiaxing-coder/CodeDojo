@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.dao.DuplicateKeyException;
 
 import java.util.List;
+import java.time.Clock;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
@@ -30,7 +31,7 @@ class ProblemListServiceImplTest {
         QuestionMapper questionMapper = mock(QuestionMapper.class);
         QuestionStatusMapper statusMapper = mock(QuestionStatusMapper.class);
         ProblemListServiceImpl service = new ProblemListServiceImpl(
-                problemListMapper, itemMapper, questionMapper, statusMapper);
+                problemListMapper, itemMapper, questionMapper, statusMapper, Clock.systemUTC());
 
         ProblemList list = new ProblemList();
         list.setId(5L);
@@ -53,7 +54,7 @@ class ProblemListServiceImplTest {
         QuestionMapper questionMapper = mock(QuestionMapper.class);
         QuestionStatusMapper statusMapper = mock(QuestionStatusMapper.class);
         ProblemListServiceImpl service = new ProblemListServiceImpl(
-                problemListMapper, itemMapper, questionMapper, statusMapper);
+                problemListMapper, itemMapper, questionMapper, statusMapper, Clock.systemUTC());
 
         ProblemList first = list(5L, "first");
         ProblemList second = list(6L, "second");
