@@ -9,6 +9,11 @@ public enum UserStatus {
     }
 
     public static UserStatus from(String value) {
-        return DISABLED.name().equalsIgnoreCase(value) ? DISABLED : ACTIVE;
+        for (UserStatus status : values()) {
+            if (status.name().equalsIgnoreCase(value)) {
+                return status;
+            }
+        }
+        return null;
     }
 }

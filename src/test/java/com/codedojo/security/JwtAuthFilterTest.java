@@ -144,4 +144,18 @@ class JwtAuthFilterTest {
 
         assertThat(SecurityUtil.currentUser()).isNull();
     }
+
+    @Test
+    @DisplayName("未知账号状态按不可用处理，不能静默放行")
+    void unknownUserStatusIsRejected() throws Exception {
+        AppUser stored = new AppUser();
+        stored.setId(7L);
+        stored.setRole(UserRole.USER.value());
+        stored.setStatus("LOCKED");
+        when(appUserMapper.selectById(7L)).thenReturn(stored);
+
+        presentToken();
+
+        assertThat(SecurityUtil.currentUser()).isNull();
+    }
 }
