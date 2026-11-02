@@ -8,8 +8,9 @@ import org.springframework.stereotype.Component;
 
 import jakarta.annotation.PreDestroy;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 
 /** 本地模式的轻量异步派发器，保持提交接口与部署模式一致。 */
@@ -17,13 +18,20 @@ import java.util.concurrent.TimeUnit;
 @Component
 @Profile("local")
 public class LocalJudgeTaskDispatcher implements JudgeTaskDispatcher {
+    private static final int QUEUE_CAPACITY = 100;
     private final JudgeTaskProcessor processor;
     private final SubmissionLifecycle submissionLifecycle;
-    private final ExecutorService executor = Executors.newFixedThreadPool(2, runnable -> {
-        Thread thread = new Thread(runnable, "local-judge-worker");
-        thread.setDaemon(false);
-        return thread;
-    });
+    private final ExecutorService executor = new ThreadPoolExecutor(
+            2,
+            2,
+            0L,
+            TimeUnit.MILLISECONDS,
+            new ArrayBlockingQueue<>(QUEUE_CAPACITY),
+            runnable -> {
+                Thread thread = new Thread(runnable, "local-judge-worker");
+                thread.setDaemon(false);
+                return thread;
+            });
     private static final int MAX_ATTEMPTS = 3;
     private static final long RETRY_DELAY_MS = 500L;
 

@@ -85,7 +85,9 @@ public class StuckSubmissionReaper {
         List<Submission> pending = submissionMapper.selectList(new QueryWrapper<Submission>()
                 .eq("status", SubmissionStatus.QUEUED.value)
                 .le(graceMs > 0, "created_at", LocalDateTime.now().minusNanos(graceMs * 1_000_000L))
-                .select("id"));
+                .select("id")
+                .orderByAsc("id")
+                .last("LIMIT 1000"));
         pending.forEach(submission -> dispatcher.dispatch(submission.getId()));
     }
 }
