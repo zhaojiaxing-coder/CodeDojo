@@ -15,7 +15,8 @@ import java.nio.file.Path;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
@@ -35,11 +36,18 @@ public class ProcessExecutor implements JudgeExecutor {
      * stdout/stderr 读取是阻塞 I/O，不能占用 JVM 公共 ForkJoinPool。
      * 2 个 worker 每次最多占 2 个 drain 线程，另留余量给同步“运行”请求。
      */
-    private final ExecutorService drainExecutor = Executors.newFixedThreadPool(8, runnable -> {
-        Thread thread = new Thread(runnable, "judge-output-drain");
-        thread.setDaemon(true);
-        return thread;
-    });
+    private final ExecutorService drainExecutor = new ThreadPoolExecutor(
+            8,
+            8,
+            0L,
+            TimeUnit.MILLISECONDS,
+            new ArrayBlockingQueue<>(64),
+            runnable -> {
+                Thread thread = new Thread(runnable, "judge-output-drain");
+                thread.setDaemon(true);
+                return thread;
+            },
+            new ThreadPoolExecutor.CallerRunsPolicy());
 
     @Override
     public ExecutionResult execute(ExecutionRequest request) {
