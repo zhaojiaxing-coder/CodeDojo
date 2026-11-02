@@ -116,6 +116,7 @@ mysql -uroot -e "RENAME TABLE codedojo.x TO codedojo_new.x, ...; "   # 逐表换
 - **C8（requires-rebuild 簇 / 参考解唯一 oracle）已收口：只交付结构，不写消费方**。
   结构部分在 `V1__baseline.sql`：`reference_solution.language`、`question.time_limit_ms`、
   `app_user.status`、`judge_case.reviewed_by/at` 四列（全部 nullable、无 backfill）。
+  其中 `app_user.status` 现已由 `JwtAuthFilter` 消费；其余三列仍按原计划等待后续模块。
   消费方（读 `language`、把 requires-rebuild 接到参考解上）刻意不写：importer 冻结着，
   `language` 列会长期为空 → 可用 oracle 数为 0 → 配合「证据不足拒写」，现在写只会拿到一个
   恒假的分支。等允许动 importer 的那一轮一起做。

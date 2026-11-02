@@ -1,6 +1,7 @@
 package com.codedojo.security;
 
 import com.codedojo.auth.model.UserRole;
+import com.codedojo.auth.model.UserStatus;
 import com.codedojo.auth.persistence.AppUserMapper;
 import com.codedojo.auth.model.entity.AppUser;
 import io.jsonwebtoken.Claims;
@@ -40,7 +41,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                 String username = claims.getSubject();
                 Long userId = jwtUtil.parseUserId(claims);
                 if (username != null && userId != null) {
-                    UserRole role = effectiveRole(jwtUtil.parseRole(claims), userId);
+                    UserRole role = effectiveRole(userId);
                     if (role != null) {
                         LoginUser loginUser = new LoginUser(userId, username, role);
                         var auth = new UsernamePasswordAuthenticationToken(
@@ -61,21 +62,17 @@ public class JwtAuthFilter extends OncePerRequestFilter {
      * 权限只认库里的角色，不认 token 里写了什么。
      *
      * <p>token 是自签式的：application-local.yaml 那把开发密钥就提交在仓库里，任何忘了
-     * 切到 deploy profile 的部署，别人都能自造一个 {@code role=ADMIN} 的 token 走通管理接口；
-     * 把管理员降权或删号之后，旧 token 在一整天内照样好使。所以自称 ADMIN 时必须回查
-     * {@code app_user.role}：库里不是 ADMIN 就降级，库里没这个人就不再是已登录状态。
+     * 切到 deploy profile 的部署，别人都能自造一个 {@code role=ADMIN} 的 token 走通管理接口。
+     * 所以角色只认库内值，token 里的 role 仅作为兼容旧格式的载荷存在。
      *
-     * <p>USER 声明不回查——那是每一次请求的热路径，而它拿不到任何管理员能力。
-     * 代价是「库里把人升为 ADMIN」需要等 token 刷新后才生效，方向上是安全的（延迟给权）。
+     * <p>每次请求都回查用户状态：删号或停用必须立即让旧 token 失效，不能等 24 小时过期。
+     * 这是每请求一次主键查询的代价，换取账号撤销的确定性。
      *
      * @return 生效角色；null 表示该 token 不再对应任何可用身份
      */
-    private UserRole effectiveRole(UserRole claimedRole, Long userId) {
-        if (claimedRole != UserRole.ADMIN) {
-            return claimedRole;
-        }
+    private UserRole effectiveRole(Long userId) {
         AppUser stored = appUserMapper.selectById(userId);
-        if (stored == null) {
+        if (stored == null || UserStatus.from(stored.getStatus()) != UserStatus.ACTIVE) {
             return null;
         }
         return UserRole.from(stored.getRole());

@@ -17,5 +17,6 @@ public class AppUser {
     private String passwordHash;
     /** USER / ADMIN */
     private String role;
+    private String status;
     private LocalDateTime createdAt;
 }

@@ -76,11 +76,14 @@ CODEDOJO_DB_PORT=3307 CODEDOJO_DB_PASSWORD=root ./mvnw spring-boot:run
 
 ```bash
 docker compose -f docker-compose.deploy.yml up -d
+export CODEDOJO_DB_PASSWORD="<数据库密码>"       # deploy profile 不再提供 root 默认密码
 export JWT_SECRET="$(openssl rand -base64 48)"   # 必须显式注入，至少 32 字节
 SPRING_PROFILES_ACTIVE=deploy ./mvnw spring-boot:run
 ```
 
 部署模式的 MySQL 同样在宿主 **3307**（`application-deploy.yaml` 已按此配置），因此可以与本机 3306 的原生 MySQL 共存。
+数据库密码必须显式注入；Kafka / Redis 地址可分别用 `CODEDOJO_KAFKA_SERVERS`、`CODEDOJO_REDIS_HOST`、
+`CODEDOJO_REDIS_PORT` 覆盖。
 
 `JWT_SECRET` 缺失或不足 32 字节时应用会**直接拒绝启动**（`jwt.secret` 不设默认值，避免用源码里的固定密钥签发 Token）。本地模式的开发密钥写在 `application-local.yaml`，仅供本机使用。
 

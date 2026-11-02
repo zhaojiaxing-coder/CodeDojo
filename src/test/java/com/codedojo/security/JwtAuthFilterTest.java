@@ -1,6 +1,7 @@
 package com.codedojo.security;
 
 import com.codedojo.auth.model.UserRole;
+import com.codedojo.auth.model.UserStatus;
 import com.codedojo.auth.persistence.AppUserMapper;
 import com.codedojo.auth.model.entity.AppUser;
 import io.jsonwebtoken.Claims;
@@ -74,6 +75,7 @@ class JwtAuthFilterTest {
         AppUser stored = new AppUser();
         stored.setId(7L);
         stored.setRole(UserRole.USER.value());
+        stored.setStatus(UserStatus.ACTIVE.value());
         when(appUserMapper.selectById(7L)).thenReturn(stored);
 
         presentToken(UserRole.ADMIN);
@@ -93,6 +95,7 @@ class JwtAuthFilterTest {
         AppUser stored = new AppUser();
         stored.setId(7L);
         stored.setRole(UserRole.ADMIN.value());
+        stored.setStatus(UserStatus.ACTIVE.value());
         when(appUserMapper.selectById(7L)).thenReturn(stored);
 
         presentToken(UserRole.ADMIN);
@@ -113,13 +116,33 @@ class JwtAuthFilterTest {
     }
 
     @Test
-    @DisplayName("普通 USER 不必回查库，仍然照常登录")
-    void normalUserClaimNeedsNoLookup() throws Exception {
+    @DisplayName("普通 USER 也回查库，账号存在且 ACTIVE 才登录")
+    void activeUserTokenIsAuthenticated() throws Exception {
+        AppUser stored = new AppUser();
+        stored.setId(7L);
+        stored.setRole(UserRole.USER.value());
+        stored.setStatus(UserStatus.ACTIVE.value());
+        when(appUserMapper.selectById(7L)).thenReturn(stored);
+
         presentToken(UserRole.USER);
 
         LoginUser principal = SecurityUtil.currentUser();
         assertThat(principal).isNotNull();
         assertThat(principal.getRole()).isEqualTo(UserRole.USER);
         assertThat(SecurityUtil.currentUserId()).isEqualTo(7L);
+    }
+
+    @Test
+    @DisplayName("账号已停用 → 旧 token 立即失效")
+    void disabledUserTokenIsRejected() throws Exception {
+        AppUser stored = new AppUser();
+        stored.setId(7L);
+        stored.setRole(UserRole.USER.value());
+        stored.setStatus(UserStatus.DISABLED.value());
+        when(appUserMapper.selectById(7L)).thenReturn(stored);
+
+        presentToken(UserRole.USER);
+
+        assertThat(SecurityUtil.currentUser()).isNull();
     }
 }
