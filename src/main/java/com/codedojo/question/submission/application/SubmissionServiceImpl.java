@@ -10,7 +10,6 @@ import com.codedojo.judge.language.LanguageRegistry;
 import com.codedojo.judge.model.RunReport;
 import com.codedojo.judge.JudgeInfrastructureException;
 import com.codedojo.question.submission.worker.JudgeTaskDispatcher;
-import com.codedojo.question.submission.worker.kafka.JudgeConstants;
 import com.codedojo.question.submission.application.SubmissionService;
 import com.codedojo.question.persistence.QuestionMapper;
 import com.codedojo.question.persistence.SubmissionMapper;
@@ -152,7 +151,7 @@ public class SubmissionServiceImpl implements SubmissionService {
         submission.setQuestionId(question.getId());
         submission.setCode(code);
         submission.setLanguage(resolvedLanguage.name());
-        submission.setStatus(JudgeConstants.STATUS_QUEUED);
+        submission.setStatus(SubmissionStatus.QUEUED.value);
         submission.setVerdict(null);
         submission.setFailureReason(null);
         submissionMapper.insert(submission);
@@ -207,7 +206,7 @@ public class SubmissionServiceImpl implements SubmissionService {
      * 「是不是还在排队」，那是把状态与结果塞进同一个字段的后果；现在不再猜。
      */
     private String resolveStatus(String status) {
-        return SubmissionStatus.isValid(status) ? status : JudgeConstants.STATUS_DONE;
+        return SubmissionStatus.isValid(status) ? status : SubmissionStatus.DONE.value;
     }
 
     private Question requireQuestion(String slug) {

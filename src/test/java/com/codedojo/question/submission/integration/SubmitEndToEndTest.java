@@ -1,8 +1,8 @@
-package com.codedojo;
+package com.codedojo.question.submission.integration;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.codedojo.question.submission.worker.JudgeTaskProcessor;
-import com.codedojo.question.submission.worker.kafka.JudgeConstants;
+import com.codedojo.question.model.enums.SubmissionStatus;
 import com.codedojo.auth.persistence.AppUserMapper;
 import com.codedojo.question.persistence.JudgeCaseMapper;
 import com.codedojo.question.persistence.QuestionMapper;
@@ -220,13 +220,13 @@ class SubmitEndToEndTest {
         submission.setQuestionId(question.getId());
         submission.setCode(SUM_AC);
         submission.setLanguage("Java");
-        submission.setStatus(JudgeConstants.STATUS_QUEUED);
+        submission.setStatus(SubmissionStatus.QUEUED.value);
         submissionMapper.insert(submission);
 
         judgeTaskProcessor.process(submission.getId());
 
         Submission after = submissionMapper.selectById(submission.getId());
-        assertThat(after.getStatus()).isEqualTo(JudgeConstants.STATUS_DONE);
+        assertThat(after.getStatus()).isEqualTo(SubmissionStatus.DONE.value);
         assertThat(after.getVerdict())
                 .as("平台侧失败时 verdict 必须为空：verdict 只装用户代码的结果")
                 .isNull();
@@ -248,7 +248,7 @@ class SubmitEndToEndTest {
         submission.setQuestionId(question.getId());
         submission.setCode(SUM_AC);
         submission.setLanguage("Java");
-        submission.setStatus(JudgeConstants.STATUS_QUEUED);
+        submission.setStatus(SubmissionStatus.QUEUED.value);
         submissionMapper.insert(submission);
 
         judgeTaskProcessor.process(submission.getId());

@@ -1,17 +1,11 @@
 package com.codedojo.question.submission.worker;
 
-import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
-import com.codedojo.question.persistence.SubmissionMapper;
-import com.codedojo.question.submission.model.entity.Submission;
+import com.codedojo.question.model.enums.FailureReason;
+import com.codedojo.question.submission.lifecycle.SubmissionLifecycle;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
 
-import java.util.List;
-
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.timeout;
@@ -28,23 +22,16 @@ class LocalJudgeTaskDispatcherTest {
 
     @Test
     @DisplayName("重试耗尽：写终态 failure_reason=SYSTEM_ERROR，而不是留在 queued")
-    @SuppressWarnings("unchecked")
     void marksSystemFailureAfterRetriesExhausted() {
         JudgeTaskProcessor processor = mock(JudgeTaskProcessor.class);
         doThrow(new RuntimeException("judge infra down")).when(processor).process(anyLong());
-        SubmissionMapper mapper = mock(SubmissionMapper.class);
-        LocalJudgeTaskDispatcher dispatcher = new LocalJudgeTaskDispatcher(processor, mapper);
+        SubmissionLifecycle lifecycle = mock(SubmissionLifecycle.class);
+        LocalJudgeTaskDispatcher dispatcher = new LocalJudgeTaskDispatcher(processor, lifecycle);
 
         dispatcher.dispatch(7L);
 
-        ArgumentCaptor<UpdateWrapper<Submission>> captor = ArgumentCaptor.forClass(UpdateWrapper.class);
         // 三次尝试之间有退避 sleep，给足时间
-        verify(mapper, timeout(20_000).atLeastOnce()).update(isNull(), captor.capture());
-
-        List<String> sets = captor.getAllValues().stream().map(UpdateWrapper::getSqlSet).toList();
-        List<Object> values = captor.getAllValues().stream()
-                .flatMap(wrapper -> wrapper.getParamNameValuePairs().values().stream()).toList();
-        assertThat(sets).as("必须有一条 UPDATE 显式写 failure_reason").anyMatch(paramNames -> paramNames.contains("failure_reason"));
-        assertThat(values).as("终态原因必须是 SYSTEM_ERROR").contains("SYSTEM_ERROR");
+        verify(lifecycle, timeout(20_000))
+                .finishUnownedQueued(7L, FailureReason.SYSTEM_ERROR);
     }
 }

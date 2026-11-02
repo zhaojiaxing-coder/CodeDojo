@@ -1,7 +1,7 @@
 package com.codedojo.question.submission.worker;
 
-import com.codedojo.question.submission.worker.kafka.JudgeConstants;
 import com.codedojo.question.persistence.SubmissionMapper;
+import com.codedojo.question.model.enums.SubmissionStatus;
 import com.codedojo.question.submission.model.entity.Submission;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -31,7 +31,7 @@ class StuckSubmissionReaperTest {
         submission.setQuestionId(1L);
         submission.setCode("public class Main{}");
         submission.setLanguage("Java");
-        submission.setStatus(JudgeConstants.STATUS_RUNNING);
+        submission.setStatus(SubmissionStatus.RUNNING.value);
         submission.setWorkerToken(token);
         submission.setLeaseUntil(leaseUntil);
         submissionMapper.insert(submission);
@@ -51,7 +51,7 @@ class StuckSubmissionReaperTest {
 
         assertThat(reclaimed).isGreaterThan(0);
         Submission after = reload(id);
-        assertThat(after.getStatus()).isEqualTo(JudgeConstants.STATUS_QUEUED);
+        assertThat(after.getStatus()).isEqualTo(SubmissionStatus.QUEUED.value);
         // 旧写法用实体做 UPDATE（reset.setWorkerToken(null)），在默认字段策略下这两列
         // 根本不会出现在 SET 子句里：状态回到了 queued，脏 token 与脏租约却留在行上。
         assertThat(after.getWorkerToken())
@@ -67,7 +67,7 @@ class StuckSubmissionReaperTest {
         reaper.reclaimExpiredLeases();
 
         Submission after = reload(id);
-        assertThat(after.getStatus()).isEqualTo(JudgeConstants.STATUS_RUNNING);
+        assertThat(after.getStatus()).isEqualTo(SubmissionStatus.RUNNING.value);
         assertThat(after.getWorkerToken()).isEqualTo("busy-worker");
     }
 }

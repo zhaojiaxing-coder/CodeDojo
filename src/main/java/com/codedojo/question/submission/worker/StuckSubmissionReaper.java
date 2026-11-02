@@ -1,11 +1,11 @@
 package com.codedojo.question.submission.worker;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.codedojo.question.submission.worker.JudgeTaskDispatcher;
-import com.codedojo.question.submission.worker.kafka.JudgeConstants;
+import com.codedojo.question.model.enums.SubmissionStatus;
 import com.codedojo.question.persistence.SubmissionMapper;
 import com.codedojo.question.submission.model.entity.Submission;
+import com.codedojo.question.submission.lifecycle.SubmissionLifecycle;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
@@ -34,6 +34,7 @@ public class StuckSubmissionReaper {
 
     private final SubmissionMapper submissionMapper;
     private final JudgeTaskDispatcher dispatcher;
+    private final SubmissionLifecycle submissionLifecycle;
     /**
      * 只重投「已经 queued 超过这么久」的行。刚提交的那条由 submit 路径自己投递，
      * 不必等回收器；留出宽限是为了不把每一次正常提交都重复投一遍。
@@ -42,9 +43,11 @@ public class StuckSubmissionReaper {
 
     public StuckSubmissionReaper(SubmissionMapper submissionMapper,
                                  JudgeTaskDispatcher dispatcher,
+                                 SubmissionLifecycle submissionLifecycle,
                                  @Value("${judge.reaper-stale-grace-ms:120000}") long staleGraceMs) {
         this.submissionMapper = submissionMapper;
         this.dispatcher = dispatcher;
+        this.submissionLifecycle = submissionLifecycle;
         this.staleGraceMs = staleGraceMs;
     }
 
@@ -58,12 +61,7 @@ public class StuckSubmissionReaper {
      * @return 被回收的行数
      */
     public int reclaimExpiredLeases() {
-        return submissionMapper.update(null, new UpdateWrapper<Submission>()
-                .eq("status", JudgeConstants.STATUS_RUNNING)
-                .and(wrapper -> wrapper.isNull("lease_until").or().le("lease_until", LocalDateTime.now()))
-                .set("status", JudgeConstants.STATUS_QUEUED)
-                .set("worker_token", null)
-                .set("lease_until", null));
+        return submissionLifecycle.requeueExpired(LocalDateTime.now());
     }
 
     /** 启动后立刻扫一次：等价于原来那两处启动兜底，但只有一份实现。 */
@@ -85,7 +83,7 @@ public class StuckSubmissionReaper {
             log.warn("回收失效租约的判题任务: {} 条", reclaimed);
         }
         List<Submission> pending = submissionMapper.selectList(new QueryWrapper<Submission>()
-                .eq("status", JudgeConstants.STATUS_QUEUED)
+                .eq("status", SubmissionStatus.QUEUED.value)
                 .le(graceMs > 0, "created_at", LocalDateTime.now().minusNanos(graceMs * 1_000_000L))
                 .select("id"));
         pending.forEach(submission -> dispatcher.dispatch(submission.getId()));

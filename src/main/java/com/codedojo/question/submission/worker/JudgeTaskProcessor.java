@@ -1,8 +1,6 @@
 package com.codedojo.question.submission.worker;
 
-import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.codedojo.judge.engine.JudgeEngine;
-import com.codedojo.question.submission.worker.kafka.JudgeConstants;
 import com.codedojo.judge.language.LanguageRegistry;
 import com.codedojo.judge.model.CaseInput;
 import com.codedojo.judge.model.JudgeReport;
@@ -15,6 +13,7 @@ import com.codedojo.question.model.entity.JudgeCase;
 import com.codedojo.question.model.entity.Question;
 import com.codedojo.question.model.enums.FailureReason;
 import com.codedojo.question.model.enums.SubmissionStatus;
+import com.codedojo.question.submission.lifecycle.SubmissionLifecycle;
 import com.codedojo.question.submission.result.JudgeResultWriter;
 import com.codedojo.question.judgecase.application.JudgeCaseService;
 import com.codedojo.question.browse.application.QuestionService;
@@ -37,11 +36,13 @@ public class JudgeTaskProcessor {
     private final QuestionMapper questionMapper;
     private final QuestionService questionService;
     private final JudgeResultWriter judgeResultWriter;
+    private final SubmissionLifecycle submissionLifecycle;
 
     public JudgeTaskProcessor(JudgeEngine judgeEngine, LanguageRegistry languageRegistry,
                               SubmissionMapper submissionMapper, JudgeCaseMapper judgeCaseMapper,
                               QuestionMapper questionMapper, QuestionService questionService,
-                              JudgeResultWriter judgeResultWriter) {
+                              JudgeResultWriter judgeResultWriter,
+                              SubmissionLifecycle submissionLifecycle) {
         this.judgeEngine = judgeEngine;
         this.languageRegistry = languageRegistry;
         this.submissionMapper = submissionMapper;
@@ -49,6 +50,7 @@ public class JudgeTaskProcessor {
         this.questionMapper = questionMapper;
         this.questionService = questionService;
         this.judgeResultWriter = judgeResultWriter;
+        this.submissionLifecycle = submissionLifecycle;
     }
 
     public void process(Long submissionId) {
@@ -59,16 +61,7 @@ public class JudgeTaskProcessor {
         String workerToken = UUID.randomUUID().toString();
         LocalDateTime now = LocalDateTime.now();
         LocalDateTime leaseUntil = now.plusMinutes(LEASE_MINUTES);
-        int claimed = submissionMapper.update(null, new UpdateWrapper<Submission>()
-                .eq("id", submissionId)
-                .and(wrapper -> wrapper.eq("status", JudgeConstants.STATUS_QUEUED)
-                        .or(running -> running.eq("status", JudgeConstants.STATUS_RUNNING)
-                                .and(expired -> expired.isNull("lease_until")
-                                        .or().le("lease_until", now))))
-                .set("status", JudgeConstants.STATUS_RUNNING)
-                .set("worker_token", workerToken)
-                .set("lease_until", leaseUntil));
-        if (claimed == 0) {
+        if (!submissionLifecycle.claim(submissionId, workerToken, leaseUntil)) {
             return;
         }
 
@@ -115,37 +108,13 @@ public class JudgeTaskProcessor {
 
     /** 平台侧没跑成：只写 failure_reason，verdict 保持为空（两者互斥）。 */
     private void finishWithoutCases(Submission submission, FailureReason reason, String workerToken) {
-        submission.setStatus(JudgeConstants.STATUS_DONE);
-        submission.setVerdict(null);
-        submission.setFailureReason(reason.name());
-        submission.setWorkerToken(null);
-        submission.setLeaseUntil(null);
-        completeOwned(submission, workerToken);
+        if (!submissionLifecycle.completeOwnedFailure(submission.getId(), workerToken, reason)) {
+            throw new IllegalStateException("判题租约已丢失：submission=" + submission.getId());
+        }
     }
 
     private void releaseClaim(Long submissionId, String workerToken) {
-        submissionMapper.update(null, new UpdateWrapper<Submission>()
-                .eq("id", submissionId)
-                .eq("status", JudgeConstants.STATUS_RUNNING)
-                .eq("worker_token", workerToken)
-                .set("status", JudgeConstants.STATUS_QUEUED)
-                .set("worker_token", null)
-                .set("lease_until", null));
-    }
-
-    private void completeOwned(Submission submission, String workerToken) {
-        int updated = submissionMapper.update(null, new UpdateWrapper<Submission>()
-                .eq("id", submission.getId())
-                .eq("status", JudgeConstants.STATUS_RUNNING)
-                .eq("worker_token", workerToken)
-                .set("status", submission.getStatus())
-                .set("verdict", submission.getVerdict())
-                .set("failure_reason", submission.getFailureReason())
-                .set("worker_token", null)
-                .set("lease_until", null));
-        if (updated != 1) {
-            throw new IllegalStateException("判题租约已丢失：submission=" + submission.getId());
-        }
+        submissionLifecycle.release(submissionId, workerToken);
     }
 
     /**
@@ -153,10 +122,6 @@ public class JudgeTaskProcessor {
      * 那是「同一件事两个字段各说一遍」的产物；现在 status 是唯一来源。
      */
     private boolean isTerminal(Submission submission) {
-        if (!SubmissionStatus.isValid(submission.getStatus())) {
-            return false;
-        }
-        return !JudgeConstants.STATUS_QUEUED.equals(submission.getStatus())
-                && !JudgeConstants.STATUS_RUNNING.equals(submission.getStatus());
+        return SubmissionStatus.isTerminal(submission.getStatus());
     }
 }

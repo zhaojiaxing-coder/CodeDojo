@@ -1,17 +1,17 @@
 package com.codedojo.question.submission.result;
 
-import com.codedojo.question.submission.worker.kafka.JudgeConstants;
 import com.codedojo.judge.model.JudgeReport;
 import com.codedojo.question.persistence.QuestionStatusMapper;
-import com.codedojo.question.persistence.SubmissionMapper;
 import com.codedojo.question.persistence.SubmissionResultMapper;
 import com.codedojo.question.submission.model.dto.CaseResult;
 import com.codedojo.question.submission.model.entity.Submission;
 import com.codedojo.question.submission.model.entity.SubmissionResult;
+import com.codedojo.question.submission.lifecycle.SubmissionLifecycle;
 import com.codedojo.question.model.entity.JudgeCase;
 import com.codedojo.question.model.entity.QuestionStatus;
 import com.codedojo.question.model.enums.Verdict;
 import com.codedojo.question.submission.result.JudgeResultWriter;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.dao.DuplicateKeyException;
@@ -21,6 +21,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
@@ -38,11 +39,16 @@ import static org.mockito.Mockito.when;
 class JudgeResultWriterUnitTest {
 
     private final SubmissionResultMapper submissionResultMapper = mock(SubmissionResultMapper.class);
-    private final SubmissionMapper submissionMapper = mock(SubmissionMapper.class);
     private final QuestionStatusMapper questionStatusMapper = mock(QuestionStatusMapper.class);
+    private final SubmissionLifecycle submissionLifecycle = mock(SubmissionLifecycle.class);
 
     private final JudgeResultWriter writer =
-            new JudgeResultWriter(submissionResultMapper, submissionMapper, questionStatusMapper);
+            new JudgeResultWriter(submissionResultMapper, questionStatusMapper, submissionLifecycle);
+
+    @BeforeEach
+    void allowLifecycleCompletion() {
+        when(submissionLifecycle.completeOwned(any(), anyString(), any(Submission.class))).thenReturn(true);
+    }
 
     @Test
     void rejectsResultWithoutCaseIdentity() {
@@ -50,7 +56,7 @@ class JudgeResultWriterUnitTest {
         JudgeReport report = JudgeReport.graded(Verdict.AC,
                 List.of(new CaseResult(null, Verdict.AC, "3", 5)), null);
 
-        assertThatThrownBy(() -> writer.persist(submission, report, List.of(caseWithId(9L))))
+        assertThatThrownBy(() -> writer.persist(submission, report, List.of(caseWithId(9L)), "worker-1"))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("judgeCaseId");
     }
@@ -61,7 +67,7 @@ class JudgeResultWriterUnitTest {
         JudgeReport report = JudgeReport.graded(Verdict.AC,
                 List.of(new CaseResult(404L, Verdict.AC, "3", 5)), null);
 
-        assertThatThrownBy(() -> writer.persist(submission, report, List.of(caseWithId(9L))))
+        assertThatThrownBy(() -> writer.persist(submission, report, List.of(caseWithId(9L)), "worker-1"))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("404");
     }
@@ -73,7 +79,7 @@ class JudgeResultWriterUnitTest {
                 new CaseResult(11L, Verdict.AC, "3", 5),
                 new CaseResult(22L, Verdict.WA, "0", 6)), null);
 
-        writer.persist(submission, report, List.of(caseWithId(11L), caseWithId(22L)));
+        writer.persist(submission, report, List.of(caseWithId(11L), caseWithId(22L)), "worker-1");
 
         ArgumentCaptor<SubmissionResult> captor = ArgumentCaptor.forClass(SubmissionResult.class);
         verify(submissionResultMapper, times(2)).insert(captor.capture());
@@ -100,12 +106,11 @@ class JudgeResultWriterUnitTest {
         when(questionStatusMapper.insert(any(QuestionStatus.class)))
                 .thenThrow(new DuplicateKeyException("question_status.PRIMARY"));
 
-        writer.persist(submission, report, List.of(caseWithId(11L)));
+        writer.persist(submission, report, List.of(caseWithId(11L)), "worker-1");
 
         verify(submissionResultMapper).insert(any(SubmissionResult.class));
-        assertThat(submission.getStatus()).isEqualTo(JudgeConstants.STATUS_DONE);
         assertThat(submission.getVerdict()).isEqualTo("AC");
-        verify(submissionMapper).updateById(submission);
+        verify(submissionLifecycle).completeOwned(1L, "worker-1", submission);
         // 输的一方退化成不看行的 UPDATE：本事务快照在更早的读取时就定了，
         // 看不到并发赢家刚提交的那行，所以不能再 selectOne 一次
         verify(questionStatusMapper).update(isNull(), any());

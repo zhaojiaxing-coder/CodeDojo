@@ -2,10 +2,8 @@ package com.codedojo.question.submission.result;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
-import com.codedojo.question.submission.worker.kafka.JudgeConstants;
 import com.codedojo.judge.model.JudgeReport;
 import com.codedojo.question.persistence.QuestionStatusMapper;
-import com.codedojo.question.persistence.SubmissionMapper;
 import com.codedojo.question.persistence.SubmissionResultMapper;
 import com.codedojo.question.submission.model.dto.CaseResult;
 import com.codedojo.question.submission.model.entity.Submission;
@@ -14,6 +12,7 @@ import com.codedojo.question.model.entity.JudgeCase;
 import com.codedojo.question.model.entity.QuestionStatus;
 import com.codedojo.question.model.enums.QuestionStatusType;
 import com.codedojo.question.model.enums.Verdict;
+import com.codedojo.question.submission.lifecycle.SubmissionLifecycle;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
@@ -35,20 +34,15 @@ import java.util.stream.Collectors;
 public class JudgeResultWriter {
 
     private final SubmissionResultMapper submissionResultMapper;
-    private final SubmissionMapper submissionMapper;
     private final QuestionStatusMapper questionStatusMapper;
+    private final SubmissionLifecycle submissionLifecycle;
 
     public JudgeResultWriter(SubmissionResultMapper submissionResultMapper,
-                             SubmissionMapper submissionMapper,
-                             QuestionStatusMapper questionStatusMapper) {
+                             QuestionStatusMapper questionStatusMapper,
+                             SubmissionLifecycle submissionLifecycle) {
         this.submissionResultMapper = submissionResultMapper;
-        this.submissionMapper = submissionMapper;
         this.questionStatusMapper = questionStatusMapper;
-    }
-
-    @Transactional
-    public void persist(Submission submission, JudgeReport report, List<JudgeCase> cases) {
-        persist(submission, report, cases, null);
+        this.submissionLifecycle = submissionLifecycle;
     }
 
     @Transactional
@@ -57,7 +51,6 @@ public class JudgeResultWriter {
                 new QueryWrapper<SubmissionResult>().eq("submission_id", submission.getId()));
         if (existing != null && existing > 0) {
             log.warn("submission results already exist, skip: {}", submission.getId());
-            submission.setStatus(JudgeConstants.STATUS_DONE);
             completeSubmission(submission, workerToken);
             return;
         }
@@ -85,7 +78,6 @@ public class JudgeResultWriter {
             } catch (DuplicateKeyException e) {
                 // 唯一索引兜底：并发下另一消费者已写入同一明细，放弃本次写入
                 log.warn("duplicate submission_result ignored: submission={} case={}", submission.getId(), caseId);
-                submission.setStatus(JudgeConstants.STATUS_DONE);
                 submission.setVerdict(report.verdict() == null ? null : report.verdict().name());
                 submission.setFailureReason(report.failureReason() == null ? null : report.failureReason().name());
                 completeSubmission(submission, workerToken);
@@ -97,7 +89,6 @@ public class JudgeResultWriter {
         }
 
         long maxMs = caseResults.stream().mapToLong(CaseResult::getTimeMs).max().orElse(0);
-        submission.setStatus(JudgeConstants.STATUS_DONE);
         submission.setVerdict(report.verdict() == null ? null : report.verdict().name());
         submission.setFailureReason(report.failureReason() == null ? null : report.failureReason().name());
         submission.setTimeMs(maxMs);
@@ -112,24 +103,7 @@ public class JudgeResultWriter {
     }
 
     private void completeSubmission(Submission submission, String workerToken) {
-        if (workerToken == null) {
-            submissionMapper.updateById(submission);
-            return;
-        }
-        int updated = submissionMapper.update(null, new UpdateWrapper<Submission>()
-                .eq("id", submission.getId())
-                .eq("status", JudgeConstants.STATUS_RUNNING)
-                .eq("worker_token", workerToken)
-                .set("status", submission.getStatus())
-                .set("verdict", submission.getVerdict())
-                .set("failure_reason", submission.getFailureReason())
-                .set("time_ms", submission.getTimeMs())
-                .set("compile_error", submission.getCompileError())
-                .set("passed_count", submission.getPassedCount())
-                .set("total_count", submission.getTotalCount())
-                .set("worker_token", null)
-                .set("lease_until", null));
-        if (updated != 1) {
+        if (!submissionLifecycle.completeOwned(submission.getId(), workerToken, submission)) {
             throw new IllegalStateException("判题租约已丢失：submission=" + submission.getId());
         }
     }

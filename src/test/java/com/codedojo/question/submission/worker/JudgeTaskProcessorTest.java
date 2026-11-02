@@ -8,6 +8,7 @@ import com.codedojo.question.persistence.JudgeCaseMapper;
 import com.codedojo.question.persistence.QuestionMapper;
 import com.codedojo.question.persistence.SubmissionMapper;
 import com.codedojo.question.submission.model.entity.Submission;
+import com.codedojo.question.submission.lifecycle.SubmissionLifecycle;
 import com.codedojo.question.model.entity.JudgeCase;
 import com.codedojo.question.model.entity.Question;
 import com.codedojo.question.submission.result.JudgeResultWriter;
@@ -20,6 +21,8 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -32,19 +35,22 @@ class JudgeTaskProcessorTest {
     private final QuestionMapper questionMapper = mock(QuestionMapper.class);
     private final QuestionService questionService = mock(QuestionService.class);
     private final JudgeResultWriter judgeResultWriter = mock(JudgeResultWriter.class);
+    private final SubmissionLifecycle submissionLifecycle = mock(SubmissionLifecycle.class);
     private JudgeTaskProcessor processor;
 
     @BeforeEach
     void setUp() {
         processor = new JudgeTaskProcessor(judgeEngine, new LanguageRegistry(List.of(new JavaLanguage())),
-                submissionMapper, judgeCaseMapper, questionMapper, questionService, judgeResultWriter);
+                submissionMapper, judgeCaseMapper, questionMapper, questionService, judgeResultWriter,
+                submissionLifecycle);
     }
 
     @Test
     void infrastructureFailureReleasesClaimAndPropagatesForRetry() {
         Submission submission = submission("queued");
         when(submissionMapper.selectById(1L)).thenReturn(submission);
-        when(submissionMapper.update(any(), any())).thenReturn(1);
+        when(submissionLifecycle.claim(eq(1L), anyString(), any())).thenReturn(true);
+        when(submissionLifecycle.release(eq(1L), anyString())).thenReturn(true);
         when(questionMapper.selectById(2L)).thenReturn(question());
         when(judgeCaseMapper.selectList(any())).thenReturn(List.of(testCase()));
         when(judgeEngine.judge(any(), any(), any()))
@@ -55,7 +61,8 @@ class JudgeTaskProcessorTest {
                 .hasMessageContaining("judge task failed");
 
         // 一次 claim + 一次释放；任务保持 queued，Kafka/local 才能继续重试。
-        verify(submissionMapper, org.mockito.Mockito.times(2)).update(any(), any());
+        verify(submissionLifecycle).claim(eq(1L), anyString(), any());
+        verify(submissionLifecycle).release(eq(1L), anyString());
         verify(judgeResultWriter, never()).persist(any(), any(), any(), any());
     }
 
@@ -64,7 +71,7 @@ class JudgeTaskProcessorTest {
         Submission submission = submission("running");
         submission.setLeaseUntil(LocalDateTime.now().plusMinutes(1));
         when(submissionMapper.selectById(1L)).thenReturn(submission);
-        when(submissionMapper.update(any(), any())).thenReturn(0);
+        when(submissionLifecycle.claim(eq(1L), anyString(), any())).thenReturn(false);
 
         processor.process(1L);
 

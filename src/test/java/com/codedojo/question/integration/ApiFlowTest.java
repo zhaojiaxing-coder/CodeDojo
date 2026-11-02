@@ -1,4 +1,4 @@
-package com.codedojo.question.browse.api;
+package com.codedojo.question.integration;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.codedojo.auth.persistence.AppUserMapper;

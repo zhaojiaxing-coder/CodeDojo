@@ -15,14 +15,25 @@ public enum SubmissionStatus {
     }
 
     public static boolean isValid(String status) {
+        return from(status) != null;
+    }
+
+    public static boolean isTerminal(String status) {
+        SubmissionStatus submissionStatus = from(status);
+        return submissionStatus != null
+                && submissionStatus != QUEUED
+                && submissionStatus != RUNNING;
+    }
+
+    private static SubmissionStatus from(String status) {
         if (status == null) {
-            return false;
+            return null;
         }
         for (SubmissionStatus candidate : values()) {
             if (candidate.value.equals(status)) {
-                return true;
+                return candidate;
             }
         }
-        return false;
+        return null;
     }
 }

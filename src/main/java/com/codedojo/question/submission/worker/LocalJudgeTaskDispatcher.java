@@ -1,10 +1,7 @@
 package com.codedojo.question.submission.worker;
 
-import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
-import com.codedojo.question.submission.worker.kafka.JudgeConstants;
-import com.codedojo.question.persistence.SubmissionMapper;
-import com.codedojo.question.submission.model.entity.Submission;
 import com.codedojo.question.model.enums.FailureReason;
+import com.codedojo.question.submission.lifecycle.SubmissionLifecycle;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
@@ -21,7 +18,7 @@ import java.util.concurrent.TimeUnit;
 @Profile("local")
 public class LocalJudgeTaskDispatcher implements JudgeTaskDispatcher {
     private final JudgeTaskProcessor processor;
-    private final SubmissionMapper submissionMapper;
+    private final SubmissionLifecycle submissionLifecycle;
     private final ExecutorService executor = Executors.newFixedThreadPool(2, runnable -> {
         Thread thread = new Thread(runnable, "local-judge-worker");
         thread.setDaemon(false);
@@ -30,9 +27,9 @@ public class LocalJudgeTaskDispatcher implements JudgeTaskDispatcher {
     private static final int MAX_ATTEMPTS = 3;
     private static final long RETRY_DELAY_MS = 500L;
 
-    public LocalJudgeTaskDispatcher(JudgeTaskProcessor processor, SubmissionMapper submissionMapper) {
+    public LocalJudgeTaskDispatcher(JudgeTaskProcessor processor, SubmissionLifecycle submissionLifecycle) {
         this.processor = processor;
-        this.submissionMapper = submissionMapper;
+        this.submissionLifecycle = submissionLifecycle;
     }
 
     @Override
@@ -40,15 +37,7 @@ public class LocalJudgeTaskDispatcher implements JudgeTaskDispatcher {
         try {
             executor.submit(() -> processWithRetry(submissionId));
         } catch (RejectedExecutionException e) {
-            Submission submission = submissionMapper.selectById(submissionId);
-            if (submission != null) {
-                submission.setStatus(JudgeConstants.STATUS_DONE);
-                submission.setVerdict(null);
-                submission.setFailureReason(com.codedojo.question.model.enums.FailureReason.SYSTEM_ERROR.name());
-                submission.setWorkerToken(null);
-                submission.setLeaseUntil(null);
-                submissionMapper.updateById(submission);
-            }
+            submissionLifecycle.finishUnownedQueued(submissionId, FailureReason.SYSTEM_ERROR);
             throw new IllegalStateException("本地判题队列已关闭", e);
         }
     }
@@ -82,17 +71,10 @@ public class LocalJudgeTaskDispatcher implements JudgeTaskDispatcher {
      * {@code status='queued' AND worker_token IS NULL} 保证只结算确实无人持有的行，
      * 不会覆盖别的 worker 正在判的任务。
      *
-     * <p>必须用 {@code UpdateWrapper.set} 而不是实体：实体里的 null 会被 MyBatis-Plus
-     * 默认字段策略整列丢掉（本轮在真库上验证过这个坑）。
+     * <p>具体 SQL 条件由 {@link SubmissionLifecycle} 独占维护。
      */
     private void markSystemFailure(Long submissionId) {
-        submissionMapper.update(null, new UpdateWrapper<Submission>()
-                .eq("id", submissionId)
-                .eq("status", JudgeConstants.STATUS_QUEUED)
-                .isNull("worker_token")
-                .set("status", JudgeConstants.STATUS_DONE)
-                .set("verdict", null)
-                .set("failure_reason", FailureReason.SYSTEM_ERROR.name()));
+        submissionLifecycle.finishUnownedQueued(submissionId, FailureReason.SYSTEM_ERROR);
     }
 
     @PreDestroy

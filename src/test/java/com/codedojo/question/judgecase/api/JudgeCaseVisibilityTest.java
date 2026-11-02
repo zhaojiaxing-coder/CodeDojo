@@ -1,4 +1,4 @@
-package com.codedojo.question.judgecase.policy;
+package com.codedojo.question.judgecase.api;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.codedojo.auth.persistence.AppUserMapper;
