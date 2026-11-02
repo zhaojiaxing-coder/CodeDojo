@@ -48,7 +48,7 @@ class QuestionContentSanitizeTest {
         user.setRole(UserRole.USER.value());
         appUserMapper.insert(user);
         userId = user.getId();
-        token = jwtUtil.generate(userId, user.getUsername(), UserRole.USER);
+        token = jwtUtil.generate(userId, user.getUsername());
 
         Question question = new Question();
         question.setSlug(SLUG);

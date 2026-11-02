@@ -43,7 +43,7 @@ class LegacyJudgeEndpointTest {
         user.setRole(UserRole.USER.value());
         appUserMapper.insert(user);
         userId = user.getId();
-        token = jwtUtil.generate(userId, user.getUsername(), UserRole.USER);
+        token = jwtUtil.generate(userId, user.getUsername());
     }
 
     @AfterEach

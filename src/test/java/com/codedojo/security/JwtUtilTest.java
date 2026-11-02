@@ -1,6 +1,5 @@
 package com.codedojo.security;
 
-import com.codedojo.auth.model.UserRole;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
@@ -24,10 +23,10 @@ class JwtUtilTest {
     @Test
     void roundTripsToken() {
         JwtUtil util = new JwtUtil(SECRET, 60_000);
-        String token = util.generate(7L, "someone", UserRole.ADMIN);
+        String token = util.generate(7L, "someone");
         var claims = util.parse(token);
         assertThat(util.parseUserId(claims)).isEqualTo(7L);
-        assertThat(util.parseRole(claims)).isEqualTo(UserRole.ADMIN);
+        assertThat(claims.get("role")).isNull();
     }
 
     @Test

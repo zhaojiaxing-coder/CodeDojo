@@ -64,7 +64,7 @@ class JudgeCaseVisibilityTest {
         normal.setRole(UserRole.USER.value());
         appUserMapper.insert(normal);
         normalUserId = normal.getId();
-        normalToken = jwtUtil.generate(normalUserId, normal.getUsername(), UserRole.USER);
+        normalToken = jwtUtil.generate(normalUserId, normal.getUsername());
 
         AppUser admin = new AppUser();
         admin.setUsername("visibility_admin");
@@ -72,7 +72,7 @@ class JudgeCaseVisibilityTest {
         admin.setRole(UserRole.ADMIN.value());
         appUserMapper.insert(admin);
         adminUserId = admin.getId();
-        adminToken = jwtUtil.generate(adminUserId, admin.getUsername(), UserRole.ADMIN);
+        adminToken = jwtUtil.generate(adminUserId, admin.getUsername());
 
         Question question = new Question();
         question.setSlug(SLUG);

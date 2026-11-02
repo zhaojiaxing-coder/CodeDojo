@@ -300,7 +300,7 @@ class SubmitEndToEndTest {
 
     private String userToken() {
         Long id = newUser();
-        return jwtUtil.generate(id, "e2e_user", UserRole.USER);
+        return jwtUtil.generate(id, "e2e_user");
     }
 
     private Long submit(String slug, String code, String token) throws Exception {

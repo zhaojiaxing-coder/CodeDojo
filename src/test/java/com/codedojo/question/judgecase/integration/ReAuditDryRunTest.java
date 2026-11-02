@@ -468,6 +468,6 @@ class ReAuditDryRunTest {
         user.setRole(UserRole.ADMIN.value());
         appUserMapper.insert(user);
         userId = user.getId();
-        return jwtUtil.generate(user.getId(), user.getUsername(), UserRole.ADMIN);
+        return jwtUtil.generate(user.getId(), user.getUsername());
     }
 }

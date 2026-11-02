@@ -1,6 +1,5 @@
 package com.codedojo.security;
 
-import com.codedojo.auth.model.UserRole;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
@@ -30,12 +29,11 @@ public class JwtUtil {
         this.expirationMs = expirationMs;
     }
 
-    public String generate(Long userId, String username, UserRole role) {
+    public String generate(Long userId, String username) {
         Date now = new Date();
         return Jwts.builder()
                 .subject(username)
                 .claim("uid", userId)
-                .claim("role", (role == null ? UserRole.USER : role).value())
                 .issuedAt(now)
                 .expiration(new Date(now.getTime() + expirationMs))
                 .signWith(key)
@@ -56,8 +54,4 @@ public class JwtUtil {
         return null;
     }
 
-    public UserRole parseRole(Claims claims) {
-        Object role = claims.get("role");
-        return UserRole.from(role == null ? null : role.toString());
-    }
 }

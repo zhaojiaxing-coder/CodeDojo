@@ -98,7 +98,7 @@ class ApiFlowTest {
         user.setRole(UserRole.ADMIN.value());
         appUserMapper.insert(user);
         userId = user.getId();
-        token = jwtUtil.generate(userId, user.getUsername(), UserRole.ADMIN);
+        token = jwtUtil.generate(userId, user.getUsername());
 
         Tag tag = new Tag();
         tag.setName("数组");
@@ -285,7 +285,7 @@ class ApiFlowTest {
         normal.setPasswordHash("x");
         normal.setRole(UserRole.USER.value());
         appUserMapper.insert(normal);
-        String userToken = jwtUtil.generate(normal.getId(), normal.getUsername(), UserRole.USER);
+        String userToken = jwtUtil.generate(normal.getId(), normal.getUsername());
         try {
             mockMvc.perform(post("/api/questions/" + SLUG + "/re-audit")
                             .header("Authorization", "Bearer " + userToken))
@@ -328,7 +328,7 @@ class ApiFlowTest {
         try {
             mockMvc.perform(post("/api/judge-cases/" + caseId + "/approve")
                             .header("Authorization",
-                                    "Bearer " + jwtUtil.generate(normal.getId(), normal.getUsername(), UserRole.USER)))
+                                    "Bearer " + jwtUtil.generate(normal.getId(), normal.getUsername())))
                     .andExpect(status().isForbidden());
         } finally {
             appUserMapper.deleteById(normal.getId());

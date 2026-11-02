@@ -49,12 +49,11 @@ class JwtAuthFilterTest {
         SecurityContextHolder.clearContext();
     }
 
-    private void presentToken(UserRole claimedRole) throws ServletException, IOException {
+    private void presentToken() throws ServletException, IOException {
         Claims claims = mock(Claims.class);
         when(claims.getSubject()).thenReturn("alice");
         when(jwtUtil.parse("tok")).thenReturn(claims);
         when(jwtUtil.parseUserId(claims)).thenReturn(7L);
-        when(jwtUtil.parseRole(claims)).thenReturn(claimedRole);
 
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.addHeader("Authorization", "Bearer tok");
@@ -70,15 +69,15 @@ class JwtAuthFilterTest {
     }
 
     @Test
-    @DisplayName("token 自称 ADMIN 但库里是 USER → 不得拿到管理员权限")
-    void adminClaimIsDowngradedWhenDatabaseDisagrees() throws Exception {
+    @DisplayName("权限只由库里的角色决定")
+    void databaseRoleDeterminesAuthority() throws Exception {
         AppUser stored = new AppUser();
         stored.setId(7L);
         stored.setRole(UserRole.USER.value());
         stored.setStatus(UserStatus.ACTIVE.value());
         when(appUserMapper.selectById(7L)).thenReturn(stored);
 
-        presentToken(UserRole.ADMIN);
+        presentToken();
 
         LoginUser principal = SecurityUtil.currentUser();
         assertThat(principal).isNotNull();
@@ -98,7 +97,7 @@ class JwtAuthFilterTest {
         stored.setStatus(UserStatus.ACTIVE.value());
         when(appUserMapper.selectById(7L)).thenReturn(stored);
 
-        presentToken(UserRole.ADMIN);
+        presentToken();
 
         assertThat(SecurityUtil.currentUser().isAdmin()).isTrue();
         assertThat(authorities()).containsExactly("ROLE_ADMIN");
@@ -109,7 +108,7 @@ class JwtAuthFilterTest {
     void deletedUserTokenIsNotAuthenticated() throws Exception {
         when(appUserMapper.selectById(7L)).thenReturn(null);
 
-        presentToken(UserRole.ADMIN);
+        presentToken();
 
         assertThat(SecurityUtil.currentUser())
                 .as("账号已不存在，旧 token 不该还能使").isNull();
@@ -124,7 +123,7 @@ class JwtAuthFilterTest {
         stored.setStatus(UserStatus.ACTIVE.value());
         when(appUserMapper.selectById(7L)).thenReturn(stored);
 
-        presentToken(UserRole.USER);
+        presentToken();
 
         LoginUser principal = SecurityUtil.currentUser();
         assertThat(principal).isNotNull();
@@ -141,7 +140,7 @@ class JwtAuthFilterTest {
         stored.setStatus(UserStatus.DISABLED.value());
         when(appUserMapper.selectById(7L)).thenReturn(stored);
 
-        presentToken(UserRole.USER);
+        presentToken();
 
         assertThat(SecurityUtil.currentUser()).isNull();
     }

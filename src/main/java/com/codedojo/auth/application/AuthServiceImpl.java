@@ -60,7 +60,7 @@ public class AuthServiceImpl implements AuthService {
 
     private AuthResponse buildResponse(AppUser user) {
         UserRole role = UserRole.from(user.getRole());
-        String token = jwtUtil.generate(user.getId(), user.getUsername(), role);
+        String token = jwtUtil.generate(user.getId(), user.getUsername());
         return new AuthResponse(token, user.getId(), user.getUsername(), user.getEmail(), role.value());
     }
 }

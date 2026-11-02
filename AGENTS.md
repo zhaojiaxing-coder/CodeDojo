@@ -99,8 +99,8 @@ mysql -uroot -e "RENAME TABLE codedojo.x TO codedojo_new.x, ...; "   # 逐表换
   拒绝理由一律说成「不存在」（不暴露 id 是否存在），并且归属类接口**在入口就要求登录**
   （`SecurityUtil.requireLogin`）——不能靠「userId 为 null 时查不出东西」兜成一份空响应，
   那与「你真的没有数据」在前端长得一样。
-  仍然散着的东西：controller 里 13 处 `user == null ? null : user.getId()` 的空值兜底
-  （`anyRequest().authenticated()` 下它其实永不触发，属于历史噪音，未清）。
+  控制器只从已认证 principal 直接取用户 id；`anyRequest().authenticated()` 下的
+  `user == null` 历史兜底已清除。
 - **同一个语言有 3 种拼法、5 处产生点**：库里 `submission.language` 存 `'Java'`、
   `question_draft.language` 存 `'java'`，`JavaLanguage.name()` 是 `"Java"`，
   `QuestionDraftServiceImpl` 归一化成小写，`LanguageRegistry` 用小写 key 解析，
