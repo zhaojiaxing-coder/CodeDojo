@@ -1,6 +1,7 @@
 package com.codedojo.question.browse.api;
 
 import com.codedojo.common.Result;
+import com.codedojo.common.RateLimit;
 import com.codedojo.common.model.PageResult;
 import com.codedojo.question.browse.model.dto.QuestionDetail;
 import com.codedojo.question.browse.model.dto.QuestionListItem;
@@ -8,6 +9,7 @@ import com.codedojo.question.browse.model.dto.QuestionNeighbors;
 import com.codedojo.question.browse.model.dto.QuestionQuery;
 import com.codedojo.security.LoginUser;
 import com.codedojo.question.browse.application.QuestionBrowseService;
+import jakarta.validation.Valid;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -26,7 +28,8 @@ public class QuestionController {
     }
 
     @GetMapping
-    public Result<PageResult<QuestionListItem>> list(QuestionQuery query,
+    @RateLimit(limit = 120, windowSeconds = 60)
+    public Result<PageResult<QuestionListItem>> list(@Valid QuestionQuery query,
                                                      @AuthenticationPrincipal LoginUser user) {
         return Result.ok(questionBrowseService.page(query, user.getId()));
     }

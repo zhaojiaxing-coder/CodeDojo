@@ -44,7 +44,7 @@ public class QuestionBrowseService {
     }
 
     public PageResult<QuestionListItem> page(QuestionQuery query, Long userId) {
-        if (hasStatusFilter(query)) {
+        if (hasStatusFilter(query) || hasSearch(query)) {
             return pageWithUserStatus(query, userId);
         }
         QuestionQuery normalized = questionBrowseCache.normalized(query);
@@ -104,7 +104,9 @@ public class QuestionBrowseService {
         if (queryWrapper == null) {
             return new PageResult<>(List.of(), 0, pageNumber, pageSize);
         }
-        applyStatusFilter(queryWrapper, query.getStatus().trim(), userId);
+        if (hasStatusFilter(query)) {
+            applyStatusFilter(queryWrapper, query.getStatus().trim(), userId);
+        }
         QuestionBrowseCache.applySort(queryWrapper, query.getSort(), query.getOrder());
         Page<Question> result = questionMapper.selectPage(new Page<>(pageNumber, pageSize), queryWrapper);
         return new PageResult<>(
@@ -149,6 +151,10 @@ public class QuestionBrowseService {
 
     private boolean hasStatusFilter(QuestionQuery query) {
         return query.getStatus() != null && !query.getStatus().isBlank();
+    }
+
+    private boolean hasSearch(QuestionQuery query) {
+        return query.getSearch() != null && !query.getSearch().isBlank();
     }
 
     private void applyStatusFilter(QueryWrapper<Question> queryWrapper, String status, Long userId) {
