@@ -3,7 +3,7 @@ package com.codedojo.auth.application;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.codedojo.common.BizException;
 import com.codedojo.common.ErrorCode;
-import com.codedojo.auth.persistence.AppUserMapper;
+import com.codedojo.auth.mapper.AppUserMapper;
 import com.codedojo.auth.model.dto.AuthVO;
 import com.codedojo.auth.model.dto.LoginRequest;
 import com.codedojo.auth.model.dto.RegisterRequest;

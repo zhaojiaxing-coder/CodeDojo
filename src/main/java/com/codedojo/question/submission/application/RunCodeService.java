@@ -13,7 +13,7 @@ import com.codedojo.question.judgecase.application.JudgeCaseService;
 import com.codedojo.question.model.entity.JudgeCase;
 import com.codedojo.question.model.entity.Question;
 import com.codedojo.question.model.enums.FailureReason;
-import com.codedojo.question.persistence.JudgeCaseMapper;
+import com.codedojo.question.mapper.JudgeCaseMapper;
 import com.codedojo.judge.model.JudgeCaseResult;
 import com.codedojo.question.submission.model.dto.RunCaseVO;
 import com.codedojo.question.submission.model.dto.RunResultVO;

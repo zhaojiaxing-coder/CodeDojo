@@ -3,8 +3,8 @@ package com.codedojo.question.browse.api;
 import com.codedojo.auth.model.UserRole;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
-import com.codedojo.auth.persistence.AppUserMapper;
-import com.codedojo.question.persistence.QuestionMapper;
+import com.codedojo.auth.mapper.AppUserMapper;
+import com.codedojo.question.mapper.QuestionMapper;
 import com.codedojo.auth.model.entity.AppUser;
 import com.codedojo.question.model.entity.Question;
 import com.codedojo.security.JwtUtil;

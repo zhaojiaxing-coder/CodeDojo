@@ -3,7 +3,7 @@ package com.codedojo.question.submission.lifecycle;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.codedojo.question.model.enums.FailureReason;
 import com.codedojo.question.model.enums.SubmissionStatus;
-import com.codedojo.question.persistence.SubmissionMapper;
+import com.codedojo.question.mapper.SubmissionMapper;
 import com.codedojo.question.submission.model.entity.Submission;
 import org.springframework.stereotype.Component;
 

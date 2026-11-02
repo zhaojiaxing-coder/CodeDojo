@@ -5,7 +5,7 @@ import com.codedojo.question.support.QuestionLookupService;
 import com.codedojo.question.judgecase.domain.AuditPlan;
 import com.codedojo.question.judgecase.policy.ReAuditApplier;
 import com.codedojo.question.judgecase.policy.ReAuditPlanner;
-import com.codedojo.question.persistence.JudgeCaseMapper;
+import com.codedojo.question.mapper.JudgeCaseMapper;
 import com.codedojo.question.model.entity.JudgeCase;
 import com.codedojo.question.model.entity.Question;
 import com.codedojo.question.judgecase.application.JudgeCaseServiceImpl;

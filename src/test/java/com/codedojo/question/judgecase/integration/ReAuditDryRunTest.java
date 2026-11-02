@@ -3,10 +3,10 @@ package com.codedojo.question.judgecase.integration;
 import com.codedojo.auth.model.UserRole;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
-import com.codedojo.auth.persistence.AppUserMapper;
-import com.codedojo.question.persistence.JudgeCaseMapper;
-import com.codedojo.question.persistence.QuestionMapper;
-import com.codedojo.question.persistence.ReferenceSolutionMapper;
+import com.codedojo.auth.mapper.AppUserMapper;
+import com.codedojo.question.mapper.JudgeCaseMapper;
+import com.codedojo.question.mapper.QuestionMapper;
+import com.codedojo.question.mapper.ReferenceSolutionMapper;
 import com.codedojo.question.judgecase.domain.CaseConfidence;
 import com.codedojo.question.judgecase.domain.CaseSource;
 import com.codedojo.question.judgecase.domain.ReplayDecision;

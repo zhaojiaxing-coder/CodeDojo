@@ -4,7 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.codedojo.common.BizException;
 import com.codedojo.common.ErrorCode;
 import com.codedojo.question.support.QuestionLookupService;
-import com.codedojo.question.persistence.JudgeCaseMapper;
+import com.codedojo.question.mapper.JudgeCaseMapper;
 import com.codedojo.question.judgecase.model.dto.ReAuditVO;
 import com.codedojo.question.judgecase.model.dto.JudgeCaseRequest;
 import com.codedojo.question.judgecase.model.dto.JudgeCaseVO;

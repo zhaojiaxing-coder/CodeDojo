@@ -15,8 +15,8 @@ import com.codedojo.question.browse.model.dto.TagVO;
 import com.codedojo.question.model.entity.Question;
 import com.codedojo.question.model.entity.Tag;
 import com.codedojo.question.model.enums.QuestionStatus;
-import com.codedojo.question.persistence.QuestionMapper;
-import com.codedojo.question.persistence.TagMapper;
+import com.codedojo.question.mapper.QuestionMapper;
+import com.codedojo.question.mapper.TagMapper;
 import com.codedojo.question.support.QuestionLookupService;
 import org.springframework.stereotype.Service;
 

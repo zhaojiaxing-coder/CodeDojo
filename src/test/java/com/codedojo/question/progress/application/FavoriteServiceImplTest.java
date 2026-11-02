@@ -2,8 +2,8 @@ package com.codedojo.question.progress.application;
 
 import com.codedojo.question.model.entity.Favorite;
 import com.codedojo.question.model.entity.Question;
-import com.codedojo.question.persistence.FavoriteMapper;
-import com.codedojo.question.persistence.QuestionMapper;
+import com.codedojo.question.mapper.FavoriteMapper;
+import com.codedojo.question.mapper.QuestionMapper;
 import com.codedojo.question.browse.application.QuestionListAssembler;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DuplicateKeyException;

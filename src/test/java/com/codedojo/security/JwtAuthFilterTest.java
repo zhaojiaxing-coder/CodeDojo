@@ -2,7 +2,7 @@ package com.codedojo.security;
 
 import com.codedojo.auth.model.UserRole;
 import com.codedojo.auth.model.UserStatus;
-import com.codedojo.auth.persistence.AppUserMapper;
+import com.codedojo.auth.mapper.AppUserMapper;
 import com.codedojo.auth.model.entity.AppUser;
 import io.jsonwebtoken.Claims;
 import jakarta.servlet.ServletException;

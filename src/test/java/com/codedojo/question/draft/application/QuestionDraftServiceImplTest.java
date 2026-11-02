@@ -6,7 +6,7 @@ import com.codedojo.judge.language.JavaLanguage;
 import com.codedojo.judge.language.LanguageRegistry;
 import com.codedojo.question.support.QuestionLookupService;
 import com.codedojo.question.model.entity.Question;
-import com.codedojo.question.persistence.QuestionDraftMapper;
+import com.codedojo.question.mapper.QuestionDraftMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DuplicateKeyException;
 

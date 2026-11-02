@@ -1,12 +1,12 @@
 package com.codedojo.question.submission.integration;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
-import com.codedojo.auth.persistence.AppUserMapper;
-import com.codedojo.question.persistence.QuestionMapper;
-import com.codedojo.question.persistence.UserQuestionProgressMapper;
-import com.codedojo.question.persistence.SubmissionMapper;
-import com.codedojo.question.persistence.SubmissionResultMapper;
-import com.codedojo.question.persistence.JudgeCaseMapper;
+import com.codedojo.auth.mapper.AppUserMapper;
+import com.codedojo.question.mapper.QuestionMapper;
+import com.codedojo.question.mapper.UserQuestionProgressMapper;
+import com.codedojo.question.mapper.SubmissionMapper;
+import com.codedojo.question.mapper.SubmissionResultMapper;
+import com.codedojo.question.mapper.JudgeCaseMapper;
 import com.codedojo.question.submission.application.RunCodeService;
 import com.codedojo.question.submission.application.SubmitCodeService;
 import com.codedojo.question.submission.application.SubmissionQueryService;

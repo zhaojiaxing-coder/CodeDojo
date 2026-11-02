@@ -3,7 +3,7 @@ package com.codedojo.question.draft.application;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.codedojo.judge.language.LanguageRegistry;
-import com.codedojo.question.persistence.QuestionDraftMapper;
+import com.codedojo.question.mapper.QuestionDraftMapper;
 import com.codedojo.question.model.entity.QuestionDraft;
 import com.codedojo.question.draft.application.QuestionDraftService;
 import com.codedojo.question.support.QuestionLookupService;

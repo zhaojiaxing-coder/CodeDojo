@@ -1,8 +1,8 @@
 package com.codedojo.question.submission.result;
 
 import com.codedojo.judge.model.JudgeReport;
-import com.codedojo.question.persistence.UserQuestionProgressMapper;
-import com.codedojo.question.persistence.SubmissionResultMapper;
+import com.codedojo.question.mapper.UserQuestionProgressMapper;
+import com.codedojo.question.mapper.SubmissionResultMapper;
 import com.codedojo.judge.model.JudgeCaseResult;
 import com.codedojo.question.submission.model.entity.Submission;
 import com.codedojo.question.submission.model.entity.SubmissionResult;

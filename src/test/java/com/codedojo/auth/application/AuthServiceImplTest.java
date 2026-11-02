@@ -4,7 +4,7 @@ import com.codedojo.auth.model.UserStatus;
 import com.codedojo.auth.model.dto.LoginRequest;
 import com.codedojo.auth.model.dto.RegisterRequest;
 import com.codedojo.auth.model.entity.AppUser;
-import com.codedojo.auth.persistence.AppUserMapper;
+import com.codedojo.auth.mapper.AppUserMapper;
 import com.codedojo.common.BizException;
 import com.codedojo.common.ErrorCode;
 import com.codedojo.security.JwtUtil;

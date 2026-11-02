@@ -1,9 +1,9 @@
 package com.codedojo.question.progress.application;
 
-import com.codedojo.question.persistence.ProblemListMapper;
-import com.codedojo.question.persistence.ProblemListItemMapper;
-import com.codedojo.question.persistence.QuestionMapper;
-import com.codedojo.question.persistence.UserQuestionProgressMapper;
+import com.codedojo.question.mapper.ProblemListMapper;
+import com.codedojo.question.mapper.ProblemListItemMapper;
+import com.codedojo.question.mapper.QuestionMapper;
+import com.codedojo.question.mapper.UserQuestionProgressMapper;
 import com.codedojo.question.progress.model.entity.ProblemList;
 import com.codedojo.question.progress.model.entity.ProblemListItem;
 import com.codedojo.question.model.entity.Question;

@@ -1,9 +1,9 @@
 package com.codedojo.question.progress.application;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
-import com.codedojo.question.persistence.QuestionMapper;
-import com.codedojo.question.persistence.UserQuestionProgressMapper;
-import com.codedojo.question.persistence.SubmissionMapper;
+import com.codedojo.question.mapper.QuestionMapper;
+import com.codedojo.question.mapper.UserQuestionProgressMapper;
+import com.codedojo.question.mapper.SubmissionMapper;
 import com.codedojo.question.progress.model.dto.StatsVO;
 import com.codedojo.question.model.entity.Question;
 import com.codedojo.question.model.entity.UserQuestionProgress;

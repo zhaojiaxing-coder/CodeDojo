@@ -4,7 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.codedojo.common.BizException;
 import com.codedojo.common.ErrorCode;
 import com.codedojo.question.model.entity.Question;
-import com.codedojo.question.persistence.QuestionMapper;
+import com.codedojo.question.mapper.QuestionMapper;
 import org.springframework.stereotype.Service;
 
 /** 题目存在性查询；不承载缓存与个性化投影。 */

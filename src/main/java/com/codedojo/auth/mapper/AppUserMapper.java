@@ -1,4 +1,4 @@
-package com.codedojo.auth.persistence;
+package com.codedojo.auth.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.codedojo.auth.model.entity.AppUser;

@@ -8,10 +8,10 @@ import com.codedojo.question.model.entity.UserQuestionProgress;
 import com.codedojo.question.model.entity.QuestionTag;
 import com.codedojo.question.model.entity.Tag;
 import com.codedojo.question.model.enums.QuestionStatus;
-import com.codedojo.question.persistence.FavoriteMapper;
-import com.codedojo.question.persistence.UserQuestionProgressMapper;
-import com.codedojo.question.persistence.QuestionTagMapper;
-import com.codedojo.question.persistence.TagMapper;
+import com.codedojo.question.mapper.FavoriteMapper;
+import com.codedojo.question.mapper.UserQuestionProgressMapper;
+import com.codedojo.question.mapper.QuestionTagMapper;
+import com.codedojo.question.mapper.TagMapper;
 import com.codedojo.question.model.entity.Favorite;
 import org.springframework.stereotype.Component;
 

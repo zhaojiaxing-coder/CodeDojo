@@ -2,8 +2,8 @@ package com.codedojo.question.judgecase.policy;
 
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.codedojo.question.judgecase.domain.AuditPlan;
-import com.codedojo.question.persistence.JudgeCaseMapper;
-import com.codedojo.question.persistence.QuestionMapper;
+import com.codedojo.question.mapper.JudgeCaseMapper;
+import com.codedojo.question.mapper.QuestionMapper;
 import com.codedojo.question.model.entity.JudgeCase;
 import com.codedojo.question.model.entity.Question;
 import lombok.extern.slf4j.Slf4j;

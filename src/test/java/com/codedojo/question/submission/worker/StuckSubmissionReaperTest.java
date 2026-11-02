@@ -1,6 +1,6 @@
 package com.codedojo.question.submission.worker;
 
-import com.codedojo.question.persistence.SubmissionMapper;
+import com.codedojo.question.mapper.SubmissionMapper;
 import com.codedojo.question.model.enums.SubmissionStatus;
 import com.codedojo.question.submission.model.entity.Submission;
 import org.junit.jupiter.api.DisplayName;

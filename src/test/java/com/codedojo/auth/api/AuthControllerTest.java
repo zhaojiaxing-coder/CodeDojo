@@ -1,7 +1,7 @@
 package com.codedojo.auth.api;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
-import com.codedojo.auth.persistence.AppUserMapper;
+import com.codedojo.auth.mapper.AppUserMapper;
 import com.codedojo.auth.model.entity.AppUser;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.AfterEach;

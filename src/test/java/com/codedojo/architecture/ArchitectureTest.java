@@ -17,9 +17,9 @@ class ArchitectureTest {
                     .should().haveNameMatching(".*(Request|VO)$");
 
     @ArchTest
-    static final ArchRule api_does_not_access_persistence =
+    static final ArchRule api_does_not_access_mappers =
             noClasses().that().resideInAPackage("..api..")
-                    .should().dependOnClassesThat().resideInAPackage("..persistence..");
+                    .should().dependOnClassesThat().resideInAPackage("..mapper..");
 
     @ArchTest
     static final ArchRule models_do_not_depend_on_application_or_api =
@@ -35,7 +35,7 @@ class ArchitectureTest {
                             "com.codedojo.question.judgecase.application..",
                             "com.codedojo.question.progress..",
                             "com.codedojo.question.submission..",
-                            "com.codedojo.question.persistence..",
+                            "com.codedojo.question.mapper..",
                             "com.codedojo.auth..",
                             "com.codedojo.security..");
 
