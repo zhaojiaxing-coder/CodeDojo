@@ -45,8 +45,8 @@ public class QuestionBrowseService {
     }
 
     public PageResult<QuestionListItem> page(QuestionQuery query, Long userId) {
-        if (hasStatusFilter(query) || hasSearch(query)) {
-            return pageWithUserStatus(query, userId);
+        if (hasDynamicFilter(query)) {
+            return pageFiltered(query, userId);
         }
         QuestionQuery normalized = questionBrowseCache.normalized(query);
         QuestionPageSnapshot cached = questionBrowseCache.page(normalized);
@@ -103,7 +103,7 @@ public class QuestionBrowseService {
         return question == null ? null : detail(question.getSlug(), userId);
     }
 
-    private PageResult<QuestionListItem> pageWithUserStatus(QuestionQuery query, Long userId) {
+    private PageResult<QuestionListItem> pageFiltered(QuestionQuery query, Long userId) {
         int pageNumber = questionBrowseCache.pageNumber(query);
         int pageSize = questionBrowseCache.pageSize(query);
         QueryWrapper<Question> queryWrapper = baseQuery(query);
@@ -155,12 +155,15 @@ public class QuestionBrowseService {
         return true;
     }
 
-    private boolean hasStatusFilter(QuestionQuery query) {
-        return query.getStatus() != null && !query.getStatus().isBlank();
+    private boolean hasDynamicFilter(QuestionQuery query) {
+        return query.getDifficulty() != null
+                || (query.getTag() != null && !query.getTag().isBlank())
+                || (query.getSearch() != null && !query.getSearch().isBlank())
+                || (query.getStatus() != null && !query.getStatus().isBlank());
     }
 
-    private boolean hasSearch(QuestionQuery query) {
-        return query.getSearch() != null && !query.getSearch().isBlank();
+    private boolean hasStatusFilter(QuestionQuery query) {
+        return query.getStatus() != null && !query.getStatus().isBlank();
     }
 
     private void applyStatusFilter(QueryWrapper<Question> queryWrapper, String status, Long userId) {
