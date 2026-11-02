@@ -1,6 +1,5 @@
 package com.codedojo.question.judgecase.application;
 
-import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.codedojo.question.support.QuestionCacheInvalidator;
 import com.codedojo.question.support.QuestionLookupService;
 import com.codedojo.question.judgecase.domain.AuditPlan;
@@ -125,7 +124,7 @@ class JudgeCaseServiceImplUnitTest {
         when(questionLookupService.requireQuestion("some-slug")).thenReturn(question);
         JudgeCase official = existingCase();
         official.setSource(JudgeCaseService.SOURCE_OFFICIAL);
-        when(judgeCaseMapper.selectList(any(QueryWrapper.class))).thenReturn(List.of(official));
+        when(judgeCaseMapper.selectList(any())).thenReturn(List.of(official));
 
         List<com.codedojo.question.judgecase.model.JudgeCaseVO> judgeCaseVOs = service.list("some-slug", false);
 
