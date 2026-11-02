@@ -372,6 +372,19 @@ class ReAuditDryRunTest {
     }
 
     @Test
+    @DisplayName("被停用的 official 用例不能成为回放 oracle")
+    void disabledOfficialCaseIsNotUsedAsOracle() {
+        Question question = newQuestion(SUM_AC, "pending");
+        insertCase(question.getId(), "1 2", "3",
+                CaseSource.OFFICIAL, CaseConfidence.OFFICIAL, 0);
+
+        ReAuditResult plan = judgeCaseService.reAudit(question.getSlug(), true);
+
+        assertThat(plan.getBlockedReasons())
+                .anySatisfy(blockedReason -> assertThat(blockedReason).contains("没有官方用例"));
+    }
+
+    @Test
     @DisplayName("HTTP 端点默认就是 dry-run：不传参数不会改动任何数据")
     void endpointDefaultsToDryRun() throws Exception {
         Question question = newQuestion(STARTER, "ok");

@@ -51,7 +51,7 @@ public class ReAuditPlanner {
 
     public AuditPlan plan(Question question) {
         Long questionId = question.getId();
-        List<JudgeCase> officials = casesWithSource(questionId, CaseSource.OFFICIAL);
+        List<JudgeCase> officials = enabledCasesWithSource(questionId, CaseSource.OFFICIAL);
         List<JudgeCase> aiCases = casesWithSource(questionId, CaseSource.AI);
 
         List<ReferenceSolution> referenceSolutions = referenceSolutionMapper.selectList(
@@ -140,6 +140,14 @@ public class ReAuditPlanner {
         return judgeCaseMapper.selectList(new QueryWrapper<JudgeCase>()
                 .eq("question_id", questionId)
                 .eq("source", source)
+                .orderByAsc("id"));
+    }
+
+    private List<JudgeCase> enabledCasesWithSource(Long questionId, String source) {
+        return judgeCaseMapper.selectList(new QueryWrapper<JudgeCase>()
+                .eq("question_id", questionId)
+                .eq("source", source)
+                .eq("enabled", 1)
                 .orderByAsc("id"));
     }
 
