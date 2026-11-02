@@ -47,6 +47,7 @@ public class ProblemListServiceImpl implements ProblemListService {
 
     @Override
     public ProblemListVO create(Long userId, ProblemListRequest request) {
+        SecurityUtil.requireLogin(userId);
         ProblemList problemList = new ProblemList();
         problemList.setUserId(userId);
         problemList.setName(request.getName());
@@ -58,6 +59,7 @@ public class ProblemListServiceImpl implements ProblemListService {
 
     @Override
     public List<ProblemListVO> myLists(Long userId) {
+        SecurityUtil.requireLogin(userId);
         List<ProblemList> lists = problemListMapper.selectList(
                 new QueryWrapper<ProblemList>().eq("user_id", userId).orderByDesc("id"));
         if (lists.isEmpty()) {

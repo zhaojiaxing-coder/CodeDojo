@@ -7,6 +7,7 @@ import com.codedojo.question.persistence.QuestionDraftMapper;
 import com.codedojo.question.model.entity.QuestionDraft;
 import com.codedojo.question.draft.application.QuestionDraftService;
 import com.codedojo.question.support.QuestionLookupService;
+import com.codedojo.security.SecurityUtil;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 
@@ -29,6 +30,7 @@ public class QuestionDraftServiceImpl implements QuestionDraftService {
 
     @Override
     public String getDraft(String slug, Long userId, String language) {
+        SecurityUtil.requireLogin(userId);
         String languageKey = normalizedLanguage(language);
         Long questionId = questionLookupService.requireQuestion(slug).getId();
         QuestionDraft draft = questionDraftMapper.selectOne(new QueryWrapper<QuestionDraft>()
@@ -39,6 +41,7 @@ public class QuestionDraftServiceImpl implements QuestionDraftService {
 
     @Override
     public void saveDraft(String slug, Long userId, String code, String language) {
+        SecurityUtil.requireLogin(userId);
         String languageKey = normalizedLanguage(language);
         Long questionId = questionLookupService.requireQuestion(slug).getId();
         QuestionDraft draft = questionDraftMapper.selectOne(new QueryWrapper<QuestionDraft>()
