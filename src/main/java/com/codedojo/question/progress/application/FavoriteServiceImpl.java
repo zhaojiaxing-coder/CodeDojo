@@ -12,6 +12,7 @@ import com.codedojo.question.model.entity.Question;
 import com.codedojo.question.browse.application.QuestionListAssembler;
 import com.codedojo.security.SecurityUtil;
 import com.codedojo.question.progress.application.FavoriteService;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -51,7 +52,11 @@ public class FavoriteServiceImpl implements FavoriteService {
         Favorite favorite = new Favorite();
         favorite.setUserId(userId);
         favorite.setQuestionId(questionId);
-        favoriteMapper.insert(favorite);
+        try {
+            favoriteMapper.insert(favorite);
+        } catch (DuplicateKeyException ignored) {
+            // 并发首次收藏由主键决定赢家；当前请求的语义仍是“已收藏”。
+        }
         return true;
     }
 
