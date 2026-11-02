@@ -11,7 +11,6 @@ import com.codedojo.question.model.entity.Favorite;
 import com.codedojo.question.model.entity.Question;
 import com.codedojo.question.browse.application.QuestionListAssembler;
 import com.codedojo.security.SecurityUtil;
-import com.codedojo.question.progress.application.FavoriteService;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 

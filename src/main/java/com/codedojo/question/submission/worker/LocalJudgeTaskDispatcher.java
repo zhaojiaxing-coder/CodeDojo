@@ -18,12 +18,13 @@ import java.util.concurrent.TimeUnit;
 @Component
 @Profile("local")
 public class LocalJudgeTaskDispatcher implements JudgeTaskDispatcher {
-    private static final int QUEUE_CAPACITY = 100;
+    static final int WORKER_COUNT = 2;
+    static final int QUEUE_CAPACITY = 100;
     private final JudgeTaskProcessor processor;
     private final SubmissionLifecycle submissionLifecycle;
     private final ExecutorService executor = new ThreadPoolExecutor(
-            2,
-            2,
+            WORKER_COUNT,
+            WORKER_COUNT,
             0L,
             TimeUnit.MILLISECONDS,
             new ArrayBlockingQueue<>(QUEUE_CAPACITY),
@@ -45,8 +46,10 @@ public class LocalJudgeTaskDispatcher implements JudgeTaskDispatcher {
         try {
             executor.submit(() -> processWithRetry(submissionId));
         } catch (RejectedExecutionException e) {
-            submissionLifecycle.finishUnownedQueued(submissionId, FailureReason.SYSTEM_ERROR);
-            throw new IllegalStateException("本地判题队列已关闭", e);
+            // 队列满只表示暂时接不下；保留 queued，让周期回收器稍后重投。
+            // 在这里直接判 SYSTEM_ERROR 会在启动恢复大量积压时成批失败。
+            log.warn("local judge queue rejected submission, leave queued: submissionId={}, reason={}",
+                    submissionId, e.toString());
         }
     }
 

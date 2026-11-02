@@ -9,8 +9,8 @@ import com.codedojo.auth.model.dto.LoginRequest;
 import com.codedojo.auth.model.dto.RegisterRequest;
 import com.codedojo.auth.model.entity.AppUser;
 import com.codedojo.auth.model.UserRole;
+import com.codedojo.auth.model.UserStatus;
 import com.codedojo.security.JwtUtil;
-import com.codedojo.auth.application.AuthService;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -54,6 +54,9 @@ public class AuthServiceImpl implements AuthService {
                 new QueryWrapper<AppUser>().eq("username", request.getUsername()));
         if (user == null || !passwordEncoder.matches(request.getPassword(), user.getPasswordHash())) {
             throw new BizException(ErrorCode.WRONG_PASSWORD);
+        }
+        if (UserStatus.from(user.getStatus()) != UserStatus.ACTIVE) {
+            throw new BizException(ErrorCode.FORBIDDEN, "账号已停用");
         }
         return buildAuthVO(user);
     }

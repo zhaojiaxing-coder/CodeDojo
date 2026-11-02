@@ -10,7 +10,6 @@ import com.codedojo.question.model.entity.UserQuestionProgress;
 import com.codedojo.question.submission.model.entity.Submission;
 import com.codedojo.question.model.enums.QuestionStatus;
 import com.codedojo.security.SecurityUtil;
-import com.codedojo.question.progress.application.StatsService;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;

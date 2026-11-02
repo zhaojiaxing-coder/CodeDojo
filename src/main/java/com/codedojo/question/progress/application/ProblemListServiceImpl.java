@@ -16,7 +16,6 @@ import com.codedojo.question.model.entity.Question;
 import com.codedojo.question.model.entity.UserQuestionProgress;
 import com.codedojo.question.model.enums.QuestionStatus;
 import com.codedojo.security.SecurityUtil;
-import com.codedojo.question.progress.application.ProblemListService;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;

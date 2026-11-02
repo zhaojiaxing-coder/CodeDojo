@@ -5,9 +5,17 @@ import com.codedojo.question.submission.lifecycle.SubmissionLifecycle;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 
@@ -33,5 +41,36 @@ class LocalJudgeTaskDispatcherTest {
         // 三次尝试之间有退避 sleep，给足时间
         verify(lifecycle, timeout(20_000))
                 .finishUnownedQueued(7L, FailureReason.SYSTEM_ERROR);
+    }
+
+    @Test
+    @DisplayName("队列拒绝任务时保留 queued，交给周期回收器，而不是批量判失败")
+    void rejectedDispatchLeavesSubmissionQueued() throws Exception {
+        JudgeTaskProcessor processor = mock(JudgeTaskProcessor.class);
+        SubmissionLifecycle lifecycle = mock(SubmissionLifecycle.class);
+        CountDownLatch workersStarted = new CountDownLatch(2);
+        CountDownLatch releaseWorkers = new CountDownLatch(1);
+        doAnswer(invocation -> {
+            workersStarted.countDown();
+            assertThat(releaseWorkers.await(10, TimeUnit.SECONDS)).isTrue();
+            return null;
+        }).when(processor).process(anyLong());
+        LocalJudgeTaskDispatcher dispatcher = new LocalJudgeTaskDispatcher(processor, lifecycle);
+
+        try {
+            int capacity = LocalJudgeTaskDispatcher.WORKER_COUNT
+                    + LocalJudgeTaskDispatcher.QUEUE_CAPACITY;
+            for (long submissionId = 1; submissionId <= capacity; submissionId++) {
+                dispatcher.dispatch(submissionId);
+            }
+            assertThat(workersStarted.await(5, TimeUnit.SECONDS)).isTrue();
+            long rejectedSubmissionId = capacity + 1L;
+            dispatcher.dispatch(rejectedSubmissionId);
+
+            verify(lifecycle, never()).finishUnownedQueued(eq(rejectedSubmissionId), any());
+        } finally {
+            releaseWorkers.countDown();
+            dispatcher.shutdown();
+        }
     }
 }

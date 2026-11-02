@@ -173,7 +173,7 @@ UPDATE app_user SET role = 'ADMIN' WHERE username = '你的用户名';
 ## ✅ 测试
 
 ```bash
-CODEDOJO_DB_NAME=codedojo_test ./mvnw clean verify  # 后端 151 个测试 + 架构约束
+CODEDOJO_DB_NAME=codedojo_test ./mvnw clean verify  # 后端 156 个测试 + 架构约束
 cd frontend && npx vitest                              # 前端测试
 cd tools && .venv/bin/python -m pytest tests/          # 工具测试
 ```

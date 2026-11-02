@@ -54,28 +54,16 @@ public class QuestionBrowseCache {
         this.questionListAssembler = questionListAssembler;
     }
 
-    /** 只缓存常见的前 20 页；更大的页码仍可查询，但不能无限制造缓存 key。 */
+    /**
+     * 只缓存无动态筛选的常见前 20 页；动态筛选必须先走
+     * {@link QuestionBrowseService#pageFiltered}，避免自由文本和组合条件放大缓存 key。
+     */
     @Cacheable(value = QuestionCacheNames.PAGE, key = "#query.toString()",
             condition = "#query.page <= 20")
     public QuestionPageSnapshot page(QuestionQueryRequest query) {
         int pageNumber = pageNumber(query);
         int pageSize = pageSize(query);
         QueryWrapper<Question> queryWrapper = new QueryWrapper<>();
-        if (query.getDifficulty() != null) {
-            queryWrapper.eq("difficulty", query.getDifficulty());
-        }
-        if (query.getSearch() != null && !query.getSearch().isBlank()) {
-            queryWrapper.like("title", query.getSearch().trim());
-        }
-        if (query.getTag() != null && !query.getTag().isBlank()) {
-            Tag tag = tagMapper.selectOne(new QueryWrapper<Tag>().eq("slug", query.getTag().trim()));
-            if (tag == null) {
-                return new QuestionPageSnapshot(List.of(), 0, pageNumber, pageSize);
-            }
-            queryWrapper.exists("SELECT 1 FROM question_tag qt"
-                            + " WHERE qt.question_id = question.id AND qt.tag_id = {0}",
-                    tag.getId());
-        }
         applySort(queryWrapper, query.getSort(), query.getOrder());
         Page<Question> result = questionMapper.selectPage(
                 new Page<>(pageNumber, pageSize), queryWrapper);
