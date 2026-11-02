@@ -1,4 +1,4 @@
-package com.codedojo.question.judgecase.model;
+package com.codedojo.question.judgecase.model.dto;
 
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -16,7 +16,7 @@ import java.util.List;
  * （题目没有官方用例时即如此：既不该判通过，也没有理由把它锁死）。
  */
 @Data
-public class ReAuditResult {
+public class ReAuditVO {
 
     private boolean dryRun;
     /** 投影后该题是否算「转换通过」。 */

@@ -1,8 +1,8 @@
 package com.codedojo.question.progress.application;
 
-import com.codedojo.question.progress.model.dto.StatsDTO;
+import com.codedojo.question.progress.model.dto.StatsVO;
 
 public interface StatsService {
 
-    StatsDTO stats(Long userId);
+    StatsVO stats(Long userId);
 }

@@ -9,7 +9,7 @@ import java.util.List;
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
-public class RunResult {
+public class RunResultVO {
     /**
      * 判定结果。
      *
@@ -28,9 +28,9 @@ public class RunResult {
     private String stderr;
     private long timeMs;
     /** 官方用例模式的逐用例结果 */
-    private List<RunCaseResult> cases;
+    private List<RunCaseVO> cases;
 
-    public RunResult(String verdict, String stdout, String stderr, long timeMs, List<RunCaseResult> cases) {
+    public RunResultVO(String verdict, String stdout, String stderr, long timeMs, List<RunCaseVO> cases) {
         this(verdict, null, stdout, stderr, timeMs, cases);
     }
 }

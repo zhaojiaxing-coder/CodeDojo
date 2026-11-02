@@ -33,7 +33,7 @@ import java.util.List;
  *       因为它属于「谁能调这个方法」，而不是「谁能进这个路径前缀」。</li>
  *   <li><b>角色</b>：{@code @EnableMethodSecurity} + 管理端点上的
  *       {@code @PreAuthorize("hasRole('ADMIN')")}，见 {@code JudgeCaseController}。
- *       {@code LoginUser} 的权限由 {@code JwtAuthFilter} 装成 {@code ROLE_<role>}，
+ *       {@code AuthenticatedPrincipal} 的权限由 {@code JwtAuthFilter} 装成 {@code ROLE_<role>}，
  *       所以 {@code hasRole('ADMIN')} 匹配的是库里查出来的角色，不是 token 自称。</li>
  *   <li><b>归属</b>（「这条数据是不是你的」）不在这里：它要么是查询条件
  *       （{@code eq("user_id", me)}），要么过 {@code SecurityUtil.requireOwner}。

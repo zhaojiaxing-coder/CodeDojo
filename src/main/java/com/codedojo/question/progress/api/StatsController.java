@@ -1,8 +1,8 @@
 package com.codedojo.question.progress.api;
 
 import com.codedojo.common.Result;
-import com.codedojo.question.progress.model.dto.StatsDTO;
-import com.codedojo.security.LoginUser;
+import com.codedojo.question.progress.model.dto.StatsVO;
+import com.codedojo.security.AuthenticatedPrincipal;
 import com.codedojo.question.progress.application.StatsService;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -20,7 +20,7 @@ public class StatsController {
     }
 
     @GetMapping
-    public Result<StatsDTO> stats(@AuthenticationPrincipal LoginUser user) {
+    public Result<StatsVO> stats(@AuthenticationPrincipal AuthenticatedPrincipal user) {
         return Result.ok(statsService.stats(user.getId()));
     }
 }

@@ -2,10 +2,10 @@ package com.codedojo.question.judgecase.api;
 
 import com.codedojo.common.RateLimit;
 import com.codedojo.common.Result;
-import com.codedojo.question.judgecase.model.ReAuditResult;
-import com.codedojo.question.judgecase.model.JudgeCaseRequest;
-import com.codedojo.question.judgecase.model.JudgeCaseVO;
-import com.codedojo.security.LoginUser;
+import com.codedojo.question.judgecase.model.dto.ReAuditVO;
+import com.codedojo.question.judgecase.model.dto.JudgeCaseRequest;
+import com.codedojo.question.judgecase.model.dto.JudgeCaseVO;
+import com.codedojo.security.AuthenticatedPrincipal;
 import com.codedojo.question.judgecase.application.JudgeCaseService;
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -39,7 +39,7 @@ public class JudgeCaseController {
      */
     @GetMapping("/api/questions/{slug}/judge-cases")
     public Result<List<JudgeCaseVO>> list(@PathVariable String slug,
-                                          @AuthenticationPrincipal LoginUser user) {
+                                          @AuthenticationPrincipal AuthenticatedPrincipal user) {
         return Result.ok(judgeCaseService.list(slug, user.isAdmin()));
     }
 
@@ -81,7 +81,7 @@ public class JudgeCaseController {
     @PreAuthorize("hasRole('ADMIN')")
     @RateLimit(limit = 5, windowSeconds = 60)
     @PostMapping("/api/questions/{slug}/re-audit")
-    public Result<ReAuditResult> reAudit(@PathVariable String slug,
+    public Result<ReAuditVO> reAudit(@PathVariable String slug,
                                          @RequestParam(name = "dryRun", defaultValue = "true") boolean dryRun) {
         return Result.ok(judgeCaseService.reAudit(slug, dryRun));
     }

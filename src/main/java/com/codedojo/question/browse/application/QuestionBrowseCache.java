@@ -5,8 +5,8 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.codedojo.common.HtmlSanitizer;
 import com.codedojo.question.browse.model.QuestionDetailSnapshot;
 import com.codedojo.question.browse.model.QuestionPageSnapshot;
-import com.codedojo.question.browse.model.dto.QuestionExample;
-import com.codedojo.question.browse.model.dto.QuestionQuery;
+import com.codedojo.question.browse.model.dto.QuestionExampleVO;
+import com.codedojo.question.browse.model.dto.QuestionQueryRequest;
 import com.codedojo.question.browse.model.dto.TagVO;
 import com.codedojo.question.judgecase.application.JudgeCaseService;
 import com.codedojo.question.model.entity.JudgeCase;
@@ -18,7 +18,6 @@ import com.codedojo.question.persistence.QuestionMapper;
 import com.codedojo.question.persistence.QuestionTagMapper;
 import com.codedojo.question.persistence.TagMapper;
 import com.codedojo.question.support.QuestionCacheNames;
-import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Component;
 
@@ -55,8 +54,10 @@ public class QuestionBrowseCache {
         this.questionListAssembler = questionListAssembler;
     }
 
-    @Cacheable(value = QuestionCacheNames.PAGE, key = "#query.toString()")
-    public QuestionPageSnapshot page(QuestionQuery query) {
+    /** 只缓存常见的前 20 页；更大的页码仍可查询，但不能无限制造缓存 key。 */
+    @Cacheable(value = QuestionCacheNames.PAGE, key = "#query.toString()",
+            condition = "#query.page <= 20")
+    public QuestionPageSnapshot page(QuestionQueryRequest query) {
         int pageNumber = pageNumber(query);
         int pageSize = pageSize(query);
         QueryWrapper<Question> queryWrapper = new QueryWrapper<>();
@@ -93,8 +94,8 @@ public class QuestionBrowseCache {
         }
         List<JudgeCase> cases = judgeCaseMapper.selectList(
                 JudgeCaseService.publicCases(question.getId()).orderByAsc("id"));
-        List<QuestionExample> examples = cases.stream().limit(5)
-                .map(judgeCase -> new QuestionExample(
+        List<QuestionExampleVO> examples = cases.stream().limit(5)
+                .map(judgeCase -> new QuestionExampleVO(
                         judgeCase.getInputText(), judgeCase.getExpectedOutput()))
                 .toList();
         return new QuestionDetailSnapshot(
@@ -146,34 +147,36 @@ public class QuestionBrowseCache {
         return questionMapper.selectOne(queryWrapper);
     }
 
-    QuestionQuery normalized(QuestionQuery query) {
+    QuestionQueryRequest normalized(QuestionQueryRequest query) {
         QueryResultLimits limits = limits(query);
-        QuestionQuery normalized = new QuestionQuery();
+        QuestionQueryRequest normalized = new QuestionQueryRequest();
         normalized.setPage(limits.pageNumber());
         normalized.setSize(limits.pageSize());
         normalized.setDifficulty(query.getDifficulty());
-        normalized.setSearch(query.getSearch());
-        normalized.setTag(query.getTag());
-        normalized.setSort(query.getSort());
-        normalized.setOrder(query.getOrder());
+        normalized.setSearch(normalizedText(query.getSearch()));
+        normalized.setTag(normalizedText(query.getTag()));
+        String sort = normalizedSort(query.getSort());
+        normalized.setSort(sort);
+        normalized.setOrder(normalizedOrder(sort, query.getOrder()));
         return normalized;
     }
 
-    int pageNumber(QuestionQuery query) {
+    int pageNumber(QuestionQueryRequest query) {
         return limits(query).pageNumber();
     }
 
-    int pageSize(QuestionQuery query) {
+    int pageSize(QuestionQueryRequest query) {
         return limits(query).pageSize();
     }
 
-    private QueryResultLimits limits(QuestionQuery query) {
+    private QueryResultLimits limits(QuestionQueryRequest query) {
         int page = query.getPage() == null || query.getPage() < 1 ? 1 : query.getPage();
         int size = query.getSize() == null || query.getSize() < 1 ? 20 : query.getSize();
         return new QueryResultLimits(page, Math.min(size, 500));
     }
 
     static void applySort(QueryWrapper<Question> queryWrapper, String sort, String order) {
+        sort = normalizedSort(sort);
         boolean asc = "asc".equalsIgnoreCase(order);
         if ("frontendId".equals(sort)) {
             queryWrapper.last(NEIGHBOR_ORDER);
@@ -186,6 +189,27 @@ public class QuestionBrowseCache {
             return;
         }
         queryWrapper.orderBy(true, asc, "frequency").orderByAsc("id");
+    }
+
+    static String normalizedSort(String sort) {
+        if ("frontendId".equals(sort) || "difficulty".equals(sort)) {
+            return sort;
+        }
+        return "frequency";
+    }
+
+    static String normalizedOrder(String sort, String order) {
+        if ("frontendId".equals(sort)) {
+            return "asc";
+        }
+        return "asc".equalsIgnoreCase(order) ? "asc" : "desc";
+    }
+
+    private static String normalizedText(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        return value.trim();
     }
 
     static long parseFrontendId(String frontendId) {

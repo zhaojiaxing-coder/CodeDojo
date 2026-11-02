@@ -110,7 +110,7 @@ class JudgeCaseServiceImplUnitTest {
         question.setSlug("some-slug");
         when(questionLookupService.requireQuestion("some-slug")).thenReturn(question);
 
-        service.add("some-slug", new com.codedojo.question.judgecase.model.JudgeCaseRequest());
+        service.add("some-slug", new com.codedojo.question.judgecase.model.dto.JudgeCaseRequest());
 
         verify(questionCacheInvalidator, never()).evictDetail(any());
         verify(questionCacheInvalidator, never()).evictCatalog();
@@ -126,7 +126,7 @@ class JudgeCaseServiceImplUnitTest {
         official.setSource(JudgeCaseService.SOURCE_OFFICIAL);
         when(judgeCaseMapper.selectList(any())).thenReturn(List.of(official));
 
-        List<com.codedojo.question.judgecase.model.JudgeCaseVO> judgeCaseVOs = service.list("some-slug", false);
+        List<com.codedojo.question.judgecase.model.dto.JudgeCaseVO> judgeCaseVOs = service.list("some-slug", false);
 
         assertThat(judgeCaseVOs).hasSize(1);
         assertThat(judgeCaseVOs.get(0).getConfidence()).isNull();

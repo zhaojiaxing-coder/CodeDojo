@@ -1,11 +1,11 @@
 package com.codedojo.question.browse.application;
 
-import com.codedojo.question.browse.model.dto.QuestionDetail;
+import com.codedojo.question.browse.model.dto.QuestionDetailVO;
 import com.codedojo.question.model.entity.Question;
-import com.codedojo.question.model.entity.QuestionStatus;
-import com.codedojo.question.model.enums.QuestionStatusType;
+import com.codedojo.question.model.entity.UserQuestionProgress;
+import com.codedojo.question.model.enums.QuestionStatus;
 import com.codedojo.question.persistence.QuestionMapper;
-import com.codedojo.question.persistence.QuestionStatusMapper;
+import com.codedojo.question.persistence.UserQuestionProgressMapper;
 import com.codedojo.question.model.entity.Favorite;
 import com.codedojo.question.persistence.FavoriteMapper;
 import com.codedojo.question.support.QuestionCacheInvalidator;
@@ -28,7 +28,7 @@ class QuestionBrowseServiceIntegrationTest {
     @Autowired
     private QuestionMapper questionMapper;
     @Autowired
-    private QuestionStatusMapper questionStatusMapper;
+    private UserQuestionProgressMapper userQuestionProgressMapper;
     @Autowired
     private FavoriteMapper favoriteMapper;
 
@@ -46,23 +46,23 @@ class QuestionBrowseServiceIntegrationTest {
         question.setConvertStatus("ok");
         questionMapper.insert(question);
 
-        QuestionDetail first = questionBrowseService.detail(question.getSlug(), userId);
-        assertThat(first.getStatus()).isEqualTo(QuestionStatusType.TODO.value);
+        QuestionDetailVO first = questionBrowseService.detail(question.getSlug(), userId);
+        assertThat(first.getStatus()).isEqualTo(QuestionStatus.TODO.value);
         assertThat(first.isFavorite()).isFalse();
 
-        QuestionStatus progress = new QuestionStatus();
+        UserQuestionProgress progress = new UserQuestionProgress();
         progress.setUserId(userId);
         progress.setQuestionId(question.getId());
-        progress.setStatus(QuestionStatusType.SOLVED.value);
-        questionStatusMapper.insert(progress);
+        progress.setStatus(QuestionStatus.SOLVED.value);
+        userQuestionProgressMapper.insert(progress);
         Favorite favorite = new Favorite();
         favorite.setUserId(userId);
         favorite.setQuestionId(question.getId());
         favoriteMapper.insert(favorite);
 
-        QuestionDetail second = questionBrowseService.detail(question.getSlug(), userId);
+        QuestionDetailVO second = questionBrowseService.detail(question.getSlug(), userId);
 
-        assertThat(second.getStatus()).isEqualTo(QuestionStatusType.SOLVED.value);
+        assertThat(second.getStatus()).isEqualTo(QuestionStatus.SOLVED.value);
         assertThat(second.isFavorite()).isTrue();
     }
 }

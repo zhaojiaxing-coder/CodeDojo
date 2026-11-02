@@ -5,7 +5,7 @@ import lombok.Data;
 import java.util.List;
 
 @Data
-public class QuestionListItem {
+public class QuestionListItemVO {
     private Long id;
     private String frontendId;
     private String slug;

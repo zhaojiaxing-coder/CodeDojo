@@ -14,12 +14,12 @@
  * | 前端类型          | 后端                                                         |
  * | ----------------- | ------------------------------------------------------------ |
  * | `Page<T>`         | `com.codedojo.common.model.PageResult<T>`                     |
- * | `QuestionSummary` | `model.dto.question.QuestionListItem`                         |
- * | `QuestionDetail`  | `model.dto.question.QuestionDetail`                           |
- * | `RunResult`       | `model.dto.judge.RunResult`                                   |
- * | `RunCase`         | `model.dto.judge.RunCaseResult`                               |
- * | `SubmissionVO`    | `model.dto.judge.SubmissionVO`                                |
- * | `SubmissionResultVO` | `model.dto.judge.SubmissionResultVO`                       |
+ * | `QuestionSummary` | `question.browse.model.dto.QuestionListItemVO`                |
+ * | `QuestionDetail`  | `question.browse.model.dto.QuestionDetailVO`                  |
+ * | `RunResult`       | `question.submission.model.dto.RunResultVO`                   |
+ * | `RunCase`         | `question.submission.model.dto.RunCaseVO`                     |
+ * | `SubmissionVO`    | `question.submission.model.dto.SubmissionVO`                  |
+ * | `SubmissionResultVO` | `question.submission.model.dto.SubmissionResultVO`          |
  */
 
 /** 难度：1 简单 / 2 中等 / 3 困难 */
@@ -42,7 +42,7 @@ export type FailureReason = 'NO_TEST_CASE' | 'CONVERT_BROKEN' | 'SYSTEM_ERROR';
 /**
  * 「运行」判定结果。
  *
- * 与 `Verdict` 的区别在后端 `SubmissionServiceImpl.run`：单输入调试模式跑通时
+ * 与 `Verdict` 的区别在后端 `RunCodeService.run`：单输入调试模式跑通时
  * 返回的是字符串 `"OK"` 而不是 `"AC"`——因为单输入调试没有期望输出可比对，
  * 只能说明「跑通了」，语义上不是「答案正确」。
  *

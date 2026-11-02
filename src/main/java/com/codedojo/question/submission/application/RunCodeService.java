@@ -14,9 +14,9 @@ import com.codedojo.question.model.entity.JudgeCase;
 import com.codedojo.question.model.entity.Question;
 import com.codedojo.question.model.enums.FailureReason;
 import com.codedojo.question.persistence.JudgeCaseMapper;
-import com.codedojo.question.submission.model.dto.CaseResult;
-import com.codedojo.question.submission.model.dto.RunCaseResult;
-import com.codedojo.question.submission.model.dto.RunResult;
+import com.codedojo.judge.model.JudgeCaseResult;
+import com.codedojo.question.submission.model.dto.RunCaseVO;
+import com.codedojo.question.submission.model.dto.RunResultVO;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -42,7 +42,7 @@ public class RunCodeService {
         this.languageRegistry = languageRegistry;
     }
 
-    public RunResult run(String slug, String code, String input, String language, String mode) {
+    public RunResultVO run(String slug, String code, String input, String language, String mode) {
         if ("official".equals(mode)) {
             return runOfficial(slug, code, language);
         }
@@ -54,12 +54,12 @@ public class RunCodeService {
         return runResult(report, List.of());
     }
 
-    public RunResult runOfficial(String slug, String code, String language) {
+    public RunResultVO runOfficial(String slug, String code, String language) {
         Question question = questionLookupService.requireQuestion(slug);
         List<JudgeCase> cases = judgeCaseMapper.selectList(
                 JudgeCaseService.publicCases(question.getId()).orderByAsc("id"));
         if (cases.isEmpty()) {
-            return new RunResult(null, FailureReason.NO_TEST_CASE.name(), "",
+            return new RunResultVO(null, FailureReason.NO_TEST_CASE.name(), "",
                     "该题目暂无官方示例用例", 0, List.of());
         }
         List<CaseInput> inputs = cases.stream()
@@ -70,31 +70,31 @@ public class RunCodeService {
         try {
             report = judgeEngine.judge(languageRegistry.resolve(language), code, inputs);
         } catch (JudgeInfrastructureException e) {
-            return new RunResult(null, FailureReason.SYSTEM_ERROR.name(), "", e.getMessage(), 0, List.of());
+            return new RunResultVO(null, FailureReason.SYSTEM_ERROR.name(), "", e.getMessage(), 0, List.of());
         }
         Map<Long, JudgeCase> caseById = cases.stream()
                 .collect(Collectors.toMap(JudgeCase::getId, Function.identity()));
-        List<RunCaseResult> caseResults = new ArrayList<>();
-        List<CaseResult> results = report.cases();
-        for (CaseResult caseResult : results) {
+        List<RunCaseVO> caseResults = new ArrayList<>();
+        List<JudgeCaseResult> results = report.cases();
+        for (JudgeCaseResult caseResult : results) {
             JudgeCase judgeCase = caseById.get(caseResult.getJudgeCaseId());
             if (judgeCase == null) {
                 throw new BizException(ErrorCode.SYSTEM_ERROR, "判题结果与用例对不上，请重试");
             }
-            caseResults.add(new RunCaseResult(judgeCase.getInputText(), judgeCase.getExpectedOutput(),
+            caseResults.add(new RunCaseVO(judgeCase.getInputText(), judgeCase.getExpectedOutput(),
                     caseResult.getActualOutput(), caseResult.getVerdict().name()));
         }
-        RunResult runResult = new RunResult();
+        RunResultVO runResult = new RunResultVO();
         runResult.setVerdict(report.verdict() == null ? null : report.verdict().name());
         runResult.setFailureReason(report.failureReason() == null ? null : report.failureReason().name());
-        runResult.setTimeMs(results.stream().mapToLong(CaseResult::getTimeMs).max().orElse(0));
+        runResult.setTimeMs(results.stream().mapToLong(JudgeCaseResult::getTimeMs).max().orElse(0));
         runResult.setCases(caseResults);
         runResult.setStderr(report.compileError());
         return runResult;
     }
 
-    private RunResult runResult(RunReport report, List<RunCaseResult> cases) {
-        RunResult result = new RunResult();
+    private RunResultVO runResult(RunReport report, List<RunCaseVO> cases) {
+        RunResultVO result = new RunResultVO();
         result.setVerdict(report.failureReason() == null ? report.displayVerdict() : null);
         result.setFailureReason(report.failureReason() == null ? null : report.failureReason().name());
         result.setStdout(report.stdout());

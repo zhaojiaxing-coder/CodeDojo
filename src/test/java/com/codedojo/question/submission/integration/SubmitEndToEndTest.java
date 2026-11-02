@@ -8,7 +8,7 @@ import com.codedojo.question.model.enums.SubmissionStatus;
 import com.codedojo.auth.persistence.AppUserMapper;
 import com.codedojo.question.persistence.JudgeCaseMapper;
 import com.codedojo.question.persistence.QuestionMapper;
-import com.codedojo.question.persistence.QuestionStatusMapper;
+import com.codedojo.question.persistence.UserQuestionProgressMapper;
 import com.codedojo.question.persistence.SubmissionMapper;
 import com.codedojo.question.persistence.SubmissionResultMapper;
 import com.codedojo.auth.model.entity.AppUser;
@@ -16,7 +16,7 @@ import com.codedojo.question.submission.model.entity.Submission;
 import com.codedojo.question.submission.model.entity.SubmissionResult;
 import com.codedojo.question.model.entity.JudgeCase;
 import com.codedojo.question.model.entity.Question;
-import com.codedojo.question.model.entity.QuestionStatus;
+import com.codedojo.question.model.entity.UserQuestionProgress;
 import com.codedojo.security.JwtUtil;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -96,7 +96,7 @@ class SubmitEndToEndTest {
     @Autowired
     private JudgeCaseMapper judgeCaseMapper;
     @Autowired
-    private QuestionStatusMapper questionStatusMapper;
+    private UserQuestionProgressMapper userQuestionProgressMapper;
     @Autowired
     private SubmissionMapper submissionMapper;
     @Autowired
@@ -117,7 +117,7 @@ class SubmitEndToEndTest {
             submissionMapper.delete(new QueryWrapper<Submission>().eq("question_id", questionId));
             judgeCaseMapper.delete(new QueryWrapper<JudgeCase>().eq("question_id", questionId));
             if (userId != null) {
-                questionStatusMapper.delete(new QueryWrapper<QuestionStatus>()
+                userQuestionProgressMapper.delete(new QueryWrapper<UserQuestionProgress>()
                         .eq("question_id", questionId).eq("user_id", userId));
             }
             questionMapper.deleteById(questionId);
@@ -203,7 +203,7 @@ class SubmitEndToEndTest {
         Long second = submit(question.getSlug(), SUM_FIRST_CASE_ONLY, token);
         assertThat(pollUntilDone(second, token).get("verdict").asText()).isEqualTo("WA");
 
-        QuestionStatus after = questionStatusRow(question.getId());
+        UserQuestionProgress after = questionStatusRow(question.getId());
         assertThat(after.getStatus())
                 .as("solved 一旦达成不回退（这条规则现在写在 UPDATE 的 SQL 条件里，"
                         + "不再依赖「先读一遍再决定」的旧值）")
@@ -346,12 +346,12 @@ class SubmitEndToEndTest {
     }
 
     private String questionStatusOf(Long questionId) {
-        QuestionStatus questionStatus = questionStatusRow(questionId);
-        return questionStatus == null ? null : questionStatus.getStatus();
+        UserQuestionProgress userQuestionProgress = questionStatusRow(questionId);
+        return userQuestionProgress == null ? null : userQuestionProgress.getStatus();
     }
 
-    private QuestionStatus questionStatusRow(Long questionId) {
-        return questionStatusMapper.selectOne(new QueryWrapper<QuestionStatus>()
+    private UserQuestionProgress questionStatusRow(Long questionId) {
+        return userQuestionProgressMapper.selectOne(new QueryWrapper<UserQuestionProgress>()
                 .eq("user_id", userId).eq("question_id", questionId));
     }
 }

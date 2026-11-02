@@ -7,8 +7,9 @@ import lombok.NoArgsConstructor;
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
-public class SubmitRequest {
-    private String questionSlug;
-    private String code;
-    private String language;
+public class RunCaseVO {
+    private String input;
+    private String expected;
+    private String actualOutput;
+    private String verdict;
 }

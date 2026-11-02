@@ -79,7 +79,7 @@ class JwtAuthFilterTest {
 
         presentToken();
 
-        LoginUser principal = SecurityUtil.currentUser();
+        AuthenticatedPrincipal principal = SecurityUtil.currentUser();
         assertThat(principal).isNotNull();
         assertThat(principal.isAdmin())
                 .as("提权必须被库里的真实角色否掉").isFalse();
@@ -125,7 +125,7 @@ class JwtAuthFilterTest {
 
         presentToken();
 
-        LoginUser principal = SecurityUtil.currentUser();
+        AuthenticatedPrincipal principal = SecurityUtil.currentUser();
         assertThat(principal).isNotNull();
         assertThat(principal.getRole()).isEqualTo(UserRole.USER);
         assertThat(SecurityUtil.currentUserId()).isEqualTo(7L);

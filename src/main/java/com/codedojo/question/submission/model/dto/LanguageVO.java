@@ -7,9 +7,7 @@ import lombok.NoArgsConstructor;
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
-public class RunCaseResult {
-    private String input;
-    private String expected;
-    private String actualOutput;
-    private String verdict;
+public class LanguageVO {
+    private String name;
+    private String template;
 }

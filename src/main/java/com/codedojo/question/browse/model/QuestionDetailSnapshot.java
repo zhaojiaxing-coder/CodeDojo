@@ -1,6 +1,6 @@
 package com.codedojo.question.browse.model;
 
-import com.codedojo.question.browse.model.dto.QuestionExample;
+import com.codedojo.question.browse.model.dto.QuestionExampleVO;
 
 import java.util.List;
 
@@ -18,7 +18,7 @@ public record QuestionDetailSnapshot(
         String mainTemplate,
         String convertStatus,
         List<String> tags,
-        List<QuestionExample> examples) {
+        List<QuestionExampleVO> examples) {
 
     public QuestionDetailSnapshot {
         tags = List.copyOf(tags);

@@ -7,14 +7,14 @@ import com.codedojo.common.ErrorCode;
 import com.codedojo.common.model.PageResult;
 import com.codedojo.question.browse.model.QuestionDetailSnapshot;
 import com.codedojo.question.browse.model.QuestionPageSnapshot;
-import com.codedojo.question.browse.model.dto.QuestionDetail;
-import com.codedojo.question.browse.model.dto.QuestionListItem;
-import com.codedojo.question.browse.model.dto.QuestionNeighbors;
-import com.codedojo.question.browse.model.dto.QuestionQuery;
+import com.codedojo.question.browse.model.dto.QuestionDetailVO;
+import com.codedojo.question.browse.model.dto.QuestionListItemVO;
+import com.codedojo.question.browse.model.dto.QuestionNeighborsVO;
+import com.codedojo.question.browse.model.dto.QuestionQueryRequest;
 import com.codedojo.question.browse.model.dto.TagVO;
 import com.codedojo.question.model.entity.Question;
 import com.codedojo.question.model.entity.Tag;
-import com.codedojo.question.model.enums.QuestionStatusType;
+import com.codedojo.question.model.enums.QuestionStatus;
 import com.codedojo.question.persistence.QuestionMapper;
 import com.codedojo.question.persistence.TagMapper;
 import com.codedojo.question.support.QuestionLookupService;
@@ -44,11 +44,11 @@ public class QuestionBrowseService {
         this.tagMapper = tagMapper;
     }
 
-    public PageResult<QuestionListItem> page(QuestionQuery query, Long userId) {
+    public PageResult<QuestionListItemVO> page(QuestionQueryRequest query, Long userId) {
         if (hasDynamicFilter(query)) {
             return pageFiltered(query, userId);
         }
-        QuestionQuery normalized = questionBrowseCache.normalized(query);
+        QuestionQueryRequest normalized = questionBrowseCache.normalized(query);
         QuestionPageSnapshot cached = questionBrowseCache.page(normalized);
         return new PageResult<>(
                 questionListAssembler.toListItems(cached.items(), userId),
@@ -57,23 +57,23 @@ public class QuestionBrowseService {
                 cached.size());
     }
 
-    public QuestionDetail detail(String slug, Long userId) {
+    public QuestionDetailVO detail(String slug, Long userId) {
         Question question = questionLookupService.requireQuestion(slug);
         QuestionDetailSnapshot cached = questionBrowseCache.detail(question.getId());
         if (cached == null) {
             throw new BizException(ErrorCode.QUESTION_NOT_FOUND);
         }
-        QuestionDetail detail = toDetail(cached);
+        QuestionDetailVO detail = toDetail(cached);
         detail.setStatus(questionListAssembler.statusOf(question.getId(), userId));
         detail.setFavorite(questionListAssembler.isFavorite(question.getId(), userId));
         return detail;
     }
 
-    public QuestionNeighbors neighbors(String slug, Long userId) {
+    public QuestionNeighborsVO neighbors(String slug, Long userId) {
         Question current = questionLookupService.requireQuestion(slug);
         Question previous = questionBrowseCache.adjacent(current, false);
         Question next = questionBrowseCache.adjacent(current, true);
-        return new QuestionNeighbors(
+        return new QuestionNeighborsVO(
                 previous == null ? null : questionListAssembler.enrich(List.of(previous), userId).get(0),
                 next == null ? null : questionListAssembler.enrich(List.of(next), userId).get(0));
     }
@@ -82,7 +82,7 @@ public class QuestionBrowseService {
         return questionBrowseCache.tags();
     }
 
-    public QuestionDetail random(Integer difficulty, String tag, String status, Long userId) {
+    public QuestionDetailVO random(Integer difficulty, String tag, String status, Long userId) {
         QueryWrapper<Question> queryWrapper = new QueryWrapper<>();
         if (difficulty != null) {
             queryWrapper.eq("difficulty", difficulty);
@@ -103,7 +103,7 @@ public class QuestionBrowseService {
         return question == null ? null : detail(question.getSlug(), userId);
     }
 
-    private PageResult<QuestionListItem> pageFiltered(QuestionQuery query, Long userId) {
+    private PageResult<QuestionListItemVO> pageFiltered(QuestionQueryRequest query, Long userId) {
         int pageNumber = questionBrowseCache.pageNumber(query);
         int pageSize = questionBrowseCache.pageSize(query);
         QueryWrapper<Question> queryWrapper = baseQuery(query);
@@ -122,7 +122,7 @@ public class QuestionBrowseService {
                 result.getSize());
     }
 
-    private QueryWrapper<Question> baseQuery(QuestionQuery query) {
+    private QueryWrapper<Question> baseQuery(QuestionQueryRequest query) {
         QueryWrapper<Question> queryWrapper = new QueryWrapper<>();
         if (query.getDifficulty() != null) {
             queryWrapper.eq("difficulty", query.getDifficulty());
@@ -155,24 +155,24 @@ public class QuestionBrowseService {
         return true;
     }
 
-    private boolean hasDynamicFilter(QuestionQuery query) {
+    private boolean hasDynamicFilter(QuestionQueryRequest query) {
         return query.getDifficulty() != null
                 || (query.getTag() != null && !query.getTag().isBlank())
                 || (query.getSearch() != null && !query.getSearch().isBlank())
                 || (query.getStatus() != null && !query.getStatus().isBlank());
     }
 
-    private boolean hasStatusFilter(QuestionQuery query) {
+    private boolean hasStatusFilter(QuestionQueryRequest query) {
         return query.getStatus() != null && !query.getStatus().isBlank();
     }
 
     private void applyStatusFilter(QueryWrapper<Question> queryWrapper, String status, Long userId) {
-        if (QuestionStatusType.TODO.value.equals(status)) {
+        if (QuestionStatus.TODO.value.equals(status)) {
             queryWrapper.notExists("SELECT 1 FROM question_status qs WHERE qs.user_id = {0}"
                             + " AND qs.question_id = question.id AND qs.status IN ('tried','solved')",
                     userId);
-        } else if (QuestionStatusType.TRIED.value.equals(status)
-                || QuestionStatusType.SOLVED.value.equals(status)) {
+        } else if (QuestionStatus.TRIED.value.equals(status)
+                || QuestionStatus.SOLVED.value.equals(status)) {
             queryWrapper.exists("SELECT 1 FROM question_status qs WHERE qs.user_id = {0}"
                             + " AND qs.question_id = question.id AND qs.status = {1}",
                     userId, status);
@@ -181,8 +181,8 @@ public class QuestionBrowseService {
         }
     }
 
-    private QuestionDetail toDetail(QuestionDetailSnapshot snapshot) {
-        QuestionDetail detail = new QuestionDetail();
+    private QuestionDetailVO toDetail(QuestionDetailSnapshot snapshot) {
+        QuestionDetailVO detail = new QuestionDetailVO();
         detail.setId(snapshot.id());
         detail.setFrontendId(snapshot.frontendId());
         detail.setSlug(snapshot.slug());

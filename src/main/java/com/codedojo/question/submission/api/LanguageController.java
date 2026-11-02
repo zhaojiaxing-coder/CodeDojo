@@ -2,7 +2,7 @@ package com.codedojo.question.submission.api;
 
 import com.codedojo.common.Result;
 import com.codedojo.judge.language.LanguageRegistry;
-import com.codedojo.common.model.LanguageInfo;
+import com.codedojo.question.submission.model.dto.LanguageVO;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -20,9 +20,9 @@ public class LanguageController {
     }
 
     @GetMapping
-    public Result<List<LanguageInfo>> list() {
+    public Result<List<LanguageVO>> list() {
         return Result.ok(languageRegistry.all().stream()
-                .map(language -> new LanguageInfo(language.name(), language.template()))
+                .map(language -> new LanguageVO(language.name(), language.template()))
                 .toList());
     }
 }

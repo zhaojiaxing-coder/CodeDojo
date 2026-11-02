@@ -3,10 +3,10 @@ package com.codedojo.question.submission.api;
 import com.codedojo.common.RateLimit;
 import com.codedojo.common.Result;
 import com.codedojo.question.submission.model.dto.RunRequest;
-import com.codedojo.question.submission.model.dto.RunResult;
+import com.codedojo.question.submission.model.dto.RunResultVO;
 import com.codedojo.question.submission.model.dto.SubmitCodeRequest;
 import com.codedojo.question.submission.model.dto.SubmissionVO;
-import com.codedojo.security.LoginUser;
+import com.codedojo.security.AuthenticatedPrincipal;
 import com.codedojo.question.submission.application.RunCodeService;
 import com.codedojo.question.submission.application.SubmitCodeService;
 import com.codedojo.question.submission.application.SubmissionQueryService;
@@ -36,9 +36,9 @@ public class SubmissionController {
 
     @RateLimit(limit = 30, windowSeconds = 60)
     @PostMapping("/api/questions/{slug}/run")
-    public Result<RunResult> run(@PathVariable String slug,
+    public Result<RunResultVO> run(@PathVariable String slug,
                                  @Valid @RequestBody RunRequest request,
-                                 @AuthenticationPrincipal LoginUser user) {
+                                 @AuthenticationPrincipal AuthenticatedPrincipal user) {
         return Result.ok(runCodeService.run(slug, request.getCode(), request.getInput(),
                 request.getLanguage(), request.getMode()));
     }
@@ -47,25 +47,25 @@ public class SubmissionController {
     @PostMapping("/api/questions/{slug}/submit")
     public Result<Long> submit(@PathVariable String slug,
                                @Valid @RequestBody SubmitCodeRequest request,
-                               @AuthenticationPrincipal LoginUser user) {
+                               @AuthenticationPrincipal AuthenticatedPrincipal user) {
         return Result.ok(submitCodeService.submit(
                 slug, request.getCode(), user.getId(), request.getLanguage()));
     }
 
     @GetMapping("/api/submissions")
-    public Result<List<SubmissionVO>> list(@AuthenticationPrincipal LoginUser user) {
+    public Result<List<SubmissionVO>> list(@AuthenticationPrincipal AuthenticatedPrincipal user) {
         return Result.ok(submissionQueryService.listAllSubmissions(user.getId()));
     }
 
     @GetMapping("/api/submissions/{id}")
     public Result<SubmissionVO> get(@PathVariable Long id,
-                                    @AuthenticationPrincipal LoginUser user) {
+                                    @AuthenticationPrincipal AuthenticatedPrincipal user) {
         return Result.ok(submissionQueryService.getSubmission(id, user.getId()));
     }
 
     @GetMapping("/api/questions/{slug}/submissions")
     public Result<List<SubmissionVO>> history(@PathVariable String slug,
-                                              @AuthenticationPrincipal LoginUser user) {
+                                              @AuthenticationPrincipal AuthenticatedPrincipal user) {
         return Result.ok(submissionQueryService.listSubmissions(slug, user.getId()));
     }
 }

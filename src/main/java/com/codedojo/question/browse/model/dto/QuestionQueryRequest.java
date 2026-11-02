@@ -5,7 +5,7 @@ import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 @Data
-public class QuestionQuery {
+public class QuestionQueryRequest {
     private Integer page = 1;
     private Integer size = 20;
     private Integer difficulty;

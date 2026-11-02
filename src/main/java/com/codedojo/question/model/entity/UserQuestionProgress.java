@@ -5,7 +5,7 @@ import lombok.Data;
 
 @Data
 @TableName("question_status")
-public class QuestionStatus {
+public class UserQuestionProgress {
     private Long userId;
     private Long questionId;
     private String status;

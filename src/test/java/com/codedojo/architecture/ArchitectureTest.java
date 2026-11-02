@@ -5,10 +5,16 @@ import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.lang.ArchRule;
 
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 
 @AnalyzeClasses(packages = "com.codedojo", importOptions = ImportOption.DoNotIncludeTests.class)
 class ArchitectureTest {
+
+    @ArchTest
+    static final ArchRule dto_packages_use_request_or_vo_suffix =
+            classes().that().resideInAPackage("..model.dto..")
+                    .should().haveNameMatching(".*(Request|VO)$");
 
     @ArchTest
     static final ArchRule api_does_not_access_persistence =
@@ -21,14 +27,14 @@ class ArchitectureTest {
                     .should().dependOnClassesThat().resideInAnyPackage("..application..", "..api..");
 
     @ArchTest
-    static final ArchRule judge_core_does_not_depend_on_business_application =
+    static final ArchRule judge_core_does_not_depend_on_business_features =
             noClasses().that().resideInAPackage("com.codedojo.judge..")
                     .should().dependOnClassesThat().resideInAnyPackage(
                             "com.codedojo.question.browse..",
                             "com.codedojo.question.draft..",
                             "com.codedojo.question.judgecase.application..",
                             "com.codedojo.question.progress..",
-                            "com.codedojo.question.submission.application..",
+                            "com.codedojo.question.submission..",
                             "com.codedojo.question.persistence..",
                             "com.codedojo.auth..",
                             "com.codedojo.security..");

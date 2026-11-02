@@ -43,9 +43,9 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                 if (username != null && userId != null) {
                     UserRole role = effectiveRole(userId);
                     if (role != null) {
-                        LoginUser loginUser = new LoginUser(userId, username, role);
+                        AuthenticatedPrincipal authenticatedPrincipal = new AuthenticatedPrincipal(userId, username, role);
                         var auth = new UsernamePasswordAuthenticationToken(
-                                loginUser, null,
+                                authenticatedPrincipal, null,
                                 List.of(new SimpleGrantedAuthority(role.authority())));
                         auth.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
                         SecurityContextHolder.getContext().setAuthentication(auth);

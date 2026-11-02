@@ -5,9 +5,9 @@ import com.codedojo.common.BizException;
 import com.codedojo.common.ErrorCode;
 import com.codedojo.question.support.QuestionLookupService;
 import com.codedojo.question.persistence.JudgeCaseMapper;
-import com.codedojo.question.judgecase.model.ReAuditResult;
-import com.codedojo.question.judgecase.model.JudgeCaseRequest;
-import com.codedojo.question.judgecase.model.JudgeCaseVO;
+import com.codedojo.question.judgecase.model.dto.ReAuditVO;
+import com.codedojo.question.judgecase.model.dto.JudgeCaseRequest;
+import com.codedojo.question.judgecase.model.dto.JudgeCaseVO;
 import com.codedojo.question.model.entity.Question;
 import com.codedojo.question.model.entity.JudgeCase;
 import com.codedojo.question.judgecase.application.JudgeCaseService;
@@ -98,7 +98,7 @@ public class JudgeCaseServiceImpl implements JudgeCaseService {
     }
 
     @Override
-    public ReAuditResult reAudit(String slug, boolean dryRun) {
+    public ReAuditVO reAudit(String slug, boolean dryRun) {
         Question question = requireQuestion(slug);
         AuditPlan plan = reAuditPlanner.plan(question);
         if (!dryRun) {
@@ -108,24 +108,24 @@ public class JudgeCaseServiceImpl implements JudgeCaseService {
         return toResult(plan, dryRun);
     }
 
-    private ReAuditResult toResult(AuditPlan plan, boolean dryRun) {
-        ReAuditResult reAuditResult = new ReAuditResult();
-        reAuditResult.setDryRun(dryRun);
-        reAuditResult.setConvertOk(plan.converted());
-        reAuditResult.setCurrentConvertStatus(plan.currentConvertStatus());
-        reAuditResult.setProjectedConvertStatus(plan.projectedConvertStatus());
-        reAuditResult.setConvertReason(plan.convertReason());
-        reAuditResult.setAnchoredReferences(plan.anchoredReferences());
-        reAuditResult.setConsensusCount((int) plan.projectedCount(JudgeCaseService.CONFIDENCE_CONSENSUS));
-        reAuditResult.setSuspectCount((int) plan.projectedCount(JudgeCaseService.CONFIDENCE_SUSPECT));
-        reAuditResult.setCasesToDisable(plan.casesToDisable());
-        reAuditResult.setCasesToEnable(plan.casesToEnable());
-        reAuditResult.setExpectedOutputRewrites(plan.expectedOutputRewrites());
-        reAuditResult.setChanges(plan.changes().stream().map(change -> new ReAuditResult.ChangeVO(
+    private ReAuditVO toResult(AuditPlan plan, boolean dryRun) {
+        ReAuditVO reAuditVO = new ReAuditVO();
+        reAuditVO.setDryRun(dryRun);
+        reAuditVO.setConvertOk(plan.converted());
+        reAuditVO.setCurrentConvertStatus(plan.currentConvertStatus());
+        reAuditVO.setProjectedConvertStatus(plan.projectedConvertStatus());
+        reAuditVO.setConvertReason(plan.convertReason());
+        reAuditVO.setAnchoredReferences(plan.anchoredReferences());
+        reAuditVO.setConsensusCount((int) plan.projectedCount(JudgeCaseService.CONFIDENCE_CONSENSUS));
+        reAuditVO.setSuspectCount((int) plan.projectedCount(JudgeCaseService.CONFIDENCE_SUSPECT));
+        reAuditVO.setCasesToDisable(plan.casesToDisable());
+        reAuditVO.setCasesToEnable(plan.casesToEnable());
+        reAuditVO.setExpectedOutputRewrites(plan.expectedOutputRewrites());
+        reAuditVO.setChanges(plan.changes().stream().map(change -> new ReAuditVO.ChangeVO(
                 change.caseId(), change.fromEnabled(), change.toEnabled(), change.fromConfidence(),
                 change.toConfidence(), change.toExpectedOutput(), change.reason())).toList());
-        reAuditResult.setBlockedReasons(plan.blockedReasons());
-        return reAuditResult;
+        reAuditVO.setBlockedReasons(plan.blockedReasons());
+        return reAuditVO;
     }
 
     private JudgeCase requireCase(Long caseId) {

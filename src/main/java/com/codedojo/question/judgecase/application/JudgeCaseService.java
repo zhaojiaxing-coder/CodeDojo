@@ -3,9 +3,9 @@ package com.codedojo.question.judgecase.application;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.codedojo.question.judgecase.domain.CaseConfidence;
 import com.codedojo.question.judgecase.domain.CaseSource;
-import com.codedojo.question.judgecase.model.ReAuditResult;
-import com.codedojo.question.judgecase.model.JudgeCaseRequest;
-import com.codedojo.question.judgecase.model.JudgeCaseVO;
+import com.codedojo.question.judgecase.model.dto.ReAuditVO;
+import com.codedojo.question.judgecase.model.dto.JudgeCaseRequest;
+import com.codedojo.question.judgecase.model.dto.JudgeCaseVO;
 import com.codedojo.question.model.entity.JudgeCase;
 
 import java.util.List;
@@ -49,7 +49,7 @@ public interface JudgeCaseService {
      * <p>{@code dryRun=true}（默认）只返回「会发生什么」，一列都不写；
      * {@code dryRun=false} 才把计划落库。两种模式共用同一份计算，因此结果必然一致。
      */
-    ReAuditResult reAudit(String slug, boolean dryRun);
+    ReAuditVO reAudit(String slug, boolean dryRun);
 
     /**
      * 可信用例查询条件：enabled=1 且 (source=official 或 confidence in consensus/approved)。

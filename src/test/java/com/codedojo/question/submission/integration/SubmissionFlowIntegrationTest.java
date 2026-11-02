@@ -3,18 +3,18 @@ package com.codedojo.question.submission.integration;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.codedojo.auth.persistence.AppUserMapper;
 import com.codedojo.question.persistence.QuestionMapper;
-import com.codedojo.question.persistence.QuestionStatusMapper;
+import com.codedojo.question.persistence.UserQuestionProgressMapper;
 import com.codedojo.question.persistence.SubmissionMapper;
 import com.codedojo.question.persistence.SubmissionResultMapper;
 import com.codedojo.question.persistence.JudgeCaseMapper;
 import com.codedojo.question.submission.application.RunCodeService;
 import com.codedojo.question.submission.application.SubmitCodeService;
 import com.codedojo.question.submission.application.SubmissionQueryService;
-import com.codedojo.question.submission.model.dto.RunResult;
+import com.codedojo.question.submission.model.dto.RunResultVO;
 import com.codedojo.question.submission.model.dto.SubmissionVO;
 import com.codedojo.auth.model.entity.AppUser;
 import com.codedojo.question.model.entity.Question;
-import com.codedojo.question.model.entity.QuestionStatus;
+import com.codedojo.question.model.entity.UserQuestionProgress;
 import com.codedojo.question.submission.model.entity.Submission;
 import com.codedojo.question.submission.model.entity.SubmissionResult;
 import com.codedojo.question.model.entity.JudgeCase;
@@ -51,7 +51,7 @@ class SubmissionFlowIntegrationTest {
     @Autowired
     private JudgeCaseMapper judgeCaseMapper;
     @Autowired
-    private QuestionStatusMapper questionStatusMapper;
+    private UserQuestionProgressMapper userQuestionProgressMapper;
     @Autowired
     private AppUserMapper appUserMapper;
     @Autowired
@@ -72,7 +72,7 @@ class SubmissionFlowIntegrationTest {
         if (questionId != null) {
             judgeCaseMapper.delete(new QueryWrapper<JudgeCase>().eq("question_id", questionId));
             if (userId != null) {
-                questionStatusMapper.delete(new QueryWrapper<QuestionStatus>()
+                userQuestionProgressMapper.delete(new QueryWrapper<UserQuestionProgress>()
                         .eq("question_id", questionId).eq("user_id", userId));
             }
             questionMapper.deleteById(questionId);
@@ -85,7 +85,7 @@ class SubmissionFlowIntegrationTest {
     @Test
     void runReturnsOutput() {
         questionId = newQuestion("run-slug");
-        RunResult result = runCodeService.run("run-slug", AC_CODE, "7 8", "Java", "single");
+        RunResultVO result = runCodeService.run("run-slug", AC_CODE, "7 8", "Java", "single");
         assertThat(result.getVerdict()).isEqualTo("OK");
         assertThat(result.getStdout().trim()).isEqualTo("15");
     }
@@ -104,7 +104,7 @@ class SubmissionFlowIntegrationTest {
         assertThat(submissionVO.getVerdict()).isEqualTo("AC");
         assertThat(submissionVO.getResults()).hasSize(1);
 
-        QuestionStatus status = questionStatusMapper.selectOne(new QueryWrapper<QuestionStatus>()
+        UserQuestionProgress status = userQuestionProgressMapper.selectOne(new QueryWrapper<UserQuestionProgress>()
                 .eq("user_id", userId).eq("question_id", questionId));
         assertThat(status).isNotNull();
         assertThat(status.getStatus()).isEqualTo("solved");

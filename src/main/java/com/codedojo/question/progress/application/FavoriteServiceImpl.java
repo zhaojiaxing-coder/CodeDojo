@@ -6,7 +6,7 @@ import com.codedojo.common.ErrorCode;
 import com.codedojo.question.persistence.FavoriteMapper;
 import com.codedojo.question.persistence.QuestionMapper;
 import com.codedojo.question.progress.model.dto.FavoriteVO;
-import com.codedojo.question.browse.model.dto.QuestionListItem;
+import com.codedojo.question.browse.model.dto.QuestionListItemVO;
 import com.codedojo.question.model.entity.Favorite;
 import com.codedojo.question.model.entity.Question;
 import com.codedojo.question.browse.application.QuestionListAssembler;
@@ -77,14 +77,14 @@ public class FavoriteServiceImpl implements FavoriteService {
                 .stream().collect(Collectors.toMap(Question::getId, Function.identity()));
         // 状态与标签交给题库列表那份投影：收藏页的列集和题库页是同一套，
         // 各拼一份的下场是同一道题在题库页「尝试过」、在收藏页「未做」
-        Map<Long, QuestionListItem> items = questionListAssembler.enrich(
+        Map<Long, QuestionListItemVO> items = questionListAssembler.enrich(
                         favorites.stream().map(favorite -> byId.get(favorite.getQuestionId()))
                                 .filter(Objects::nonNull).toList(), userId)
-                .stream().collect(Collectors.toMap(QuestionListItem::getId, Function.identity()));
+                .stream().collect(Collectors.toMap(QuestionListItemVO::getId, Function.identity()));
 
         List<FavoriteVO> favoriteVOs = new ArrayList<>();
         for (Favorite favorite : favorites) {
-            QuestionListItem item = items.get(favorite.getQuestionId());
+            QuestionListItemVO item = items.get(favorite.getQuestionId());
             if (item == null) {
                 continue; // 题目已下架：投影里没有，跳过（不能塞个只有 id 的假行）
             }

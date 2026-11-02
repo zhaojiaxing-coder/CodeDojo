@@ -6,7 +6,7 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.codedojo.auth.persistence.AppUserMapper;
 import com.codedojo.question.persistence.FavoriteMapper;
 import com.codedojo.question.persistence.QuestionMapper;
-import com.codedojo.question.persistence.QuestionStatusMapper;
+import com.codedojo.question.persistence.UserQuestionProgressMapper;
 import com.codedojo.question.persistence.QuestionTagMapper;
 import com.codedojo.question.persistence.SubmissionMapper;
 import com.codedojo.question.persistence.SubmissionResultMapper;
@@ -16,7 +16,7 @@ import com.codedojo.question.persistence.ReferenceSolutionMapper;
 import com.codedojo.auth.model.entity.AppUser;
 import com.codedojo.question.model.entity.Favorite;
 import com.codedojo.question.model.entity.Question;
-import com.codedojo.question.model.entity.QuestionStatus;
+import com.codedojo.question.model.entity.UserQuestionProgress;
 import com.codedojo.question.model.entity.QuestionTag;
 import com.codedojo.question.submission.model.entity.Submission;
 import com.codedojo.question.submission.model.entity.SubmissionResult;
@@ -79,7 +79,7 @@ class ApiFlowTest {
     @Autowired
     private FavoriteMapper favoriteMapper;
     @Autowired
-    private QuestionStatusMapper questionStatusMapper;
+    private UserQuestionProgressMapper userQuestionProgressMapper;
     @Autowired
     private SubmissionMapper submissionMapper;
     @Autowired
@@ -151,7 +151,7 @@ class ApiFlowTest {
             referenceSolutionMapper.delete(new QueryWrapper<ReferenceSolution>().eq("question_id", questionId));
             questionTagMapper.delete(new QueryWrapper<QuestionTag>().eq("question_id", questionId));
             favoriteMapper.delete(new QueryWrapper<Favorite>().eq("question_id", questionId));
-            questionStatusMapper.delete(new QueryWrapper<QuestionStatus>().eq("question_id", questionId));
+            userQuestionProgressMapper.delete(new QueryWrapper<UserQuestionProgress>().eq("question_id", questionId));
             submissionIds().forEach(id -> submissionResultMapper.delete(
                     new QueryWrapper<SubmissionResult>().eq("submission_id", id)));
             submissionMapper.delete(new QueryWrapper<Submission>().eq("question_id", questionId));
@@ -226,11 +226,11 @@ class ApiFlowTest {
         mockMvc.perform(post("/api/favorites/" + questionId).header("Authorization", bearer()))
                 .andExpect(status().isOk());
 
-        QuestionStatus questionStatus = new QuestionStatus();
-        questionStatus.setUserId(userId);
-        questionStatus.setQuestionId(questionId);
-        questionStatus.setStatus("tried");
-        questionStatusMapper.insert(questionStatus);
+        UserQuestionProgress userQuestionProgress = new UserQuestionProgress();
+        userQuestionProgress.setUserId(userId);
+        userQuestionProgress.setQuestionId(questionId);
+        userQuestionProgress.setStatus("tried");
+        userQuestionProgressMapper.insert(userQuestionProgress);
 
         mockMvc.perform(get("/api/favorites").header("Authorization", bearer()))
                 .andExpect(status().isOk())

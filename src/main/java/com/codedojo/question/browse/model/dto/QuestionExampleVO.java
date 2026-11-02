@@ -1,4 +1,4 @@
-package com.codedojo.common.model;
+package com.codedojo.question.browse.model.dto;
 
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -7,7 +7,7 @@ import lombok.NoArgsConstructor;
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
-public class LanguageInfo {
-    private String name;
-    private String template;
+public class QuestionExampleVO {
+    private String input;
+    private String output;
 }

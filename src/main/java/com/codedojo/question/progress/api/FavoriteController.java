@@ -2,7 +2,7 @@ package com.codedojo.question.progress.api;
 
 import com.codedojo.common.Result;
 import com.codedojo.question.progress.model.dto.FavoriteVO;
-import com.codedojo.security.LoginUser;
+import com.codedojo.security.AuthenticatedPrincipal;
 import com.codedojo.question.progress.application.FavoriteService;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -25,12 +25,12 @@ public class FavoriteController {
 
     @PostMapping("/{questionId}")
     public Result<Boolean> toggle(@PathVariable Long questionId,
-                                  @AuthenticationPrincipal LoginUser user) {
+                                  @AuthenticationPrincipal AuthenticatedPrincipal user) {
         return Result.ok(favoriteService.toggle(questionId, user.getId()));
     }
 
     @GetMapping
-    public Result<List<FavoriteVO>> list(@AuthenticationPrincipal LoginUser user) {
+    public Result<List<FavoriteVO>> list(@AuthenticationPrincipal AuthenticatedPrincipal user) {
         return Result.ok(favoriteService.list(user.getId()));
     }
 }

@@ -3,11 +3,11 @@ package com.codedojo.question.progress.application;
 import com.codedojo.question.persistence.ProblemListMapper;
 import com.codedojo.question.persistence.ProblemListItemMapper;
 import com.codedojo.question.persistence.QuestionMapper;
-import com.codedojo.question.persistence.QuestionStatusMapper;
+import com.codedojo.question.persistence.UserQuestionProgressMapper;
 import com.codedojo.question.progress.model.entity.ProblemList;
 import com.codedojo.question.progress.model.entity.ProblemListItem;
 import com.codedojo.question.model.entity.Question;
-import com.codedojo.question.model.entity.QuestionStatus;
+import com.codedojo.question.model.entity.UserQuestionProgress;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DuplicateKeyException;
 
@@ -29,7 +29,7 @@ class ProblemListServiceImplTest {
         ProblemListMapper problemListMapper = mock(ProblemListMapper.class);
         ProblemListItemMapper itemMapper = mock(ProblemListItemMapper.class);
         QuestionMapper questionMapper = mock(QuestionMapper.class);
-        QuestionStatusMapper statusMapper = mock(QuestionStatusMapper.class);
+        UserQuestionProgressMapper statusMapper = mock(UserQuestionProgressMapper.class);
         ProblemListServiceImpl service = new ProblemListServiceImpl(
                 problemListMapper, itemMapper, questionMapper, statusMapper, Clock.systemUTC());
 
@@ -52,7 +52,7 @@ class ProblemListServiceImplTest {
         ProblemListMapper problemListMapper = mock(ProblemListMapper.class);
         ProblemListItemMapper itemMapper = mock(ProblemListItemMapper.class);
         QuestionMapper questionMapper = mock(QuestionMapper.class);
-        QuestionStatusMapper statusMapper = mock(QuestionStatusMapper.class);
+        UserQuestionProgressMapper statusMapper = mock(UserQuestionProgressMapper.class);
         ProblemListServiceImpl service = new ProblemListServiceImpl(
                 problemListMapper, itemMapper, questionMapper, statusMapper, Clock.systemUTC());
 
@@ -61,7 +61,7 @@ class ProblemListServiceImplTest {
         when(problemListMapper.selectList(any())).thenReturn(List.of(first, second));
         when(itemMapper.selectList(any())).thenReturn(List.of(
                 item(5L, 1L), item(5L, 2L), item(6L, 1L)));
-        QuestionStatus solved = new QuestionStatus();
+        UserQuestionProgress solved = new UserQuestionProgress();
         solved.setQuestionId(1L);
         solved.setStatus("solved");
         when(statusMapper.selectList(any())).thenReturn(List.of(solved));

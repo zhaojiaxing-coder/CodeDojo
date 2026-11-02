@@ -5,7 +5,7 @@ import com.codedojo.question.progress.model.dto.AddItemRequest;
 import com.codedojo.question.progress.model.dto.ProblemListItemVO;
 import com.codedojo.question.progress.model.dto.ProblemListRequest;
 import com.codedojo.question.progress.model.dto.ProblemListVO;
-import com.codedojo.security.LoginUser;
+import com.codedojo.security.AuthenticatedPrincipal;
 import com.codedojo.question.progress.application.ProblemListService;
 import jakarta.validation.Valid;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -31,25 +31,25 @@ public class ProblemListController {
 
     @PostMapping
     public Result<ProblemListVO> create(@Valid @RequestBody ProblemListRequest request,
-                                        @AuthenticationPrincipal LoginUser user) {
+                                        @AuthenticationPrincipal AuthenticatedPrincipal user) {
         return Result.ok(problemListService.create(user.getId(), request));
     }
 
     @GetMapping
-    public Result<List<ProblemListVO>> list(@AuthenticationPrincipal LoginUser user) {
+    public Result<List<ProblemListVO>> list(@AuthenticationPrincipal AuthenticatedPrincipal user) {
         return Result.ok(problemListService.myLists(user.getId()));
     }
 
     @GetMapping("/{id}/items")
     public Result<List<ProblemListItemVO>> items(@PathVariable Long id,
-                                                 @AuthenticationPrincipal LoginUser user) {
+                                                 @AuthenticationPrincipal AuthenticatedPrincipal user) {
         return Result.ok(problemListService.items(id, user.getId()));
     }
 
     @PostMapping("/{id}/items")
     public Result<Void> addItem(@PathVariable Long id,
                                 @Valid @RequestBody AddItemRequest request,
-                                @AuthenticationPrincipal LoginUser user) {
+                                @AuthenticationPrincipal AuthenticatedPrincipal user) {
         problemListService.addItem(id, user.getId(), request.getQuestionId());
         return Result.ok(null);
     }
@@ -57,14 +57,14 @@ public class ProblemListController {
     @DeleteMapping("/{id}/items/{questionId}")
     public Result<Void> removeItem(@PathVariable Long id,
                                    @PathVariable Long questionId,
-                                   @AuthenticationPrincipal LoginUser user) {
+                                   @AuthenticationPrincipal AuthenticatedPrincipal user) {
         problemListService.removeItem(id, user.getId(), questionId);
         return Result.ok(null);
     }
 
     @DeleteMapping("/{id}")
     public Result<Void> delete(@PathVariable Long id,
-                               @AuthenticationPrincipal LoginUser user) {
+                               @AuthenticationPrincipal AuthenticatedPrincipal user) {
         problemListService.deleteList(id, user.getId());
         return Result.ok(null);
     }

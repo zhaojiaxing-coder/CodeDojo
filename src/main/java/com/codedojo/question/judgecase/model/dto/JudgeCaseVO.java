@@ -1,4 +1,4 @@
-package com.codedojo.question.judgecase.model;
+package com.codedojo.question.judgecase.model.dto;
 
 import lombok.Data;
 

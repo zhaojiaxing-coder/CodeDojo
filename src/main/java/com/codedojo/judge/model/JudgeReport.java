@@ -1,6 +1,5 @@
 package com.codedojo.judge.model;
 
-import com.codedojo.question.submission.model.dto.CaseResult;
 import com.codedojo.question.model.enums.FailureReason;
 import com.codedojo.question.model.enums.Verdict;
 
@@ -20,7 +19,7 @@ import java.util.List;
  */
 public record JudgeReport(Verdict verdict,
                           FailureReason failureReason,
-                          List<CaseResult> cases,
+                          List<JudgeCaseResult> cases,
                           String message) {
 
     public JudgeReport {
@@ -32,7 +31,7 @@ public record JudgeReport(Verdict verdict,
     }
 
     /** 用户代码跑完了（无论过没过）。 */
-    public static JudgeReport graded(Verdict verdict, List<CaseResult> cases, String message) {
+    public static JudgeReport graded(Verdict verdict, List<JudgeCaseResult> cases, String message) {
         return new JudgeReport(verdict, null, cases, message);
     }
 

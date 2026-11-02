@@ -1,4 +1,4 @@
-package com.codedojo.question.submission.model.dto;
+package com.codedojo.judge.model;
 
 import com.codedojo.question.model.enums.Verdict;
 import lombok.AllArgsConstructor;
@@ -12,13 +12,13 @@ import lombok.Data;
  */
 @Data
 @AllArgsConstructor
-public class CaseResult {
+public class JudgeCaseResult {
     private Long judgeCaseId;
     private Verdict verdict;
     private String actualOutput;
     private long timeMs;
 
-    public CaseResult(Verdict verdict, String actualOutput, long timeMs) {
+    public JudgeCaseResult(Verdict verdict, String actualOutput, long timeMs) {
         this(null, verdict, actualOutput, timeMs);
     }
 }

@@ -4,7 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.codedojo.common.BizException;
 import com.codedojo.common.ErrorCode;
 import com.codedojo.auth.persistence.AppUserMapper;
-import com.codedojo.auth.model.dto.AuthResponse;
+import com.codedojo.auth.model.dto.AuthVO;
 import com.codedojo.auth.model.dto.LoginRequest;
 import com.codedojo.auth.model.dto.RegisterRequest;
 import com.codedojo.auth.model.entity.AppUser;
@@ -29,7 +29,7 @@ public class AuthServiceImpl implements AuthService {
     }
 
     @Override
-    public AuthResponse register(RegisterRequest request) {
+    public AuthVO register(RegisterRequest request) {
         Long count = appUserMapper.selectCount(
                 new QueryWrapper<AppUser>().eq("username", request.getUsername()));
         if (count != null && count > 0) {
@@ -45,22 +45,22 @@ public class AuthServiceImpl implements AuthService {
         } catch (DuplicateKeyException e) {
             throw new BizException(ErrorCode.USERNAME_EXISTS);
         }
-        return buildResponse(user);
+        return buildAuthVO(user);
     }
 
     @Override
-    public AuthResponse login(LoginRequest request) {
+    public AuthVO login(LoginRequest request) {
         AppUser user = appUserMapper.selectOne(
                 new QueryWrapper<AppUser>().eq("username", request.getUsername()));
         if (user == null || !passwordEncoder.matches(request.getPassword(), user.getPasswordHash())) {
             throw new BizException(ErrorCode.WRONG_PASSWORD);
         }
-        return buildResponse(user);
+        return buildAuthVO(user);
     }
 
-    private AuthResponse buildResponse(AppUser user) {
+    private AuthVO buildAuthVO(AppUser user) {
         UserRole role = UserRole.from(user.getRole());
         String token = jwtUtil.generate(user.getId(), user.getUsername());
-        return new AuthResponse(token, user.getId(), user.getUsername(), user.getEmail(), role.value());
+        return new AuthVO(token, user.getId(), user.getUsername(), user.getEmail(), role.value());
     }
 }

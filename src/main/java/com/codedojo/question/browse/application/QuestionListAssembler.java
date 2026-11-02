@@ -1,15 +1,15 @@
 package com.codedojo.question.browse.application;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
-import com.codedojo.question.browse.model.dto.QuestionListItem;
+import com.codedojo.question.browse.model.dto.QuestionListItemVO;
 import com.codedojo.question.browse.model.QuestionListItemSnapshot;
 import com.codedojo.question.model.entity.Question;
-import com.codedojo.question.model.entity.QuestionStatus;
+import com.codedojo.question.model.entity.UserQuestionProgress;
 import com.codedojo.question.model.entity.QuestionTag;
 import com.codedojo.question.model.entity.Tag;
-import com.codedojo.question.model.enums.QuestionStatusType;
+import com.codedojo.question.model.enums.QuestionStatus;
 import com.codedojo.question.persistence.FavoriteMapper;
-import com.codedojo.question.persistence.QuestionStatusMapper;
+import com.codedojo.question.persistence.UserQuestionProgressMapper;
 import com.codedojo.question.persistence.QuestionTagMapper;
 import com.codedojo.question.persistence.TagMapper;
 import com.codedojo.question.model.entity.Favorite;
@@ -30,18 +30,18 @@ public class QuestionListAssembler {
 
     private final QuestionTagMapper questionTagMapper;
     private final TagMapper tagMapper;
-    private final QuestionStatusMapper questionStatusMapper;
+    private final UserQuestionProgressMapper userQuestionProgressMapper;
     private final FavoriteMapper favoriteMapper;
 
     public QuestionListAssembler(QuestionTagMapper questionTagMapper, TagMapper tagMapper,
-                                 QuestionStatusMapper questionStatusMapper, FavoriteMapper favoriteMapper) {
+                                 UserQuestionProgressMapper userQuestionProgressMapper, FavoriteMapper favoriteMapper) {
         this.questionTagMapper = questionTagMapper;
         this.tagMapper = tagMapper;
-        this.questionStatusMapper = questionStatusMapper;
+        this.userQuestionProgressMapper = userQuestionProgressMapper;
         this.favoriteMapper = favoriteMapper;
     }
 
-    public List<QuestionListItem> enrich(List<Question> questions, Long userId) {
+    public List<QuestionListItemVO> enrich(List<Question> questions, Long userId) {
         return toListItems(baseItems(questions), userId);
     }
 
@@ -58,18 +58,18 @@ public class QuestionListAssembler {
         return items;
     }
 
-    public List<QuestionListItem> toListItems(List<QuestionListItemSnapshot> snapshots, Long userId) {
-        List<QuestionListItem> items = snapshots.stream()
+    public List<QuestionListItemVO> toListItems(List<QuestionListItemSnapshot> snapshots, Long userId) {
+        List<QuestionListItemVO> items = snapshots.stream()
                 .map(this::toListItem)
                 .toList();
         if (items.isEmpty()) {
             return items;
         }
-        List<Long> ids = items.stream().map(QuestionListItem::getId).toList();
+        List<Long> ids = items.stream().map(QuestionListItemVO::getId).toList();
         Map<Long, String> statusByQuestion = statusByQuestion(ids, userId);
         Set<Long> favorites = favoriteIds(ids, userId);
-        for (QuestionListItem item : items) {
-            item.setStatus(statusByQuestion.getOrDefault(item.getId(), QuestionStatusType.TODO.value));
+        for (QuestionListItemVO item : items) {
+            item.setStatus(statusByQuestion.getOrDefault(item.getId(), QuestionStatus.TODO.value));
             item.setFavorite(favorites.contains(item.getId()));
         }
         return items;
@@ -77,13 +77,13 @@ public class QuestionListAssembler {
 
     public String statusOf(Long questionId, Long userId) {
         if (userId == null) {
-            return QuestionStatusType.TODO.value;
+            return QuestionStatus.TODO.value;
         }
-        QuestionStatus questionStatus = questionStatusMapper.selectOne(new QueryWrapper<QuestionStatus>()
+        UserQuestionProgress userQuestionProgress = userQuestionProgressMapper.selectOne(new QueryWrapper<UserQuestionProgress>()
                 .eq("user_id", userId).eq("question_id", questionId));
-        return questionStatus == null || questionStatus.getStatus() == null
-                ? QuestionStatusType.TODO.value
-                : questionStatus.getStatus();
+        return userQuestionProgress == null || userQuestionProgress.getStatus() == null
+                ? QuestionStatus.TODO.value
+                : userQuestionProgress.getStatus();
     }
 
     public boolean isFavorite(Long questionId, Long userId) {
@@ -117,8 +117,8 @@ public class QuestionListAssembler {
                 tags);
     }
 
-    private QuestionListItem toListItem(QuestionListItemSnapshot snapshot) {
-        QuestionListItem item = new QuestionListItem();
+    private QuestionListItemVO toListItem(QuestionListItemSnapshot snapshot) {
+        QuestionListItemVO item = new QuestionListItemVO();
         item.setId(snapshot.id());
         item.setFrontendId(snapshot.frontendId());
         item.setSlug(snapshot.slug());
@@ -154,13 +154,13 @@ public class QuestionListAssembler {
         if (userId == null) {
             return Map.of();
         }
-        List<QuestionStatus> statuses = questionStatusMapper.selectList(
-                new QueryWrapper<QuestionStatus>().eq("user_id", userId).in("question_id", questionIds));
+        List<UserQuestionProgress> statuses = userQuestionProgressMapper.selectList(
+                new QueryWrapper<UserQuestionProgress>().eq("user_id", userId).in("question_id", questionIds));
         return statuses.stream().collect(Collectors.toMap(
-                QuestionStatus::getQuestionId,
-                questionStatus -> questionStatus.getStatus() == null
-                        ? QuestionStatusType.TODO.value
-                        : questionStatus.getStatus(),
+                UserQuestionProgress::getQuestionId,
+                userQuestionProgress -> userQuestionProgress.getStatus() == null
+                        ? QuestionStatus.TODO.value
+                        : userQuestionProgress.getStatus(),
                 (first, ignored) -> first));
     }
 

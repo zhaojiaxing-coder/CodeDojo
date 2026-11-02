@@ -2,13 +2,13 @@ package com.codedojo.question.progress.application;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.codedojo.question.persistence.QuestionMapper;
-import com.codedojo.question.persistence.QuestionStatusMapper;
+import com.codedojo.question.persistence.UserQuestionProgressMapper;
 import com.codedojo.question.persistence.SubmissionMapper;
-import com.codedojo.question.progress.model.dto.StatsDTO;
+import com.codedojo.question.progress.model.dto.StatsVO;
 import com.codedojo.question.model.entity.Question;
-import com.codedojo.question.model.entity.QuestionStatus;
+import com.codedojo.question.model.entity.UserQuestionProgress;
 import com.codedojo.question.submission.model.entity.Submission;
-import com.codedojo.question.model.enums.QuestionStatusType;
+import com.codedojo.question.model.enums.QuestionStatus;
 import com.codedojo.security.SecurityUtil;
 import com.codedojo.question.progress.application.StatsService;
 import org.springframework.stereotype.Service;
@@ -26,36 +26,36 @@ import java.util.Set;
 public class StatsServiceImpl implements StatsService {
 
     private final QuestionMapper questionMapper;
-    private final QuestionStatusMapper questionStatusMapper;
+    private final UserQuestionProgressMapper userQuestionProgressMapper;
     private final SubmissionMapper submissionMapper;
     private final Clock clock;
 
-    public StatsServiceImpl(QuestionMapper questionMapper, QuestionStatusMapper questionStatusMapper,
+    public StatsServiceImpl(QuestionMapper questionMapper, UserQuestionProgressMapper userQuestionProgressMapper,
                             SubmissionMapper submissionMapper, Clock clock) {
         this.questionMapper = questionMapper;
-        this.questionStatusMapper = questionStatusMapper;
+        this.userQuestionProgressMapper = userQuestionProgressMapper;
         this.submissionMapper = submissionMapper;
         this.clock = clock;
     }
 
     @Override
-    public StatsDTO stats(Long userId) {
+    public StatsVO stats(Long userId) {
         // 未登录时 `eq("user_id", null)` 一条都匹配不上，会安静地回一份「全是 0」的统计，
         // 与「新账号还没做题」无法区分。统计属于归属类接口，入口必须有登录用户。
         SecurityUtil.requireLogin(userId);
-        StatsDTO stats = new StatsDTO();
+        StatsVO stats = new StatsVO();
         stats.setTotalQuestions(questionMapper.selectCount(null));
 
-        List<QuestionStatus> statuses = questionStatusMapper.selectList(
-                new QueryWrapper<QuestionStatus>().eq("user_id", userId));
+        List<UserQuestionProgress> statuses = userQuestionProgressMapper.selectList(
+                new QueryWrapper<UserQuestionProgress>().eq("user_id", userId));
         long solved = 0;
         long tried = 0;
         List<Long> solvedIds = new ArrayList<>();
-        for (QuestionStatus questionStatus : statuses) {
-            if (QuestionStatusType.SOLVED.value.equals(questionStatus.getStatus())) {
+        for (UserQuestionProgress userQuestionProgress : statuses) {
+            if (QuestionStatus.SOLVED.value.equals(userQuestionProgress.getStatus())) {
                 solved++;
-                solvedIds.add(questionStatus.getQuestionId());
-            } else if (QuestionStatusType.TRIED.value.equals(questionStatus.getStatus())) {
+                solvedIds.add(userQuestionProgress.getQuestionId());
+            } else if (QuestionStatus.TRIED.value.equals(userQuestionProgress.getStatus())) {
                 tried++;
             }
         }
@@ -86,10 +86,10 @@ public class StatsServiceImpl implements StatsService {
                 byDay.merge(submission.getCreatedAt().toLocalDate().toString(), 1L, Long::sum);
             }
         }
-        List<StatsDTO.DayCount> days = new ArrayList<>();
+        List<StatsVO.DayCountVO> days = new ArrayList<>();
         for (int i = 13; i >= 0; i--) {
             String date = today.minusDays(i).toString();
-            days.add(new StatsDTO.DayCount(date, byDay.getOrDefault(date, 0L)));
+            days.add(new StatsVO.DayCountVO(date, byDay.getOrDefault(date, 0L)));
         }
         stats.setRecent14Days(days);
 

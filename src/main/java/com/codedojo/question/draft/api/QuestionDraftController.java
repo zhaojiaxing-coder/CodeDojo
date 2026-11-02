@@ -2,9 +2,9 @@ package com.codedojo.question.draft.api;
 
 import com.codedojo.common.RateLimit;
 import com.codedojo.common.Result;
-import com.codedojo.question.browse.model.dto.DraftRequest;
+import com.codedojo.question.draft.model.dto.SaveDraftRequest;
 import com.codedojo.question.draft.application.QuestionDraftService;
-import com.codedojo.security.LoginUser;
+import com.codedojo.security.AuthenticatedPrincipal;
 import jakarta.validation.Valid;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -28,15 +28,15 @@ public class QuestionDraftController {
     @GetMapping("/{slug}/draft")
     public Result<String> getDraft(@PathVariable String slug,
                                    @RequestParam(required = false) String language,
-                                   @AuthenticationPrincipal LoginUser user) {
+                                   @AuthenticationPrincipal AuthenticatedPrincipal user) {
         return Result.ok(questionDraftService.getDraft(slug, user.getId(), language));
     }
 
     @PutMapping("/{slug}/draft")
     @RateLimit(limit = 120, windowSeconds = 60)
     public Result<Void> saveDraft(@PathVariable String slug,
-                                  @Valid @RequestBody DraftRequest request,
-                                  @AuthenticationPrincipal LoginUser user) {
+                                  @Valid @RequestBody SaveDraftRequest request,
+                                  @AuthenticationPrincipal AuthenticatedPrincipal user) {
         questionDraftService.saveDraft(
                 slug, user.getId(), request.getCode(), request.getLanguage());
         return Result.ok(null);

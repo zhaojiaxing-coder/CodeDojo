@@ -3,14 +3,14 @@ package com.codedojo.question.submission.result;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.codedojo.judge.model.JudgeReport;
-import com.codedojo.question.persistence.QuestionStatusMapper;
+import com.codedojo.question.persistence.UserQuestionProgressMapper;
 import com.codedojo.question.persistence.SubmissionResultMapper;
-import com.codedojo.question.submission.model.dto.CaseResult;
+import com.codedojo.judge.model.JudgeCaseResult;
 import com.codedojo.question.submission.model.entity.Submission;
 import com.codedojo.question.submission.model.entity.SubmissionResult;
 import com.codedojo.question.model.entity.JudgeCase;
-import com.codedojo.question.model.entity.QuestionStatus;
-import com.codedojo.question.model.enums.QuestionStatusType;
+import com.codedojo.question.model.entity.UserQuestionProgress;
+import com.codedojo.question.model.enums.QuestionStatus;
 import com.codedojo.question.model.enums.Verdict;
 import com.codedojo.question.submission.lifecycle.SubmissionLifecycle;
 import lombok.extern.slf4j.Slf4j;
@@ -34,14 +34,14 @@ import java.util.stream.Collectors;
 public class JudgeResultWriter {
 
     private final SubmissionResultMapper submissionResultMapper;
-    private final QuestionStatusMapper questionStatusMapper;
+    private final UserQuestionProgressMapper userQuestionProgressMapper;
     private final SubmissionLifecycle submissionLifecycle;
 
     public JudgeResultWriter(SubmissionResultMapper submissionResultMapper,
-                             QuestionStatusMapper questionStatusMapper,
+                             UserQuestionProgressMapper userQuestionProgressMapper,
                              SubmissionLifecycle submissionLifecycle) {
         this.submissionResultMapper = submissionResultMapper;
-        this.questionStatusMapper = questionStatusMapper;
+        this.userQuestionProgressMapper = userQuestionProgressMapper;
         this.submissionLifecycle = submissionLifecycle;
     }
 
@@ -55,11 +55,11 @@ public class JudgeResultWriter {
             return;
         }
 
-        List<CaseResult> caseResults = report.cases();
+        List<JudgeCaseResult> caseResults = report.cases();
         Map<Long, JudgeCase> caseById = cases.stream()
                 .collect(Collectors.toMap(JudgeCase::getId, Function.identity()));
         int passed = 0;
-        for (CaseResult caseResult : caseResults) {
+        for (JudgeCaseResult caseResult : caseResults) {
             Long caseId = caseResult.getJudgeCaseId();
             if (caseId == null || !caseById.containsKey(caseId)) {
                 // 宁可炸掉也不能猜：按下标对齐会在用例被并发增删时把结果挂到别的用例上，
@@ -88,7 +88,7 @@ public class JudgeResultWriter {
             }
         }
 
-        long maxMs = caseResults.stream().mapToLong(CaseResult::getTimeMs).max().orElse(0);
+        long maxMs = caseResults.stream().mapToLong(JudgeCaseResult::getTimeMs).max().orElse(0);
         submission.setVerdict(report.verdict() == null ? null : report.verdict().name());
         submission.setFailureReason(report.failureReason() == null ? null : report.failureReason().name());
         submission.setTimeMs(maxMs);
@@ -112,17 +112,17 @@ public class JudgeResultWriter {
         if (userId == null) {
             return;
         }
-        boolean hasRow = questionStatusMapper.selectOne(new QueryWrapper<QuestionStatus>()
+        boolean hasRow = userQuestionProgressMapper.selectOne(new QueryWrapper<UserQuestionProgress>()
                 .eq("user_id", userId).eq("question_id", questionId)) != null;
         if (!hasRow) {
-            QuestionStatus fresh = new QuestionStatus();
+            UserQuestionProgress fresh = new UserQuestionProgress();
             fresh.setUserId(userId);
             fresh.setQuestionId(questionId);
             fresh.setStatus(verdict == Verdict.AC
-                    ? QuestionStatusType.SOLVED.value : QuestionStatusType.TRIED.value);
+                    ? QuestionStatus.SOLVED.value : QuestionStatus.TRIED.value);
             fresh.setLastSubmissionId(submissionId);
             try {
-                questionStatusMapper.insert(fresh);
+                userQuestionProgressMapper.insert(fresh);
                 return;
             } catch (DuplicateKeyException e) {
                 // 并发首提同一道题：两条判题线程都读到「没有状态行」，输的那条撞主键
@@ -145,20 +145,20 @@ public class JudgeResultWriter {
      */
     private void applyStatus(Long userId, Long questionId, Long submissionId, Verdict verdict) {
         if (verdict == Verdict.AC) {
-            questionStatusMapper.update(null, new UpdateWrapper<QuestionStatus>()
+            userQuestionProgressMapper.update(null, new UpdateWrapper<UserQuestionProgress>()
                     .eq("user_id", userId).eq("question_id", questionId)
-                    .set("status", QuestionStatusType.SOLVED.value)
+                    .set("status", QuestionStatus.SOLVED.value)
                     .set("last_submission_id", submissionId));
             return;
         }
-        int changed = questionStatusMapper.update(null, new UpdateWrapper<QuestionStatus>()
+        int changed = userQuestionProgressMapper.update(null, new UpdateWrapper<UserQuestionProgress>()
                 .eq("user_id", userId).eq("question_id", questionId)
-                .ne("status", QuestionStatusType.SOLVED.value)
-                .set("status", QuestionStatusType.TRIED.value)
+                .ne("status", QuestionStatus.SOLVED.value)
+                .set("status", QuestionStatus.TRIED.value)
                 .set("last_submission_id", submissionId));
         if (changed == 0) {
             // 已经是 solved（条件落空）：状态不回退，但最近一次提交仍要推进
-            questionStatusMapper.update(null, new UpdateWrapper<QuestionStatus>()
+            userQuestionProgressMapper.update(null, new UpdateWrapper<UserQuestionProgress>()
                     .eq("user_id", userId).eq("question_id", questionId)
                     .set("last_submission_id", submissionId));
         }

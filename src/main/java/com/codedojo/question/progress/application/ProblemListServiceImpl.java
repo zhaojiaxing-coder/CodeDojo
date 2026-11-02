@@ -6,15 +6,15 @@ import com.codedojo.common.ErrorCode;
 import com.codedojo.question.persistence.ProblemListItemMapper;
 import com.codedojo.question.persistence.ProblemListMapper;
 import com.codedojo.question.persistence.QuestionMapper;
-import com.codedojo.question.persistence.QuestionStatusMapper;
+import com.codedojo.question.persistence.UserQuestionProgressMapper;
 import com.codedojo.question.progress.model.dto.ProblemListItemVO;
 import com.codedojo.question.progress.model.dto.ProblemListRequest;
 import com.codedojo.question.progress.model.dto.ProblemListVO;
 import com.codedojo.question.progress.model.entity.ProblemList;
 import com.codedojo.question.progress.model.entity.ProblemListItem;
 import com.codedojo.question.model.entity.Question;
-import com.codedojo.question.model.entity.QuestionStatus;
-import com.codedojo.question.model.enums.QuestionStatusType;
+import com.codedojo.question.model.entity.UserQuestionProgress;
+import com.codedojo.question.model.enums.QuestionStatus;
 import com.codedojo.security.SecurityUtil;
 import com.codedojo.question.progress.application.ProblemListService;
 import org.springframework.dao.DuplicateKeyException;
@@ -36,16 +36,16 @@ public class ProblemListServiceImpl implements ProblemListService {
     private final ProblemListMapper problemListMapper;
     private final ProblemListItemMapper problemListItemMapper;
     private final QuestionMapper questionMapper;
-    private final QuestionStatusMapper questionStatusMapper;
+    private final UserQuestionProgressMapper userQuestionProgressMapper;
     private final Clock clock;
 
     public ProblemListServiceImpl(ProblemListMapper problemListMapper, ProblemListItemMapper problemListItemMapper,
-                                  QuestionMapper questionMapper, QuestionStatusMapper questionStatusMapper,
+                                  QuestionMapper questionMapper, UserQuestionProgressMapper userQuestionProgressMapper,
                                   Clock clock) {
         this.problemListMapper = problemListMapper;
         this.problemListItemMapper = problemListItemMapper;
         this.questionMapper = questionMapper;
-        this.questionStatusMapper = questionStatusMapper;
+        this.userQuestionProgressMapper = userQuestionProgressMapper;
         this.clock = clock;
     }
 
@@ -81,12 +81,12 @@ public class ProblemListServiceImpl implements ProblemListService {
                 .toList();
         Set<Long> solvedQuestionIds = questionIds.isEmpty()
                 ? Set.of()
-                : questionStatusMapper.selectList(new QueryWrapper<QuestionStatus>()
+                : userQuestionProgressMapper.selectList(new QueryWrapper<UserQuestionProgress>()
                                 .eq("user_id", userId)
                                 .in("question_id", questionIds)
-                                .eq("status", QuestionStatusType.SOLVED.value))
+                                .eq("status", QuestionStatus.SOLVED.value))
                         .stream()
-                        .map(QuestionStatus::getQuestionId)
+                        .map(UserQuestionProgress::getQuestionId)
                         .collect(Collectors.toSet());
         List<ProblemListVO> problemListVOs = new ArrayList<>();
         for (ProblemList problemList : lists) {
@@ -107,10 +107,11 @@ public class ProblemListServiceImpl implements ProblemListService {
         if (items.isEmpty()) {
             return List.of();
         }
-        List<Long> qids = items.stream().map(ProblemListItem::getQuestionId).toList();
-        List<Question> questions = questionMapper.selectList(new QueryWrapper<Question>().in("id", qids));
+        List<Long> questionIds = items.stream().map(ProblemListItem::getQuestionId).toList();
+        List<Question> questions = questionMapper.selectList(
+                new QueryWrapper<Question>().in("id", questionIds));
         Map<Long, Question> questionById = questions.stream().collect(Collectors.toMap(Question::getId, question -> question));
-        Map<Long, String> statusMap = statusByQuestion(qids, userId);
+        Map<Long, String> statusMap = statusByQuestion(questionIds, userId);
 
         List<ProblemListItemVO> itemVOs = new ArrayList<>();
         for (ProblemListItem listItem : items) {
@@ -123,7 +124,7 @@ public class ProblemListServiceImpl implements ProblemListService {
             itemVO.setSlug(question.getSlug());
             itemVO.setTitle(question.getTitle());
             itemVO.setDifficulty(question.getDifficulty());
-            itemVO.setStatus(statusMap.getOrDefault(question.getId(), QuestionStatusType.TODO.value));
+            itemVO.setStatus(statusMap.getOrDefault(question.getId(), QuestionStatus.TODO.value));
             itemVOs.add(itemVO);
         }
         return itemVOs;
@@ -202,11 +203,11 @@ public class ProblemListServiceImpl implements ProblemListService {
         if (userId == null || questionIds.isEmpty()) {
             return Map.of();
         }
-        List<QuestionStatus> statuses = questionStatusMapper.selectList(
-                new QueryWrapper<QuestionStatus>().eq("user_id", userId).in("question_id", questionIds));
+        List<UserQuestionProgress> statuses = userQuestionProgressMapper.selectList(
+                new QueryWrapper<UserQuestionProgress>().eq("user_id", userId).in("question_id", questionIds));
         return statuses.stream().collect(Collectors.toMap(
-                QuestionStatus::getQuestionId,
-                questionStatus -> questionStatus.getStatus() == null ? QuestionStatusType.TODO.value : questionStatus.getStatus(),
+                UserQuestionProgress::getQuestionId,
+                userQuestionProgress -> userQuestionProgress.getStatus() == null ? QuestionStatus.TODO.value : userQuestionProgress.getStatus(),
                 (a, b) -> a));
     }
 }

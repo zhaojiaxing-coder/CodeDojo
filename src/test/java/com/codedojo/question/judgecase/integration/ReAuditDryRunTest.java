@@ -10,7 +10,7 @@ import com.codedojo.question.persistence.ReferenceSolutionMapper;
 import com.codedojo.question.judgecase.domain.CaseConfidence;
 import com.codedojo.question.judgecase.domain.CaseSource;
 import com.codedojo.question.judgecase.domain.ReplayDecision;
-import com.codedojo.question.judgecase.model.ReAuditResult;
+import com.codedojo.question.judgecase.model.dto.ReAuditVO;
 import com.codedojo.auth.model.entity.AppUser;
 import com.codedojo.question.model.entity.JudgeCase;
 import com.codedojo.question.model.entity.Question;
@@ -154,7 +154,7 @@ class ReAuditDryRunTest {
         String beforeQuestion = question.getConvertStatus();
         String beforeCases = casesSnapshot(question.getId());
 
-        ReAuditResult result = judgeCaseService.reAudit(question.getSlug(), true);
+        ReAuditVO result = judgeCaseService.reAudit(question.getSlug(), true);
 
         assertThat(result.isDryRun()).isTrue();
         assertThat(questionMapper.selectById(question.getId()).getConvertStatus()).isEqualTo(beforeQuestion);
@@ -171,7 +171,7 @@ class ReAuditDryRunTest {
         insertRef(question.getId(), SUM_AC);
         insertRef(question.getId(), SUM_AC);
 
-        ReAuditResult plan = judgeCaseService.reAudit(question.getSlug(), true);
+        ReAuditVO plan = judgeCaseService.reAudit(question.getSlug(), true);
         String beforeApply = casesSnapshot(question.getId());
 
         judgeCaseService.reAudit(question.getSlug(), false);
@@ -179,7 +179,7 @@ class ReAuditDryRunTest {
         assertThat(questionMapper.selectById(question.getId()).getConvertStatus())
                 .isEqualTo(plan.getProjectedConvertStatus());
         // 真跑之后的状态就是 dry-run 报出来的目标状态
-        for (ReAuditResult.ChangeVO change : plan.getChanges()) {
+        for (ReAuditVO.ChangeVO change : plan.getChanges()) {
             JudgeCase after = judgeCaseMapper.selectById(change.getCaseId());
             assertThat(after.getEnabled()).as("case %d enabled", change.getCaseId())
                     .isEqualTo(change.getToEnabled());
@@ -202,7 +202,7 @@ class ReAuditDryRunTest {
         insertRef(question.getId(), SUM_AC);
         insertRef(question.getId(), SUM_AC);
 
-        ReAuditResult plan = judgeCaseService.reAudit(question.getSlug(), true);
+        ReAuditVO plan = judgeCaseService.reAudit(question.getSlug(), true);
         assertThat(plan.getAnchoredReferences()).isEqualTo(2);
         assertThat(plan.getCasesToEnable()).isEqualTo(1);
         assertThat(plan.getExpectedOutputRewrites()).isEqualTo(1);
@@ -225,7 +225,7 @@ class ReAuditDryRunTest {
         insertRef(question.getId(), SUM_AC);
         insertRef(question.getId(), SUM_SNEAKY); // 官方用例全过，但在 4 5 上输出 0
 
-        ReAuditResult plan = judgeCaseService.reAudit(question.getSlug(), true);
+        ReAuditVO plan = judgeCaseService.reAudit(question.getSlug(), true);
 
         assertThat(plan.getAnchoredReferences()).isEqualTo(2);
         assertThat(plan.getCasesToDisable()).isEqualTo(1);
@@ -246,7 +246,7 @@ class ReAuditDryRunTest {
         insertRef(question.getId(), SUM_AC);
         insertRef(question.getId(), SUM_WRONG); // 通不过官方用例 → 不被锚定
 
-        ReAuditResult plan = judgeCaseService.reAudit(question.getSlug(), true);
+        ReAuditVO plan = judgeCaseService.reAudit(question.getSlug(), true);
 
         assertThat(plan.getAnchoredReferences()).isEqualTo(1);
         assertThat(plan.getBlockedReasons()).anySatisfy(blockedReason -> assertThat(blockedReason).contains("锚定参考解"));
@@ -266,7 +266,7 @@ class ReAuditDryRunTest {
         insertOfficial(question.getId(), "1 2", "3");
         Long aiCaseId = insertAi(question.getId(), "4 5", "9", CaseConfidence.CONSENSUS, 1);
 
-        ReAuditResult plan = judgeCaseService.reAudit(question.getSlug(), true);
+        ReAuditVO plan = judgeCaseService.reAudit(question.getSlug(), true);
         assertThat(plan.getAnchoredReferences()).isZero();
         assertOnlyDisablesWithoutNewEvidence(plan);
 
@@ -298,7 +298,7 @@ class ReAuditDryRunTest {
         insertRef(question.getId(), STARTER);
         insertRef(question.getId(), SUM_AC); // 唯一一条真解
 
-        ReAuditResult plan = judgeCaseService.reAudit(question.getSlug(), true);
+        ReAuditVO plan = judgeCaseService.reAudit(question.getSlug(), true);
 
         assertThat(plan.getAnchoredReferences())
                 .as("两条骨架都跑不过官方用例，只有真解能锚定")
@@ -313,7 +313,7 @@ class ReAuditDryRunTest {
      * 输出；题目本身也不能被写成「待修复」——判题拒绝非 ok 的题，而 Java 侧没有编辑题目的
      * 端点，一次真 apply 就锁死。（「待修复」常量因此只用于识别存量数据。）
      */
-    private void assertOnlyDisablesWithoutNewEvidence(ReAuditResult plan) {
+    private void assertOnlyDisablesWithoutNewEvidence(ReAuditVO plan) {
         assertThat(plan.getProjectedConvertStatus())
                 .as("没有足够参考解就没有判定依据，convert_status 不得被改")
                 .isNull();
@@ -336,7 +336,7 @@ class ReAuditDryRunTest {
         insertRef(question.getId(), SUM_AC);
         insertRef(question.getId(), SUM_AC);
 
-        ReAuditResult plan = judgeCaseService.reAudit(question.getSlug(), true);
+        ReAuditVO plan = judgeCaseService.reAudit(question.getSlug(), true);
 
         assertThat(plan.isConvertOk()).isTrue();
         assertThat(plan.getProjectedConvertStatus()).isEqualTo(ReplayDecision.CONVERT_OK);
@@ -349,7 +349,7 @@ class ReAuditDryRunTest {
         Question question = newQuestion(SUM_WRONG, "ok");
         insertOfficial(question.getId(), "1 2", "3");
 
-        ReAuditResult plan = judgeCaseService.reAudit(question.getSlug(), true);
+        ReAuditVO plan = judgeCaseService.reAudit(question.getSlug(), true);
 
         assertThat(plan.getProjectedConvertStatus())
                 .as("没有参考解就没有判定依据，不得写 convert_status").isNull();
@@ -363,7 +363,7 @@ class ReAuditDryRunTest {
         Question question = newQuestion(SUM_AC, "pending");
         insertAi(question.getId(), "4 5", "9", CaseConfidence.PENDING, 0);
 
-        ReAuditResult plan = judgeCaseService.reAudit(question.getSlug(), true);
+        ReAuditVO plan = judgeCaseService.reAudit(question.getSlug(), true);
         assertThat(plan.getProjectedConvertStatus()).isNull();
         assertThat(plan.getBlockedReasons()).anySatisfy(blockedReason -> assertThat(blockedReason).contains("没有官方用例"));
 
@@ -378,7 +378,7 @@ class ReAuditDryRunTest {
         insertCase(question.getId(), "1 2", "3",
                 CaseSource.OFFICIAL, CaseConfidence.OFFICIAL, 0);
 
-        ReAuditResult plan = judgeCaseService.reAudit(question.getSlug(), true);
+        ReAuditVO plan = judgeCaseService.reAudit(question.getSlug(), true);
 
         assertThat(plan.getBlockedReasons())
                 .anySatisfy(blockedReason -> assertThat(blockedReason).contains("没有官方用例"));

@@ -9,7 +9,7 @@ import com.codedojo.judge.model.ExecutionResult;
 import com.codedojo.judge.model.JudgeReport;
 import com.codedojo.judge.model.OutputNormalizer;
 import com.codedojo.judge.model.RunReport;
-import com.codedojo.question.submission.model.dto.CaseResult;
+import com.codedojo.judge.model.JudgeCaseResult;
 import com.codedojo.question.model.enums.FailureReason;
 import com.codedojo.question.model.enums.Verdict;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -108,7 +108,7 @@ public class JudgeEngine {
                 return JudgeReport.graded(Verdict.CE, List.of(), compile.getStderr());
             }
 
-            List<CaseResult> results = new ArrayList<>();
+            List<JudgeCaseResult> results = new ArrayList<>();
             if (cases == null || cases.isEmpty()) {
                 // 空测试集不允许判为 AC：这不是「用户代码的结果」，而是平台侧没跑成，
                 // 因此走 failureReason 而不是 verdict（上层本来也会在提交入口拦掉这种题）。
@@ -121,7 +121,7 @@ public class JudgeEngine {
                 ensureExecutionSucceeded(result);
                 long ms = System.currentTimeMillis() - t0;
                 Verdict verdict = classify(result, caseInput.getExpected());
-                results.add(new CaseResult(caseInput.getJudgeCaseId(), verdict, result.getStdout(), ms));
+                results.add(new JudgeCaseResult(caseInput.getJudgeCaseId(), verdict, result.getStdout(), ms));
                 if (verdict != Verdict.AC) {
                     return JudgeReport.graded(verdict, results, null);
                 }

@@ -6,20 +6,20 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 /**
- * 登录用户主体，挂载在 SecurityContext 中。
+ * 认证后的请求主体，挂载在 SecurityContext 中。
  */
 @Data
 @NoArgsConstructor
-public class LoginUser {
+public class AuthenticatedPrincipal {
     private Long id;
     private String username;
     private UserRole role;
 
-    public LoginUser(Long id, String username) {
+    public AuthenticatedPrincipal(Long id, String username) {
         this(id, username, UserRole.USER);
     }
 
-    public LoginUser(Long id, String username, UserRole role) {
+    public AuthenticatedPrincipal(Long id, String username, UserRole role) {
         this.id = id;
         this.username = username;
         this.role = role == null ? UserRole.USER : role;
