@@ -1,5 +1,7 @@
 package com.codedojo.question.integration;
 
+import com.codedojo.auth.model.UserRole;
+
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.codedojo.auth.persistence.AppUserMapper;
 import com.codedojo.question.persistence.FavoriteMapper;
@@ -93,10 +95,10 @@ class ApiFlowTest {
         AppUser user = new AppUser();
         user.setUsername("flow_user");
         user.setPasswordHash("x");
-        user.setRole("ADMIN");
+        user.setRole(UserRole.ADMIN.value());
         appUserMapper.insert(user);
         userId = user.getId();
-        token = jwtUtil.generate(userId, user.getUsername(), "ADMIN");
+        token = jwtUtil.generate(userId, user.getUsername(), UserRole.ADMIN);
 
         Tag tag = new Tag();
         tag.setName("数组");
@@ -281,9 +283,9 @@ class ApiFlowTest {
         AppUser normal = new AppUser();
         normal.setUsername("flow_user_normal");
         normal.setPasswordHash("x");
-        normal.setRole("USER");
+        normal.setRole(UserRole.USER.value());
         appUserMapper.insert(normal);
-        String userToken = jwtUtil.generate(normal.getId(), normal.getUsername(), "USER");
+        String userToken = jwtUtil.generate(normal.getId(), normal.getUsername(), UserRole.USER);
         try {
             mockMvc.perform(post("/api/questions/" + SLUG + "/re-audit")
                             .header("Authorization", "Bearer " + userToken))
@@ -321,12 +323,12 @@ class ApiFlowTest {
         AppUser normal = new AppUser();
         normal.setUsername("flow_user_normal2");
         normal.setPasswordHash("x");
-        normal.setRole("USER");
+        normal.setRole(UserRole.USER.value());
         appUserMapper.insert(normal);
         try {
             mockMvc.perform(post("/api/judge-cases/" + caseId + "/approve")
                             .header("Authorization",
-                                    "Bearer " + jwtUtil.generate(normal.getId(), normal.getUsername(), "USER")))
+                                    "Bearer " + jwtUtil.generate(normal.getId(), normal.getUsername(), UserRole.USER)))
                     .andExpect(status().isForbidden());
         } finally {
             appUserMapper.deleteById(normal.getId());

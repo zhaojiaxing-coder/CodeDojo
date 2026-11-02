@@ -1,5 +1,7 @@
 package com.codedojo.question.judgecase.integration;
 
+import com.codedojo.auth.model.UserRole;
+
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.codedojo.auth.persistence.AppUserMapper;
 import com.codedojo.question.persistence.JudgeCaseMapper;
@@ -450,9 +452,9 @@ class ReAuditDryRunTest {
         AppUser user = new AppUser();
         user.setUsername("reaudit_admin_" + UUID.randomUUID());
         user.setPasswordHash("x");
-        user.setRole("ADMIN");
+        user.setRole(UserRole.ADMIN.value());
         appUserMapper.insert(user);
         userId = user.getId();
-        return jwtUtil.generate(user.getId(), user.getUsername(), "ADMIN");
+        return jwtUtil.generate(user.getId(), user.getUsername(), UserRole.ADMIN);
     }
 }

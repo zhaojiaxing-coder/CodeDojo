@@ -1,5 +1,7 @@
 package com.codedojo.question.browse.api;
 
+import com.codedojo.auth.model.UserRole;
+
 import com.codedojo.auth.persistence.AppUserMapper;
 import com.codedojo.auth.model.entity.AppUser;
 import com.codedojo.security.JwtUtil;
@@ -38,10 +40,10 @@ class LegacyJudgeEndpointTest {
         AppUser user = new AppUser();
         user.setUsername("legacy_user");
         user.setPasswordHash("x");
-        user.setRole("USER");
+        user.setRole(UserRole.USER.value());
         appUserMapper.insert(user);
         userId = user.getId();
-        token = jwtUtil.generate(userId, user.getUsername(), "USER");
+        token = jwtUtil.generate(userId, user.getUsername(), UserRole.USER);
     }
 
     @AfterEach

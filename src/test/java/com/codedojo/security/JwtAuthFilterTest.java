@@ -1,5 +1,6 @@
 package com.codedojo.security;
 
+import com.codedojo.auth.model.UserRole;
 import com.codedojo.auth.persistence.AppUserMapper;
 import com.codedojo.auth.model.entity.AppUser;
 import io.jsonwebtoken.Claims;
@@ -47,7 +48,7 @@ class JwtAuthFilterTest {
         SecurityContextHolder.clearContext();
     }
 
-    private void presentToken(String claimedRole) throws ServletException, IOException {
+    private void presentToken(UserRole claimedRole) throws ServletException, IOException {
         Claims claims = mock(Claims.class);
         when(claims.getSubject()).thenReturn("alice");
         when(jwtUtil.parse("tok")).thenReturn(claims);
@@ -72,10 +73,10 @@ class JwtAuthFilterTest {
     void adminClaimIsDowngradedWhenDatabaseDisagrees() throws Exception {
         AppUser stored = new AppUser();
         stored.setId(7L);
-        stored.setRole("USER");
+        stored.setRole(UserRole.USER.value());
         when(appUserMapper.selectById(7L)).thenReturn(stored);
 
-        presentToken("ADMIN");
+        presentToken(UserRole.ADMIN);
 
         LoginUser principal = SecurityUtil.currentUser();
         assertThat(principal).isNotNull();
@@ -91,10 +92,10 @@ class JwtAuthFilterTest {
     void adminClaimHoldsWhenDatabaseAgrees() throws Exception {
         AppUser stored = new AppUser();
         stored.setId(7L);
-        stored.setRole("ADMIN");
+        stored.setRole(UserRole.ADMIN.value());
         when(appUserMapper.selectById(7L)).thenReturn(stored);
 
-        presentToken("ADMIN");
+        presentToken(UserRole.ADMIN);
 
         assertThat(SecurityUtil.currentUser().isAdmin()).isTrue();
         assertThat(authorities()).containsExactly("ROLE_ADMIN");
@@ -105,7 +106,7 @@ class JwtAuthFilterTest {
     void deletedUserTokenIsNotAuthenticated() throws Exception {
         when(appUserMapper.selectById(7L)).thenReturn(null);
 
-        presentToken("ADMIN");
+        presentToken(UserRole.ADMIN);
 
         assertThat(SecurityUtil.currentUser())
                 .as("账号已不存在，旧 token 不该还能使").isNull();
@@ -114,11 +115,11 @@ class JwtAuthFilterTest {
     @Test
     @DisplayName("普通 USER 不必回查库，仍然照常登录")
     void normalUserClaimNeedsNoLookup() throws Exception {
-        presentToken("USER");
+        presentToken(UserRole.USER);
 
         LoginUser principal = SecurityUtil.currentUser();
         assertThat(principal).isNotNull();
-        assertThat(principal.getRole()).isEqualTo("USER");
+        assertThat(principal.getRole()).isEqualTo(UserRole.USER);
         assertThat(SecurityUtil.currentUserId()).isEqualTo(7L);
     }
 }

@@ -1,5 +1,7 @@
 package com.codedojo.question.judgecase.api;
 
+import com.codedojo.auth.model.UserRole;
+
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.codedojo.auth.persistence.AppUserMapper;
 import com.codedojo.question.persistence.JudgeCaseMapper;
@@ -59,18 +61,18 @@ class JudgeCaseVisibilityTest {
         AppUser normal = new AppUser();
         normal.setUsername("visibility_user");
         normal.setPasswordHash("x");
-        normal.setRole("USER");
+        normal.setRole(UserRole.USER.value());
         appUserMapper.insert(normal);
         normalUserId = normal.getId();
-        normalToken = jwtUtil.generate(normalUserId, normal.getUsername(), "USER");
+        normalToken = jwtUtil.generate(normalUserId, normal.getUsername(), UserRole.USER);
 
         AppUser admin = new AppUser();
         admin.setUsername("visibility_admin");
         admin.setPasswordHash("x");
-        admin.setRole("ADMIN");
+        admin.setRole(UserRole.ADMIN.value());
         appUserMapper.insert(admin);
         adminUserId = admin.getId();
-        adminToken = jwtUtil.generate(adminUserId, admin.getUsername(), "ADMIN");
+        adminToken = jwtUtil.generate(adminUserId, admin.getUsername(), UserRole.ADMIN);
 
         Question question = new Question();
         question.setSlug(SLUG);

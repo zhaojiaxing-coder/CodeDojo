@@ -8,6 +8,7 @@ import com.codedojo.auth.model.dto.AuthResponse;
 import com.codedojo.auth.model.dto.LoginRequest;
 import com.codedojo.auth.model.dto.RegisterRequest;
 import com.codedojo.auth.model.entity.AppUser;
+import com.codedojo.auth.model.UserRole;
 import com.codedojo.security.JwtUtil;
 import com.codedojo.auth.application.AuthService;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -37,7 +38,7 @@ public class AuthServiceImpl implements AuthService {
         user.setUsername(request.getUsername());
         user.setEmail(request.getEmail());
         user.setPasswordHash(passwordEncoder.encode(request.getPassword()));
-        user.setRole("USER");
+        user.setRole(UserRole.USER.value());
         appUserMapper.insert(user);
         return buildResponse(user);
     }
@@ -53,8 +54,8 @@ public class AuthServiceImpl implements AuthService {
     }
 
     private AuthResponse buildResponse(AppUser user) {
-        String role = user.getRole() == null ? "USER" : user.getRole();
+        UserRole role = UserRole.from(user.getRole());
         String token = jwtUtil.generate(user.getId(), user.getUsername(), role);
-        return new AuthResponse(token, user.getId(), user.getUsername(), user.getEmail(), role);
+        return new AuthResponse(token, user.getId(), user.getUsername(), user.getEmail(), role.value());
     }
 }

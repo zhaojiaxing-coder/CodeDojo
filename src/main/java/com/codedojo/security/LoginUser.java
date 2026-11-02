@@ -1,5 +1,6 @@
 package com.codedojo.security;
 
+import com.codedojo.auth.model.UserRole;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -12,20 +13,19 @@ import lombok.NoArgsConstructor;
 public class LoginUser {
     private Long id;
     private String username;
-    /** USER / ADMIN */
-    private String role;
+    private UserRole role;
 
     public LoginUser(Long id, String username) {
-        this(id, username, "USER");
+        this(id, username, UserRole.USER);
     }
 
-    public LoginUser(Long id, String username, String role) {
+    public LoginUser(Long id, String username, UserRole role) {
         this.id = id;
         this.username = username;
-        this.role = role == null ? "USER" : role;
+        this.role = role == null ? UserRole.USER : role;
     }
 
     public boolean isAdmin() {
-        return "ADMIN".equals(role);
+        return role == UserRole.ADMIN;
     }
 }

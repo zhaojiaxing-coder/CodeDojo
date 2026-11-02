@@ -1,5 +1,6 @@
 package com.codedojo.security;
 
+import com.codedojo.auth.model.UserRole;
 import com.codedojo.auth.persistence.AppUserMapper;
 import com.codedojo.auth.model.entity.AppUser;
 import io.jsonwebtoken.Claims;
@@ -39,12 +40,12 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                 String username = claims.getSubject();
                 Long userId = jwtUtil.parseUserId(claims);
                 if (username != null && userId != null) {
-                    String role = effectiveRole(jwtUtil.parseRole(claims), userId);
+                    UserRole role = effectiveRole(jwtUtil.parseRole(claims), userId);
                     if (role != null) {
                         LoginUser loginUser = new LoginUser(userId, username, role);
                         var auth = new UsernamePasswordAuthenticationToken(
                                 loginUser, null,
-                                List.of(new SimpleGrantedAuthority("ROLE_" + role)));
+                                List.of(new SimpleGrantedAuthority(role.authority())));
                         auth.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
                         SecurityContextHolder.getContext().setAuthentication(auth);
                     }
@@ -69,14 +70,14 @@ public class JwtAuthFilter extends OncePerRequestFilter {
      *
      * @return 生效角色；null 表示该 token 不再对应任何可用身份
      */
-    private String effectiveRole(String claimedRole, Long userId) {
-        if (!"ADMIN".equals(claimedRole)) {
+    private UserRole effectiveRole(UserRole claimedRole, Long userId) {
+        if (claimedRole != UserRole.ADMIN) {
             return claimedRole;
         }
         AppUser stored = appUserMapper.selectById(userId);
         if (stored == null) {
             return null;
         }
-        return "ADMIN".equals(stored.getRole()) ? "ADMIN" : "USER";
+        return UserRole.from(stored.getRole());
     }
 }

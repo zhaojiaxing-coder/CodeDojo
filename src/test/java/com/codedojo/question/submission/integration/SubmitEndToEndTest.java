@@ -1,5 +1,7 @@
 package com.codedojo.question.submission.integration;
 
+import com.codedojo.auth.model.UserRole;
+
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.codedojo.question.submission.worker.JudgeTaskProcessor;
 import com.codedojo.question.model.enums.SubmissionStatus;
@@ -290,7 +292,7 @@ class SubmitEndToEndTest {
         AppUser user = new AppUser();
         user.setUsername("e2e_" + UUID.randomUUID());
         user.setPasswordHash("x");
-        user.setRole("USER");
+        user.setRole(UserRole.USER.value());
         appUserMapper.insert(user);
         userId = user.getId();
         return user.getId();
@@ -298,7 +300,7 @@ class SubmitEndToEndTest {
 
     private String userToken() {
         Long id = newUser();
-        return jwtUtil.generate(id, "e2e_user", "USER");
+        return jwtUtil.generate(id, "e2e_user", UserRole.USER);
     }
 
     private Long submit(String slug, String code, String token) throws Exception {

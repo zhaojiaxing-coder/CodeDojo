@@ -1,5 +1,7 @@
 package com.codedojo.question.browse.api;
 
+import com.codedojo.auth.model.UserRole;
+
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.codedojo.auth.persistence.AppUserMapper;
 import com.codedojo.question.persistence.QuestionMapper;
@@ -71,10 +73,10 @@ class QuestionListSortTest {
         AppUser user = new AppUser();
         user.setUsername("sort_user_" + probe);
         user.setPasswordHash("x");
-        user.setRole("USER");
+        user.setRole(UserRole.USER.value());
         appUserMapper.insert(user);
         userId = user.getId();
-        token = jwtUtil.generate(userId, user.getUsername(), "USER");
+        token = jwtUtil.generate(userId, user.getUsername(), UserRole.USER);
     }
 
     @AfterEach
