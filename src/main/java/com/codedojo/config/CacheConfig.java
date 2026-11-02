@@ -1,5 +1,6 @@
 package com.codedojo.config;
 
+import com.codedojo.question.support.QuestionCacheNames;
 import org.springframework.cache.annotation.EnableCaching;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -34,7 +35,7 @@ public class CacheConfig {
         RedisCacheConfiguration questionPage = defaults.entryTtl(Duration.ofSeconds(60));
         return RedisCacheManager.builder(factory)
                 .cacheDefaults(defaults)
-                .withInitialCacheConfigurations(Map.of("questionPage", questionPage))
+                .withInitialCacheConfigurations(Map.of(QuestionCacheNames.PAGE, questionPage))
                 .build();
     }
 }

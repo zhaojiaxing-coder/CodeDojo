@@ -1,4 +1,4 @@
-package com.codedojo.question.browse.application;
+package com.codedojo.question.support;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.codedojo.common.BizException;

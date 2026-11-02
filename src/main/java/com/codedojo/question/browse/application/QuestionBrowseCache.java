@@ -17,6 +17,7 @@ import com.codedojo.question.persistence.JudgeCaseMapper;
 import com.codedojo.question.persistence.QuestionMapper;
 import com.codedojo.question.persistence.QuestionTagMapper;
 import com.codedojo.question.persistence.TagMapper;
+import com.codedojo.question.support.QuestionCacheNames;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Component;
@@ -54,7 +55,7 @@ public class QuestionBrowseCache {
         this.questionListAssembler = questionListAssembler;
     }
 
-    @Cacheable(value = "questionPage", key = "#query.toString()")
+    @Cacheable(value = QuestionCacheNames.PAGE, key = "#query.toString()")
     public QuestionPageSnapshot page(QuestionQuery query) {
         int pageNumber = pageNumber(query);
         int pageSize = pageSize(query);
@@ -84,7 +85,7 @@ public class QuestionBrowseCache {
                 result.getSize());
     }
 
-    @Cacheable(value = "questionDetail", key = "#questionId")
+    @Cacheable(value = QuestionCacheNames.DETAIL, key = "#questionId")
     public QuestionDetailSnapshot detail(Long questionId) {
         Question question = questionMapper.selectById(questionId);
         if (question == null) {
@@ -112,7 +113,7 @@ public class QuestionBrowseCache {
                 examples);
     }
 
-    @Cacheable("questionTags")
+    @Cacheable(QuestionCacheNames.TAGS)
     public TagVO[] tags() {
         List<Tag> tags = tagMapper.selectList(new QueryWrapper<Tag>().orderByAsc("id"));
         List<QuestionTag> links = questionTagMapper.selectList(new QueryWrapper<QuestionTag>());
@@ -126,14 +127,6 @@ public class QuestionBrowseCache {
             tagVO.setCount(countByTag.getOrDefault(tag.getId(), 0L));
             return tagVO;
         }).toArray(TagVO[]::new);
-    }
-
-    @CacheEvict(value = "questionDetail", key = "#questionId")
-    public void evictDetail(Long questionId) {
-    }
-
-    @CacheEvict(cacheNames = {"questionPage", "questionDetail", "questionTags"}, allEntries = true)
-    public void evictCatalog() {
     }
 
     Question adjacent(Question current, boolean forward) {

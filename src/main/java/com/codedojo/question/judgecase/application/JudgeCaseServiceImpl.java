@@ -3,8 +3,7 @@ package com.codedojo.question.judgecase.application;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.codedojo.common.BizException;
 import com.codedojo.common.ErrorCode;
-import com.codedojo.question.browse.application.QuestionBrowseCache;
-import com.codedojo.question.browse.application.QuestionLookupService;
+import com.codedojo.question.support.QuestionLookupService;
 import com.codedojo.question.persistence.JudgeCaseMapper;
 import com.codedojo.question.judgecase.model.ReAuditResult;
 import com.codedojo.question.judgecase.model.JudgeCaseRequest;
@@ -15,6 +14,7 @@ import com.codedojo.question.judgecase.application.JudgeCaseService;
 import com.codedojo.question.judgecase.domain.AuditPlan;
 import com.codedojo.question.judgecase.policy.ReAuditApplier;
 import com.codedojo.question.judgecase.policy.ReAuditPlanner;
+import com.codedojo.question.support.QuestionCacheInvalidator;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -27,17 +27,17 @@ public class JudgeCaseServiceImpl implements JudgeCaseService {
     private final ReAuditPlanner reAuditPlanner;
     private final ReAuditApplier reAuditApplier;
     private final QuestionLookupService questionLookupService;
-    private final QuestionBrowseCache questionBrowseCache;
+    private final QuestionCacheInvalidator questionCacheInvalidator;
 
     public JudgeCaseServiceImpl(JudgeCaseMapper judgeCaseMapper,
                                 ReAuditPlanner reAuditPlanner, ReAuditApplier reAuditApplier,
                                 QuestionLookupService questionLookupService,
-                                QuestionBrowseCache questionBrowseCache) {
+                                QuestionCacheInvalidator questionCacheInvalidator) {
         this.judgeCaseMapper = judgeCaseMapper;
         this.reAuditPlanner = reAuditPlanner;
         this.reAuditApplier = reAuditApplier;
         this.questionLookupService = questionLookupService;
-        this.questionBrowseCache = questionBrowseCache;
+        this.questionCacheInvalidator = questionCacheInvalidator;
     }
 
     /**
@@ -83,7 +83,7 @@ public class JudgeCaseServiceImpl implements JudgeCaseService {
         judgeCase.setConfidence(CONFIDENCE_APPROVED);
         judgeCase.setEnabled(1);
         judgeCaseMapper.updateById(judgeCase);
-        questionBrowseCache.evictDetail(judgeCase.getQuestionId());
+        questionCacheInvalidator.evictDetail(judgeCase.getQuestionId());
         return toVO(judgeCase);
     }
 
@@ -93,7 +93,7 @@ public class JudgeCaseServiceImpl implements JudgeCaseService {
         judgeCase.setConfidence(CONFIDENCE_REJECTED);
         judgeCase.setEnabled(0);
         judgeCaseMapper.updateById(judgeCase);
-        questionBrowseCache.evictDetail(judgeCase.getQuestionId());
+        questionCacheInvalidator.evictDetail(judgeCase.getQuestionId());
         return toVO(judgeCase);
     }
 
@@ -103,7 +103,7 @@ public class JudgeCaseServiceImpl implements JudgeCaseService {
         AuditPlan plan = reAuditPlanner.plan(question);
         if (!dryRun) {
             reAuditApplier.apply(plan);
-            questionBrowseCache.evictCatalog();
+            questionCacheInvalidator.evictCatalog();
         }
         return toResult(plan, dryRun);
     }

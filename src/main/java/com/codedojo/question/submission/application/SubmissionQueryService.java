@@ -3,7 +3,7 @@ package com.codedojo.question.submission.application;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.codedojo.common.BizException;
 import com.codedojo.common.ErrorCode;
-import com.codedojo.question.browse.application.QuestionLookupService;
+import com.codedojo.question.support.QuestionLookupService;
 import com.codedojo.question.model.entity.JudgeCase;
 import com.codedojo.question.model.entity.Question;
 import com.codedojo.question.model.enums.SubmissionStatus;

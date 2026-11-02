@@ -1,8 +1,8 @@
 package com.codedojo.question.judgecase.application;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
-import com.codedojo.question.browse.application.QuestionBrowseCache;
-import com.codedojo.question.browse.application.QuestionLookupService;
+import com.codedojo.question.support.QuestionCacheInvalidator;
+import com.codedojo.question.support.QuestionLookupService;
 import com.codedojo.question.judgecase.domain.AuditPlan;
 import com.codedojo.question.judgecase.policy.ReAuditApplier;
 import com.codedojo.question.judgecase.policy.ReAuditPlanner;
@@ -33,10 +33,10 @@ class JudgeCaseServiceImplUnitTest {
     private final ReAuditPlanner reAuditPlanner = mock(ReAuditPlanner.class);
     private final ReAuditApplier reAuditApplier = mock(ReAuditApplier.class);
     private final QuestionLookupService questionLookupService = mock(QuestionLookupService.class);
-    private final QuestionBrowseCache questionBrowseCache = mock(QuestionBrowseCache.class);
+    private final QuestionCacheInvalidator questionCacheInvalidator = mock(QuestionCacheInvalidator.class);
 
     private final JudgeCaseServiceImpl service = new JudgeCaseServiceImpl(
-            judgeCaseMapper, reAuditPlanner, reAuditApplier, questionLookupService, questionBrowseCache);
+            judgeCaseMapper, reAuditPlanner, reAuditApplier, questionLookupService, questionCacheInvalidator);
 
     private JudgeCase existingCase() {
         JudgeCase judgeCase = new JudgeCase();
@@ -56,7 +56,7 @@ class JudgeCaseServiceImplUnitTest {
 
         service.approve(11L);
 
-        verify(questionBrowseCache).evictDetail(3L);
+        verify(questionCacheInvalidator).evictDetail(3L);
     }
 
     @Test
@@ -65,7 +65,7 @@ class JudgeCaseServiceImplUnitTest {
 
         service.reject(11L);
 
-        verify(questionBrowseCache).evictDetail(3L);
+        verify(questionCacheInvalidator).evictDetail(3L);
     }
 
     @Test
@@ -78,7 +78,7 @@ class JudgeCaseServiceImplUnitTest {
         service.reAudit("some-slug", false);
 
         verify(reAuditApplier).apply(plan);
-        verify(questionBrowseCache).evictCatalog();
+        verify(questionCacheInvalidator).evictCatalog();
     }
 
     @Test
@@ -92,7 +92,7 @@ class JudgeCaseServiceImplUnitTest {
 
         assertThat(result.isDryRun()).isTrue();
         verify(reAuditApplier, never()).apply(any());
-        verify(questionBrowseCache, never()).evictCatalog();
+        verify(questionCacheInvalidator, never()).evictCatalog();
     }
 
     private Question stubQuestion() {
@@ -113,8 +113,8 @@ class JudgeCaseServiceImplUnitTest {
 
         service.add("some-slug", new com.codedojo.question.judgecase.model.JudgeCaseRequest());
 
-        verify(questionBrowseCache, never()).evictDetail(any());
-        verify(questionBrowseCache, never()).evictCatalog();
+        verify(questionCacheInvalidator, never()).evictDetail(any());
+        verify(questionCacheInvalidator, never()).evictCatalog();
     }
 
     @Test

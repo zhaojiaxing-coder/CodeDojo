@@ -4,7 +4,7 @@ import com.codedojo.common.BizException;
 import com.codedojo.common.ErrorCode;
 import com.codedojo.judge.language.Language;
 import com.codedojo.judge.language.LanguageRegistry;
-import com.codedojo.question.browse.application.QuestionLookupService;
+import com.codedojo.question.support.QuestionLookupService;
 import com.codedojo.question.judgecase.application.JudgeCaseService;
 import com.codedojo.question.judgecase.domain.ReplayDecision;
 import com.codedojo.question.model.entity.Question;

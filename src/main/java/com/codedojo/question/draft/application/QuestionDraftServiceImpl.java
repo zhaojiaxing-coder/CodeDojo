@@ -6,7 +6,7 @@ import com.codedojo.judge.language.LanguageRegistry;
 import com.codedojo.question.persistence.QuestionDraftMapper;
 import com.codedojo.question.model.entity.QuestionDraft;
 import com.codedojo.question.draft.application.QuestionDraftService;
-import com.codedojo.question.browse.application.QuestionLookupService;
+import com.codedojo.question.support.QuestionLookupService;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 

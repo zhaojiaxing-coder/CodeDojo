@@ -4,7 +4,7 @@ import com.codedojo.common.BizException;
 import com.codedojo.common.ErrorCode;
 import com.codedojo.judge.language.JavaLanguage;
 import com.codedojo.judge.language.LanguageRegistry;
-import com.codedojo.question.browse.application.QuestionLookupService;
+import com.codedojo.question.support.QuestionLookupService;
 import com.codedojo.question.model.entity.Question;
 import com.codedojo.question.persistence.JudgeCaseMapper;
 import com.codedojo.question.persistence.SubmissionMapper;

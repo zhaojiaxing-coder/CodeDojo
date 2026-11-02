@@ -8,7 +8,7 @@ import com.codedojo.judge.language.LanguageRegistry;
 import com.codedojo.judge.model.CaseInput;
 import com.codedojo.judge.model.JudgeReport;
 import com.codedojo.judge.model.RunReport;
-import com.codedojo.question.browse.application.QuestionLookupService;
+import com.codedojo.question.support.QuestionLookupService;
 import com.codedojo.question.judgecase.application.JudgeCaseService;
 import com.codedojo.question.model.entity.JudgeCase;
 import com.codedojo.question.model.entity.Question;

@@ -8,6 +8,7 @@ import com.codedojo.question.persistence.QuestionMapper;
 import com.codedojo.question.persistence.QuestionStatusMapper;
 import com.codedojo.question.progress.model.entity.Favorite;
 import com.codedojo.question.persistence.FavoriteMapper;
+import com.codedojo.question.support.QuestionCacheInvalidator;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -23,7 +24,7 @@ class QuestionBrowseServiceIntegrationTest {
     @Autowired
     private QuestionBrowseService questionBrowseService;
     @Autowired
-    private QuestionBrowseCache questionBrowseCache;
+    private QuestionCacheInvalidator questionCacheInvalidator;
     @Autowired
     private QuestionMapper questionMapper;
     @Autowired
@@ -33,7 +34,7 @@ class QuestionBrowseServiceIntegrationTest {
 
     @AfterEach
     void clearCatalogCache() {
-        questionBrowseCache.evictCatalog();
+        questionCacheInvalidator.evictCatalog();
     }
 
     @Test
