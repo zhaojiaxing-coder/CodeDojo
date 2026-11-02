@@ -21,6 +21,7 @@ import com.codedojo.question.support.QuestionLookupService;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.concurrent.ThreadLocalRandom;
 
 /** 题目浏览用例：分页、详情、随机题、相邻题与标签。 */
 @Service
@@ -92,7 +93,12 @@ public class QuestionBrowseService {
         if (status != null && !status.isBlank()) {
             applyStatusFilter(queryWrapper, status.trim(), userId);
         }
-        queryWrapper.last("ORDER BY RAND() LIMIT 1");
+        long candidateCount = questionMapper.selectCount(queryWrapper);
+        if (candidateCount == 0) {
+            return null;
+        }
+        long offset = ThreadLocalRandom.current().nextLong(candidateCount);
+        queryWrapper.last("LIMIT 1 OFFSET " + offset);
         Question question = questionMapper.selectOne(queryWrapper);
         return question == null ? null : detail(question.getSlug(), userId);
     }
