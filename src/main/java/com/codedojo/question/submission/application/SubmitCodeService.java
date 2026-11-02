@@ -4,7 +4,7 @@ import com.codedojo.common.BizException;
 import com.codedojo.common.ErrorCode;
 import com.codedojo.judge.language.Language;
 import com.codedojo.judge.language.LanguageRegistry;
-import com.codedojo.question.browse.application.QuestionService;
+import com.codedojo.question.browse.application.QuestionLookupService;
 import com.codedojo.question.judgecase.application.JudgeCaseService;
 import com.codedojo.question.judgecase.domain.ReplayDecision;
 import com.codedojo.question.model.entity.Question;
@@ -20,16 +20,16 @@ import org.springframework.stereotype.Service;
 @Service
 public class SubmitCodeService {
 
-    private final QuestionService questionService;
+    private final QuestionLookupService questionLookupService;
     private final SubmissionMapper submissionMapper;
     private final JudgeCaseMapper judgeCaseMapper;
     private final LanguageRegistry languageRegistry;
     private final JudgeTaskDispatcher judgeTaskDispatcher;
 
-    public SubmitCodeService(QuestionService questionService, SubmissionMapper submissionMapper,
+    public SubmitCodeService(QuestionLookupService questionLookupService, SubmissionMapper submissionMapper,
                              JudgeCaseMapper judgeCaseMapper, LanguageRegistry languageRegistry,
                              JudgeTaskDispatcher judgeTaskDispatcher) {
-        this.questionService = questionService;
+        this.questionLookupService = questionLookupService;
         this.submissionMapper = submissionMapper;
         this.judgeCaseMapper = judgeCaseMapper;
         this.languageRegistry = languageRegistry;
@@ -38,7 +38,7 @@ public class SubmitCodeService {
 
     public Long submit(String slug, String code, Long userId, String language) {
         SecurityUtil.requireLogin(userId);
-        Question question = questionService.requireQuestion(slug);
+        Question question = questionLookupService.requireQuestion(slug);
         if (!ReplayDecision.CONVERT_OK.equals(question.getConvertStatus())) {
             throw new BizException(ErrorCode.QUESTION_NOT_READY,
                     "题目转换校验未通过，暂不可提交（可在题目管理中对本题执行重新校验）");

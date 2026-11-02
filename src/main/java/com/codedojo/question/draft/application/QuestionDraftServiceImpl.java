@@ -4,23 +4,24 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.codedojo.question.persistence.QuestionDraftMapper;
 import com.codedojo.question.model.entity.QuestionDraft;
 import com.codedojo.question.draft.application.QuestionDraftService;
-import com.codedojo.question.browse.application.QuestionService;
+import com.codedojo.question.browse.application.QuestionLookupService;
 import org.springframework.stereotype.Service;
 
 @Service
 public class QuestionDraftServiceImpl implements QuestionDraftService {
 
     private final QuestionDraftMapper questionDraftMapper;
-    private final QuestionService questionService;
+    private final QuestionLookupService questionLookupService;
 
-    public QuestionDraftServiceImpl(QuestionDraftMapper questionDraftMapper, QuestionService questionService) {
+    public QuestionDraftServiceImpl(QuestionDraftMapper questionDraftMapper,
+                                    QuestionLookupService questionLookupService) {
         this.questionDraftMapper = questionDraftMapper;
-        this.questionService = questionService;
+        this.questionLookupService = questionLookupService;
     }
 
     @Override
     public String getDraft(String slug, Long userId, String language) {
-        Long questionId = questionService.requireQuestion(slug).getId();
+        Long questionId = questionLookupService.requireQuestion(slug).getId();
         QuestionDraft draft = questionDraftMapper.selectOne(new QueryWrapper<QuestionDraft>()
                 .eq("user_id", userId).eq("question_id", questionId)
                 .eq("language", normalizeLanguage(language)));
@@ -29,7 +30,7 @@ public class QuestionDraftServiceImpl implements QuestionDraftService {
 
     @Override
     public void saveDraft(String slug, Long userId, String code, String language) {
-        Long questionId = questionService.requireQuestion(slug).getId();
+        Long questionId = questionLookupService.requireQuestion(slug).getId();
         QuestionDraft draft = questionDraftMapper.selectOne(new QueryWrapper<QuestionDraft>()
                 .eq("user_id", userId).eq("question_id", questionId)
                 .eq("language", normalizeLanguage(language)));

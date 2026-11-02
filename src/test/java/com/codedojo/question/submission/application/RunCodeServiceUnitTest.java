@@ -6,7 +6,7 @@ import com.codedojo.judge.engine.JudgeEngine;
 import com.codedojo.judge.language.JavaLanguage;
 import com.codedojo.judge.language.LanguageRegistry;
 import com.codedojo.judge.model.RunReport;
-import com.codedojo.question.browse.application.QuestionService;
+import com.codedojo.question.browse.application.QuestionLookupService;
 import com.codedojo.question.model.entity.Question;
 import com.codedojo.question.model.enums.FailureReason;
 import com.codedojo.question.persistence.JudgeCaseMapper;
@@ -25,14 +25,14 @@ import static org.mockito.Mockito.when;
 
 class RunCodeServiceUnitTest {
 
-    private final QuestionService questionService = mock(QuestionService.class);
+    private final QuestionLookupService questionLookupService = mock(QuestionLookupService.class);
     private final JudgeCaseMapper judgeCaseMapper = mock(JudgeCaseMapper.class);
     private final JudgeEngine judgeEngine = mock(JudgeEngine.class);
     private RunCodeService service;
 
     @BeforeEach
     void setUp() {
-        service = new RunCodeService(questionService, judgeCaseMapper, judgeEngine,
+        service = new RunCodeService(questionLookupService, judgeCaseMapper, judgeEngine,
                 new LanguageRegistry(List.of(new JavaLanguage())));
     }
 
@@ -46,7 +46,7 @@ class RunCodeServiceUnitTest {
 
     @Test
     void exposesPlatformFailureInFailureReason() {
-        when(questionService.requireQuestion("two-sum")).thenReturn(question());
+        when(questionLookupService.requireQuestion("two-sum")).thenReturn(question());
         when(judgeEngine.run(any(), any(), any()))
                 .thenReturn(RunReport.failure(FailureReason.SYSTEM_ERROR, "runtime unavailable"));
 
@@ -58,7 +58,7 @@ class RunCodeServiceUnitTest {
 
     @Test
     void officialModeWithoutPublicCasesReturnsPlatformFailure() {
-        when(questionService.requireQuestion("two-sum")).thenReturn(question());
+        when(questionLookupService.requireQuestion("two-sum")).thenReturn(question());
         when(judgeCaseMapper.selectList(any())).thenReturn(List.of());
 
         var result = service.run("two-sum", "code", null, "Java", "official");

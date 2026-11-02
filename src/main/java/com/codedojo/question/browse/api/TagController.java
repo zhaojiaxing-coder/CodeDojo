@@ -2,7 +2,7 @@ package com.codedojo.question.browse.api;
 
 import com.codedojo.common.Result;
 import com.codedojo.question.browse.model.dto.TagVO;
-import com.codedojo.question.browse.application.QuestionService;
+import com.codedojo.question.browse.application.QuestionBrowseService;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -11,14 +11,14 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/tags")
 public class TagController {
 
-    private final QuestionService questionService;
+    private final QuestionBrowseService questionBrowseService;
 
-    public TagController(QuestionService questionService) {
-        this.questionService = questionService;
+    public TagController(QuestionBrowseService questionBrowseService) {
+        this.questionBrowseService = questionBrowseService;
     }
 
     @GetMapping
     public Result<TagVO[]> list() {
-        return Result.ok(questionService.listTags());
+        return Result.ok(questionBrowseService.listTags());
     }
 }

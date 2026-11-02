@@ -8,7 +8,7 @@ import com.codedojo.judge.language.LanguageRegistry;
 import com.codedojo.judge.model.CaseInput;
 import com.codedojo.judge.model.JudgeReport;
 import com.codedojo.judge.model.RunReport;
-import com.codedojo.question.browse.application.QuestionService;
+import com.codedojo.question.browse.application.QuestionLookupService;
 import com.codedojo.question.judgecase.application.JudgeCaseService;
 import com.codedojo.question.model.entity.JudgeCase;
 import com.codedojo.question.model.entity.Question;
@@ -29,14 +29,14 @@ import java.util.stream.Collectors;
 @Service
 public class RunCodeService {
 
-    private final QuestionService questionService;
+    private final QuestionLookupService questionLookupService;
     private final JudgeCaseMapper judgeCaseMapper;
     private final JudgeEngine judgeEngine;
     private final LanguageRegistry languageRegistry;
 
-    public RunCodeService(QuestionService questionService, JudgeCaseMapper judgeCaseMapper,
+    public RunCodeService(QuestionLookupService questionLookupService, JudgeCaseMapper judgeCaseMapper,
                           JudgeEngine judgeEngine, LanguageRegistry languageRegistry) {
-        this.questionService = questionService;
+        this.questionLookupService = questionLookupService;
         this.judgeCaseMapper = judgeCaseMapper;
         this.judgeEngine = judgeEngine;
         this.languageRegistry = languageRegistry;
@@ -49,13 +49,13 @@ public class RunCodeService {
         if (!"single".equals(mode)) {
             throw new BizException(ErrorCode.INVALID_PARAM, "运行模式只能是 official 或 single");
         }
-        questionService.requireQuestion(slug);
+        questionLookupService.requireQuestion(slug);
         RunReport report = judgeEngine.run(languageRegistry.resolve(language), code, input == null ? "" : input);
         return runResult(report, List.of());
     }
 
     public RunResult runOfficial(String slug, String code, String language) {
-        Question question = questionService.requireQuestion(slug);
+        Question question = questionLookupService.requireQuestion(slug);
         List<JudgeCase> cases = judgeCaseMapper.selectList(
                 JudgeCaseService.publicCases(question.getId()).orderByAsc("id"));
         if (cases.isEmpty()) {

@@ -3,7 +3,8 @@ package com.codedojo.question.judgecase.application;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.codedojo.common.BizException;
 import com.codedojo.common.ErrorCode;
-import com.codedojo.question.persistence.QuestionMapper;
+import com.codedojo.question.browse.application.QuestionBrowseCache;
+import com.codedojo.question.browse.application.QuestionLookupService;
 import com.codedojo.question.persistence.JudgeCaseMapper;
 import com.codedojo.question.judgecase.model.ReAuditResult;
 import com.codedojo.question.judgecase.model.JudgeCaseRequest;
@@ -11,7 +12,6 @@ import com.codedojo.question.judgecase.model.JudgeCaseVO;
 import com.codedojo.question.model.entity.Question;
 import com.codedojo.question.model.entity.JudgeCase;
 import com.codedojo.question.judgecase.application.JudgeCaseService;
-import com.codedojo.question.browse.application.QuestionService;
 import com.codedojo.question.judgecase.domain.AuditPlan;
 import com.codedojo.question.judgecase.policy.ReAuditApplier;
 import com.codedojo.question.judgecase.policy.ReAuditPlanner;
@@ -23,20 +23,21 @@ import java.util.List;
 @Service
 public class JudgeCaseServiceImpl implements JudgeCaseService {
 
-    private final QuestionMapper questionMapper;
     private final JudgeCaseMapper judgeCaseMapper;
     private final ReAuditPlanner reAuditPlanner;
     private final ReAuditApplier reAuditApplier;
-    private final QuestionService questionService;
+    private final QuestionLookupService questionLookupService;
+    private final QuestionBrowseCache questionBrowseCache;
 
-    public JudgeCaseServiceImpl(QuestionMapper questionMapper, JudgeCaseMapper judgeCaseMapper,
+    public JudgeCaseServiceImpl(JudgeCaseMapper judgeCaseMapper,
                                 ReAuditPlanner reAuditPlanner, ReAuditApplier reAuditApplier,
-                                QuestionService questionService) {
-        this.questionMapper = questionMapper;
+                                QuestionLookupService questionLookupService,
+                                QuestionBrowseCache questionBrowseCache) {
         this.judgeCaseMapper = judgeCaseMapper;
         this.reAuditPlanner = reAuditPlanner;
         this.reAuditApplier = reAuditApplier;
-        this.questionService = questionService;
+        this.questionLookupService = questionLookupService;
+        this.questionBrowseCache = questionBrowseCache;
     }
 
     /**
@@ -82,8 +83,7 @@ public class JudgeCaseServiceImpl implements JudgeCaseService {
         judgeCase.setConfidence(CONFIDENCE_APPROVED);
         judgeCase.setEnabled(1);
         judgeCaseMapper.updateById(judgeCase);
-        // 用例变更会影响题目详情的 examples，必须失效缓存
-        questionService.evictAll();
+        questionBrowseCache.evictDetail(judgeCase.getQuestionId());
         return toVO(judgeCase);
     }
 
@@ -93,7 +93,7 @@ public class JudgeCaseServiceImpl implements JudgeCaseService {
         judgeCase.setConfidence(CONFIDENCE_REJECTED);
         judgeCase.setEnabled(0);
         judgeCaseMapper.updateById(judgeCase);
-        questionService.evictAll();
+        questionBrowseCache.evictDetail(judgeCase.getQuestionId());
         return toVO(judgeCase);
     }
 
@@ -103,9 +103,7 @@ public class JudgeCaseServiceImpl implements JudgeCaseService {
         AuditPlan plan = reAuditPlanner.plan(question);
         if (!dryRun) {
             reAuditApplier.apply(plan);
-            // 重审会改写用例置信度与 convert_status，缓存的详情与列表都要失效；
-            // dry-run 不改任何数据，因此不需要失效缓存。
-            questionService.evictAll();
+            questionBrowseCache.evictCatalog();
         }
         return toResult(plan, dryRun);
     }
@@ -142,11 +140,7 @@ public class JudgeCaseServiceImpl implements JudgeCaseService {
     }
 
     private Question requireQuestion(String slug) {
-        Question question = questionMapper.selectOne(new QueryWrapper<Question>().eq("slug", slug));
-        if (question == null) {
-            throw new BizException(ErrorCode.QUESTION_NOT_FOUND, "题目不存在");
-        }
-        return question;
+        return questionLookupService.requireQuestion(slug);
     }
 
     private JudgeCaseVO toVO(JudgeCase judgeCase) {

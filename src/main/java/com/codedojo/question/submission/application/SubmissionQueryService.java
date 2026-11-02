@@ -3,7 +3,7 @@ package com.codedojo.question.submission.application;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.codedojo.common.BizException;
 import com.codedojo.common.ErrorCode;
-import com.codedojo.question.browse.application.QuestionService;
+import com.codedojo.question.browse.application.QuestionLookupService;
 import com.codedojo.question.model.entity.JudgeCase;
 import com.codedojo.question.model.entity.Question;
 import com.codedojo.question.model.enums.SubmissionStatus;
@@ -32,18 +32,18 @@ public class SubmissionQueryService {
     private final SubmissionResultMapper submissionResultMapper;
     private final JudgeCaseMapper judgeCaseMapper;
     private final QuestionMapper questionMapper;
-    private final QuestionService questionService;
+    private final QuestionLookupService questionLookupService;
 
     public SubmissionQueryService(SubmissionMapper submissionMapper,
                                   SubmissionResultMapper submissionResultMapper,
                                   JudgeCaseMapper judgeCaseMapper,
                                   QuestionMapper questionMapper,
-                                  QuestionService questionService) {
+                                  QuestionLookupService questionLookupService) {
         this.submissionMapper = submissionMapper;
         this.submissionResultMapper = submissionResultMapper;
         this.judgeCaseMapper = judgeCaseMapper;
         this.questionMapper = questionMapper;
-        this.questionService = questionService;
+        this.questionLookupService = questionLookupService;
     }
 
     public SubmissionVO getSubmission(Long id, Long userId) {
@@ -58,7 +58,7 @@ public class SubmissionQueryService {
 
     public List<SubmissionVO> listSubmissions(String slug, Long userId) {
         SecurityUtil.requireLogin(userId);
-        Question question = questionService.requireQuestion(slug);
+        Question question = questionLookupService.requireQuestion(slug);
         List<Submission> submissions = submissionMapper.selectList(new QueryWrapper<Submission>()
                 .eq("user_id", userId).eq("question_id", question.getId()).orderByDesc("id"));
         List<SubmissionVO> submissionVOs = new ArrayList<>();

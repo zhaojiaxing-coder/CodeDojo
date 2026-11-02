@@ -16,7 +16,6 @@ import com.codedojo.question.model.enums.SubmissionStatus;
 import com.codedojo.question.submission.lifecycle.SubmissionLifecycle;
 import com.codedojo.question.submission.result.JudgeResultWriter;
 import com.codedojo.question.judgecase.application.JudgeCaseService;
-import com.codedojo.question.browse.application.QuestionService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
@@ -34,21 +33,18 @@ public class JudgeTaskProcessor {
     private final SubmissionMapper submissionMapper;
     private final JudgeCaseMapper judgeCaseMapper;
     private final QuestionMapper questionMapper;
-    private final QuestionService questionService;
     private final JudgeResultWriter judgeResultWriter;
     private final SubmissionLifecycle submissionLifecycle;
 
     public JudgeTaskProcessor(JudgeEngine judgeEngine, LanguageRegistry languageRegistry,
                               SubmissionMapper submissionMapper, JudgeCaseMapper judgeCaseMapper,
-                              QuestionMapper questionMapper, QuestionService questionService,
-                              JudgeResultWriter judgeResultWriter,
+                              QuestionMapper questionMapper, JudgeResultWriter judgeResultWriter,
                               SubmissionLifecycle submissionLifecycle) {
         this.judgeEngine = judgeEngine;
         this.languageRegistry = languageRegistry;
         this.submissionMapper = submissionMapper;
         this.judgeCaseMapper = judgeCaseMapper;
         this.questionMapper = questionMapper;
-        this.questionService = questionService;
         this.judgeResultWriter = judgeResultWriter;
         this.submissionLifecycle = submissionLifecycle;
     }
@@ -67,7 +63,6 @@ public class JudgeTaskProcessor {
 
         submission.setWorkerToken(workerToken);
         submission.setLeaseUntil(leaseUntil);
-        boolean persisted = false;
         try {
             Question question = questionMapper.selectById(submission.getQuestionId());
             if (question == null) {
@@ -90,16 +85,9 @@ public class JudgeTaskProcessor {
             JudgeReport report = judgeEngine.judge(
                     languageRegistry.resolve(submission.getLanguage()), submission.getCode(), inputs);
             judgeResultWriter.persist(submission, report, cases, workerToken);
-            persisted = true;
-            questionService.evictAll();
         } catch (Exception e) {
-            if (!persisted) {
-                log.error("judge failed: submissionId={}", submissionId, e);
-                releaseClaim(submissionId, workerToken);
-            } else {
-                log.error("cache evict failed after judge: submissionId={}", submissionId, e);
-                return;
-            }
+            log.error("judge failed: submissionId={}", submissionId, e);
+            releaseClaim(submissionId, workerToken);
             // 保留 queued，让 Kafka 的 DefaultErrorHandler 或本地 dispatcher 重试；
             // 不把一次基础设施抖动写成用户可见的终态。
             throw new IllegalStateException("judge task failed: submissionId=" + submissionId, e);

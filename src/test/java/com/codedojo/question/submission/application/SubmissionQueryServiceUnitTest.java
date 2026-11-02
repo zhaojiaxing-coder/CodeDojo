@@ -2,7 +2,7 @@ package com.codedojo.question.submission.application;
 
 import com.codedojo.common.BizException;
 import com.codedojo.common.ErrorCode;
-import com.codedojo.question.browse.application.QuestionService;
+import com.codedojo.question.browse.application.QuestionLookupService;
 import com.codedojo.question.model.entity.JudgeCase;
 import com.codedojo.question.model.entity.Question;
 import com.codedojo.question.persistence.JudgeCaseMapper;
@@ -29,13 +29,13 @@ class SubmissionQueryServiceUnitTest {
     private final SubmissionResultMapper submissionResultMapper = mock(SubmissionResultMapper.class);
     private final JudgeCaseMapper judgeCaseMapper = mock(JudgeCaseMapper.class);
     private final QuestionMapper questionMapper = mock(QuestionMapper.class);
-    private final QuestionService questionService = mock(QuestionService.class);
+    private final QuestionLookupService questionLookupService = mock(QuestionLookupService.class);
     private SubmissionQueryService service;
 
     @BeforeEach
     void setUp() {
         service = new SubmissionQueryService(submissionMapper, submissionResultMapper,
-                judgeCaseMapper, questionMapper, questionService);
+                judgeCaseMapper, questionMapper, questionLookupService);
     }
 
     @Test
@@ -104,7 +104,7 @@ class SubmissionQueryServiceUnitTest {
     void historyOmitsCodeAndResultDetails() {
         Submission submission = submission(6L, 1L, "done");
         submission.setCode("secret");
-        when(questionService.requireQuestion("two-sum")).thenReturn(question());
+        when(questionLookupService.requireQuestion("two-sum")).thenReturn(question());
         when(submissionMapper.selectList(any())).thenReturn(List.of(submission));
 
         var submissionVOs = service.listSubmissions("two-sum", 1L);

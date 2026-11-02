@@ -13,6 +13,6 @@ import org.springframework.context.annotation.Profile;
 public class LocalCacheConfig {
     @Bean
     public ConcurrentMapCacheManager cacheManager() {
-        return new ConcurrentMapCacheManager("questionList", "questionDetail", "questionTagsV2");
+        return new ConcurrentMapCacheManager("questionPage", "questionDetail", "questionTags");
     }
 }

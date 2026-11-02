@@ -1,12 +1,12 @@
 package com.codedojo.question.judgecase.application;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.codedojo.question.browse.application.QuestionBrowseCache;
+import com.codedojo.question.browse.application.QuestionLookupService;
 import com.codedojo.question.judgecase.domain.AuditPlan;
-import com.codedojo.question.browse.application.QuestionService;
 import com.codedojo.question.judgecase.policy.ReAuditApplier;
 import com.codedojo.question.judgecase.policy.ReAuditPlanner;
 import com.codedojo.question.persistence.JudgeCaseMapper;
-import com.codedojo.question.persistence.QuestionMapper;
 import com.codedojo.question.model.entity.JudgeCase;
 import com.codedojo.question.model.entity.Question;
 import com.codedojo.question.judgecase.application.JudgeCaseServiceImpl;
@@ -29,14 +29,14 @@ import static org.mockito.Mockito.when;
  */
 class JudgeCaseServiceImplUnitTest {
 
-    private final QuestionMapper questionMapper = mock(QuestionMapper.class);
     private final JudgeCaseMapper judgeCaseMapper = mock(JudgeCaseMapper.class);
     private final ReAuditPlanner reAuditPlanner = mock(ReAuditPlanner.class);
     private final ReAuditApplier reAuditApplier = mock(ReAuditApplier.class);
-    private final QuestionService questionService = mock(QuestionService.class);
+    private final QuestionLookupService questionLookupService = mock(QuestionLookupService.class);
+    private final QuestionBrowseCache questionBrowseCache = mock(QuestionBrowseCache.class);
 
     private final JudgeCaseServiceImpl service = new JudgeCaseServiceImpl(
-            questionMapper, judgeCaseMapper, reAuditPlanner, reAuditApplier, questionService);
+            judgeCaseMapper, reAuditPlanner, reAuditApplier, questionLookupService, questionBrowseCache);
 
     private JudgeCase existingCase() {
         JudgeCase judgeCase = new JudgeCase();
@@ -56,7 +56,7 @@ class JudgeCaseServiceImplUnitTest {
 
         service.approve(11L);
 
-        verify(questionService).evictAll();
+        verify(questionBrowseCache).evictDetail(3L);
     }
 
     @Test
@@ -65,7 +65,7 @@ class JudgeCaseServiceImplUnitTest {
 
         service.reject(11L);
 
-        verify(questionService).evictAll();
+        verify(questionBrowseCache).evictDetail(3L);
     }
 
     @Test
@@ -78,7 +78,7 @@ class JudgeCaseServiceImplUnitTest {
         service.reAudit("some-slug", false);
 
         verify(reAuditApplier).apply(plan);
-        verify(questionService).evictAll();
+        verify(questionBrowseCache).evictCatalog();
     }
 
     @Test
@@ -92,7 +92,7 @@ class JudgeCaseServiceImplUnitTest {
 
         assertThat(result.isDryRun()).isTrue();
         verify(reAuditApplier, never()).apply(any());
-        verify(questionService, never()).evictAll();
+        verify(questionBrowseCache, never()).evictCatalog();
     }
 
     private Question stubQuestion() {
@@ -100,7 +100,7 @@ class JudgeCaseServiceImplUnitTest {
         question.setId(3L);
         question.setSlug("some-slug");
         question.setConvertStatus("ok");
-        when(questionMapper.selectOne(any(QueryWrapper.class))).thenReturn(question);
+        when(questionLookupService.requireQuestion("some-slug")).thenReturn(question);
         return question;
     }
 
@@ -109,11 +109,12 @@ class JudgeCaseServiceImplUnitTest {
         Question question = new Question();
         question.setId(3L);
         question.setSlug("some-slug");
-        when(questionMapper.selectOne(any(QueryWrapper.class))).thenReturn(question);
+        when(questionLookupService.requireQuestion("some-slug")).thenReturn(question);
 
         service.add("some-slug", new com.codedojo.question.judgecase.model.JudgeCaseRequest());
 
-        verify(questionService, never()).evictAll();
+        verify(questionBrowseCache, never()).evictDetail(any());
+        verify(questionBrowseCache, never()).evictCatalog();
     }
 
     @Test
@@ -121,7 +122,7 @@ class JudgeCaseServiceImplUnitTest {
         Question question = new Question();
         question.setId(3L);
         question.setSlug("some-slug");
-        when(questionMapper.selectOne(any(QueryWrapper.class))).thenReturn(question);
+        when(questionLookupService.requireQuestion("some-slug")).thenReturn(question);
         JudgeCase official = existingCase();
         official.setSource(JudgeCaseService.SOURCE_OFFICIAL);
         when(judgeCaseMapper.selectList(any(QueryWrapper.class))).thenReturn(List.of(official));

@@ -12,7 +12,6 @@ import com.codedojo.question.submission.lifecycle.SubmissionLifecycle;
 import com.codedojo.question.model.entity.JudgeCase;
 import com.codedojo.question.model.entity.Question;
 import com.codedojo.question.submission.result.JudgeResultWriter;
-import com.codedojo.question.browse.application.QuestionService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -33,7 +32,6 @@ class JudgeTaskProcessorTest {
     private final SubmissionMapper submissionMapper = mock(SubmissionMapper.class);
     private final JudgeCaseMapper judgeCaseMapper = mock(JudgeCaseMapper.class);
     private final QuestionMapper questionMapper = mock(QuestionMapper.class);
-    private final QuestionService questionService = mock(QuestionService.class);
     private final JudgeResultWriter judgeResultWriter = mock(JudgeResultWriter.class);
     private final SubmissionLifecycle submissionLifecycle = mock(SubmissionLifecycle.class);
     private JudgeTaskProcessor processor;
@@ -41,8 +39,7 @@ class JudgeTaskProcessorTest {
     @BeforeEach
     void setUp() {
         processor = new JudgeTaskProcessor(judgeEngine, new LanguageRegistry(List.of(new JavaLanguage())),
-                submissionMapper, judgeCaseMapper, questionMapper, questionService, judgeResultWriter,
-                submissionLifecycle);
+                submissionMapper, judgeCaseMapper, questionMapper, judgeResultWriter, submissionLifecycle);
     }
 
     @Test

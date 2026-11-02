@@ -4,7 +4,7 @@ import com.codedojo.common.BizException;
 import com.codedojo.common.ErrorCode;
 import com.codedojo.judge.language.JavaLanguage;
 import com.codedojo.judge.language.LanguageRegistry;
-import com.codedojo.question.browse.application.QuestionService;
+import com.codedojo.question.browse.application.QuestionLookupService;
 import com.codedojo.question.model.entity.Question;
 import com.codedojo.question.persistence.JudgeCaseMapper;
 import com.codedojo.question.persistence.SubmissionMapper;
@@ -25,7 +25,7 @@ import static org.mockito.Mockito.when;
 
 class SubmitCodeServiceUnitTest {
 
-    private final QuestionService questionService = mock(QuestionService.class);
+    private final QuestionLookupService questionLookupService = mock(QuestionLookupService.class);
     private final SubmissionMapper submissionMapper = mock(SubmissionMapper.class);
     private final JudgeCaseMapper judgeCaseMapper = mock(JudgeCaseMapper.class);
     private final JudgeTaskDispatcher dispatcher = mock(JudgeTaskDispatcher.class);
@@ -33,13 +33,13 @@ class SubmitCodeServiceUnitTest {
 
     @BeforeEach
     void setUp() {
-        service = new SubmitCodeService(questionService, submissionMapper, judgeCaseMapper,
+        service = new SubmitCodeService(questionLookupService, submissionMapper, judgeCaseMapper,
                 new LanguageRegistry(List.of(new JavaLanguage())), dispatcher);
     }
 
     @Test
     void rejectsSubmissionWhenConversionIsNotReady() {
-        when(questionService.requireQuestion("two-sum")).thenReturn(question("待修复"));
+        when(questionLookupService.requireQuestion("two-sum")).thenReturn(question("待修复"));
 
         assertThatThrownBy(() -> service.submit("two-sum", "code", 1L, "Java"))
                 .isInstanceOf(BizException.class)
@@ -49,7 +49,7 @@ class SubmitCodeServiceUnitTest {
 
     @Test
     void rejectsUnknownLanguageBeforePersisting() {
-        when(questionService.requireQuestion("two-sum")).thenReturn(question("ok"));
+        when(questionLookupService.requireQuestion("two-sum")).thenReturn(question("ok"));
         when(judgeCaseMapper.selectCount(any())).thenReturn(1L);
 
         assertThatThrownBy(() -> service.submit("two-sum", "code", 1L, "Ruby"))
@@ -60,7 +60,7 @@ class SubmitCodeServiceUnitTest {
 
     @Test
     void rejectsSubmissionWithoutTrustedCases() {
-        when(questionService.requireQuestion("two-sum")).thenReturn(question("ok"));
+        when(questionLookupService.requireQuestion("two-sum")).thenReturn(question("ok"));
         when(judgeCaseMapper.selectCount(any())).thenReturn(0L);
 
         assertThatThrownBy(() -> service.submit("two-sum", "code", 1L, "Java"))
@@ -71,7 +71,7 @@ class SubmitCodeServiceUnitTest {
 
     @Test
     void acceptsReadySubmissionAndDispatchesIt() {
-        when(questionService.requireQuestion("two-sum")).thenReturn(question("ok"));
+        when(questionLookupService.requireQuestion("two-sum")).thenReturn(question("ok"));
         when(judgeCaseMapper.selectCount(any())).thenReturn(2L);
 
         service.submit("two-sum", "code", 1L, "Java");

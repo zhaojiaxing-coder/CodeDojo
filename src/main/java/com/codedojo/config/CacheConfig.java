@@ -15,7 +15,8 @@ import java.util.Map;
 
 /**
  * Redis 缓存配置（Spring Cache 抽象）：
- * - 默认 TTL 10 分钟；questionList 含 per-user 状态/收藏，缩短到 60s
+ * - 题目详情/标签默认 TTL 10 分钟；分页结果受筛选条件影响，缩短到 60s
+ * - 用户做题状态与收藏不进入缓存
  * - 值序列化用 GenericJackson2JsonRedisSerializer（带类型信息，可反序列化回 DTO）
  */
 @Configuration
@@ -30,10 +31,10 @@ public class CacheConfig {
                 .serializeValuesWith(RedisSerializationContext.SerializationPair
                         .fromSerializer(new GenericJackson2JsonRedisSerializer()));
 
-        RedisCacheConfiguration questionList = defaults.entryTtl(Duration.ofSeconds(60));
+        RedisCacheConfiguration questionPage = defaults.entryTtl(Duration.ofSeconds(60));
         return RedisCacheManager.builder(factory)
                 .cacheDefaults(defaults)
-                .withInitialCacheConfigurations(Map.of("questionList", questionList))
+                .withInitialCacheConfigurations(Map.of("questionPage", questionPage))
                 .build();
     }
 }

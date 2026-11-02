@@ -9,7 +9,7 @@ import com.codedojo.question.browse.model.dto.QuestionNeighbors;
 import com.codedojo.question.browse.model.dto.QuestionQuery;
 import com.codedojo.security.LoginUser;
 import com.codedojo.question.draft.application.QuestionDraftService;
-import com.codedojo.question.browse.application.QuestionService;
+import com.codedojo.question.browse.application.QuestionBrowseService;
 import jakarta.validation.Valid;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -24,18 +24,19 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/questions")
 public class QuestionController {
 
-    private final QuestionService questionService;
+    private final QuestionBrowseService questionBrowseService;
     private final QuestionDraftService questionDraftService;
 
-    public QuestionController(QuestionService questionService, QuestionDraftService questionDraftService) {
-        this.questionService = questionService;
+    public QuestionController(QuestionBrowseService questionBrowseService,
+                              QuestionDraftService questionDraftService) {
+        this.questionBrowseService = questionBrowseService;
         this.questionDraftService = questionDraftService;
     }
 
     @GetMapping
     public Result<PageResult<QuestionListItem>> list(QuestionQuery query,
                                                      @AuthenticationPrincipal LoginUser user) {
-        return Result.ok(questionService.page(query, user == null ? null : user.getId()));
+        return Result.ok(questionBrowseService.page(query, user == null ? null : user.getId()));
     }
 
     @GetMapping("/random")
@@ -43,20 +44,20 @@ public class QuestionController {
                                          @RequestParam(required = false) String tag,
                                          @RequestParam(required = false) String status,
                                          @AuthenticationPrincipal LoginUser user) {
-        return Result.ok(questionService.random(difficulty, tag, status,
+        return Result.ok(questionBrowseService.random(difficulty, tag, status,
                 user == null ? null : user.getId()));
     }
 
     @GetMapping("/{slug}")
     public Result<QuestionDetail> detail(@PathVariable String slug,
                                          @AuthenticationPrincipal LoginUser user) {
-        return Result.ok(questionService.detail(slug, user == null ? null : user.getId()));
+        return Result.ok(questionBrowseService.detail(slug, user == null ? null : user.getId()));
     }
 
     @GetMapping("/{slug}/neighbors")
     public Result<QuestionNeighbors> neighbors(@PathVariable String slug,
                                                @AuthenticationPrincipal LoginUser user) {
-        return Result.ok(questionService.neighbors(slug, user == null ? null : user.getId()));
+        return Result.ok(questionBrowseService.neighbors(slug, user == null ? null : user.getId()));
     }
 
     @GetMapping("/{slug}/draft")
