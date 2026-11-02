@@ -26,6 +26,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Service
@@ -52,16 +53,42 @@ public class ProblemListServiceImpl implements ProblemListService {
         problemList.setDescription(request.getDescription());
         problemList.setTargetDays(request.getTargetDays());
         problemListMapper.insert(problemList);
-        return toVO(problemList, userId);
+        return toVO(problemList, 0, 0);
     }
 
     @Override
     public List<ProblemListVO> myLists(Long userId) {
         List<ProblemList> lists = problemListMapper.selectList(
                 new QueryWrapper<ProblemList>().eq("user_id", userId).orderByDesc("id"));
+        if (lists.isEmpty()) {
+            return List.of();
+        }
+        List<Long> listIds = lists.stream().map(ProblemList::getId).toList();
+        Map<Long, List<ProblemListItem>> itemsByList = problemListItemMapper.selectList(
+                        new QueryWrapper<ProblemListItem>().in("list_id", listIds))
+                .stream()
+                .collect(Collectors.groupingBy(ProblemListItem::getListId));
+        List<Long> questionIds = itemsByList.values().stream()
+                .flatMap(List::stream)
+                .map(ProblemListItem::getQuestionId)
+                .distinct()
+                .toList();
+        Set<Long> solvedQuestionIds = questionIds.isEmpty()
+                ? Set.of()
+                : questionStatusMapper.selectList(new QueryWrapper<QuestionStatus>()
+                                .eq("user_id", userId)
+                                .in("question_id", questionIds)
+                                .eq("status", QuestionStatusType.SOLVED.value))
+                        .stream()
+                        .map(QuestionStatus::getQuestionId)
+                        .collect(Collectors.toSet());
         List<ProblemListVO> problemListVOs = new ArrayList<>();
         for (ProblemList problemList : lists) {
-            problemListVOs.add(toVO(problemList, userId));
+            List<ProblemListItem> items = itemsByList.getOrDefault(problemList.getId(), List.of());
+            long solved = items.stream()
+                    .filter(item -> solvedQuestionIds.contains(item.getQuestionId()))
+                    .count();
+            problemListVOs.add(toVO(problemList, items.size(), solved));
         }
         return problemListVOs;
     }
@@ -142,7 +169,7 @@ public class ProblemListServiceImpl implements ProblemListService {
         return problemList;
     }
 
-    private ProblemListVO toVO(ProblemList problemList, Long userId) {
+    private ProblemListVO toVO(ProblemList problemList, long total, long solved) {
         ProblemListVO problemListVO = new ProblemListVO();
         problemListVO.setId(problemList.getId());
         problemListVO.setName(problemList.getName());
@@ -150,18 +177,9 @@ public class ProblemListServiceImpl implements ProblemListService {
         problemListVO.setTargetDays(problemList.getTargetDays());
         problemListVO.setCreatedAt(problemList.getCreatedAt());
 
-        List<ProblemListItem> items = problemListItemMapper.selectList(
-                new QueryWrapper<ProblemListItem>().eq("list_id", problemList.getId()));
-        problemListVO.setTotal(items.size());
-        long solved = 0;
-        if (!items.isEmpty()) {
-            List<Long> qids = items.stream().map(ProblemListItem::getQuestionId).toList();
-            solved = questionStatusMapper.selectCount(new QueryWrapper<QuestionStatus>()
-                    .eq("user_id", userId).in("question_id", qids)
-                    .eq("status", QuestionStatusType.SOLVED.value));
-        }
+        problemListVO.setTotal((int) total);
         problemListVO.setSolved(solved);
-        problemListVO.setDonePct(items.isEmpty() ? 0 : (int) (solved * 100 / items.size()));
+        problemListVO.setDonePct(total == 0 ? 0 : (int) (solved * 100 / total));
 
         if (problemList.getCreatedAt() != null) {
             long elapsed = ChronoUnit.DAYS.between(problemList.getCreatedAt().toLocalDate(), LocalDate.now());
