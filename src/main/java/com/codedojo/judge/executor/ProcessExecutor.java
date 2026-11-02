@@ -3,6 +3,7 @@ package com.codedojo.judge.executor;
 import com.codedojo.judge.model.ExecutionRequest;
 import com.codedojo.judge.model.ExecutionFailureReason;
 import com.codedojo.judge.model.ExecutionResult;
+import jakarta.annotation.PreDestroy;
 import org.springframework.stereotype.Component;
 
 import java.io.ByteArrayOutputStream;
@@ -13,6 +14,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
@@ -27,6 +30,16 @@ public class ProcessExecutor implements JudgeExecutor {
      * 跟着它缩放会在有人收紧输出上限时误伤 Go 编译。
      */
     static final long MAX_FILE_BYTES = 64L * 1024 * 1024;
+
+    /**
+     * stdout/stderr 读取是阻塞 I/O，不能占用 JVM 公共 ForkJoinPool。
+     * 2 个 worker 每次最多占 2 个 drain 线程，另留余量给同步“运行”请求。
+     */
+    private final ExecutorService drainExecutor = Executors.newFixedThreadPool(8, runnable -> {
+        Thread thread = new Thread(runnable, "judge-output-drain");
+        thread.setDaemon(true);
+        return thread;
+    });
 
     @Override
     public ExecutionResult execute(ExecutionRequest request) {
@@ -201,7 +214,12 @@ public class ProcessExecutor implements JudgeExecutor {
                 return new Drain(buffer.toString(StandardCharsets.UTF_8), truncated, e.getMessage());
             }
             return new Drain(buffer.toString(StandardCharsets.UTF_8), truncated, null);
-        });
+        }, drainExecutor);
+    }
+
+    @PreDestroy
+    void shutdown() {
+        drainExecutor.shutdownNow();
     }
 
     private record Drain(String text, boolean truncated, String error) {
