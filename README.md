@@ -173,9 +173,9 @@ UPDATE app_user SET role = 'ADMIN' WHERE username = '你的用户名';
 ## ✅ 测试
 
 ```bash
-./mvnw test                 # 后端 44 个测试（判题引擎/审计/权限/守卫）
-cd frontend && npx vitest   # 前端 18 个测试
-cd tools && .venv/bin/python -m pytest tests/   # 工具 14 个测试
+CODEDOJO_DB_NAME=codedojo_test ./mvnw clean verify  # 后端 151 个测试 + 架构约束
+cd frontend && npx vitest                              # 前端测试
+cd tools && .venv/bin/python -m pytest tests/          # 工具测试
 ```
 
 ## 🔑 可选环境变量（AI 用例生成）
