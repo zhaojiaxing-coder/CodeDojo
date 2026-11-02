@@ -6,50 +6,44 @@ import lombok.extern.slf4j.Slf4j;
 import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.annotation.Around;
 import org.aspectj.lang.annotation.Aspect;
-import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
-import org.springframework.context.annotation.Profile;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
 import java.time.Duration;
 
 /**
- * 限流切面：Redis INCR 原子计数 + 首次 EXPIRE 设窗口。
- * 单命令原子性保证并发下计数不丢；多实例部署时计数天然共享。
+ * 限流切面只负责取主体、构造路由级 key 并执行策略；
+ * local 与 deploy 的计数实现由 {@link RateLimiter} 适配器提供。
  */
 @Slf4j
 @Aspect
 @Component
-@Profile("deploy")
 public class RateLimitAspect {
 
-    private final StringRedisTemplate redis;
+    private final RateLimiter rateLimiter;
 
-    public RateLimitAspect(StringRedisTemplate redis) {
-        this.redis = redis;
+    public RateLimitAspect(RateLimiter rateLimiter) {
+        this.rateLimiter = rateLimiter;
     }
 
     @Around("@annotation(rateLimit)")
     public Object check(ProceedingJoinPoint joinPoint, RateLimit rateLimit) throws Throwable {
         Long userId = SecurityUtil.currentUserId();
-        String key = "rl:" + (userId == null ? "anon" : userId) + ":" + currentUri();
-        Long count = redis.opsForValue().increment(key);
-        if (count != null && count == 1) {
-            redis.expire(key, Duration.ofSeconds(rateLimit.windowSeconds()));
-        }
-        if (count != null && count > rateLimit.limit()) {
+        HttpServletRequest request = currentRequest();
+        String key = request == null ? "unknown" : RateLimitKeyResolver.resolve(request, userId);
+        long count = rateLimiter.increment(key, Duration.ofSeconds(rateLimit.windowSeconds()));
+        if (count > rateLimit.limit()) {
             log.warn("rate limited: key={}, count={}", key, count);
             throw new BizException(ErrorCode.RATE_LIMITED);
         }
         return joinPoint.proceed();
     }
 
-    private String currentUri() {
+    private HttpServletRequest currentRequest() {
         if (RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attrs) {
-            HttpServletRequest request = attrs.getRequest();
-            return request.getRequestURI();
+            return attrs.getRequest();
         }
-        return "unknown";
+        return null;
     }
 }
