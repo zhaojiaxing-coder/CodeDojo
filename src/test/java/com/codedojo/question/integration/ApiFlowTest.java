@@ -14,7 +14,7 @@ import com.codedojo.question.persistence.TagMapper;
 import com.codedojo.question.persistence.JudgeCaseMapper;
 import com.codedojo.question.persistence.ReferenceSolutionMapper;
 import com.codedojo.auth.model.entity.AppUser;
-import com.codedojo.question.progress.model.entity.Favorite;
+import com.codedojo.question.model.entity.Favorite;
 import com.codedojo.question.model.entity.Question;
 import com.codedojo.question.model.entity.QuestionStatus;
 import com.codedojo.question.model.entity.QuestionTag;

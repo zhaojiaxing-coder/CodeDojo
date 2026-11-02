@@ -6,7 +6,7 @@ import com.codedojo.question.model.entity.QuestionStatus;
 import com.codedojo.question.model.enums.QuestionStatusType;
 import com.codedojo.question.persistence.QuestionMapper;
 import com.codedojo.question.persistence.QuestionStatusMapper;
-import com.codedojo.question.progress.model.entity.Favorite;
+import com.codedojo.question.model.entity.Favorite;
 import com.codedojo.question.persistence.FavoriteMapper;
 import com.codedojo.question.support.QuestionCacheInvalidator;
 import org.junit.jupiter.api.AfterEach;

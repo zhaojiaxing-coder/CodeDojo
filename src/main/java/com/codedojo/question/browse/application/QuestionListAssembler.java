@@ -12,7 +12,7 @@ import com.codedojo.question.persistence.FavoriteMapper;
 import com.codedojo.question.persistence.QuestionStatusMapper;
 import com.codedojo.question.persistence.QuestionTagMapper;
 import com.codedojo.question.persistence.TagMapper;
-import com.codedojo.question.progress.model.entity.Favorite;
+import com.codedojo.question.model.entity.Favorite;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;

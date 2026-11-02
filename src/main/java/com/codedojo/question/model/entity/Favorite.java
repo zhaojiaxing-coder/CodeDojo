@@ -1,4 +1,4 @@
-package com.codedojo.question.progress.model.entity;
+package com.codedojo.question.model.entity;
 
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;

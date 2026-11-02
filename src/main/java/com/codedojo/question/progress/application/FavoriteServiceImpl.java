@@ -7,7 +7,7 @@ import com.codedojo.question.persistence.FavoriteMapper;
 import com.codedojo.question.persistence.QuestionMapper;
 import com.codedojo.question.progress.model.dto.FavoriteVO;
 import com.codedojo.question.browse.model.dto.QuestionListItem;
-import com.codedojo.question.progress.model.entity.Favorite;
+import com.codedojo.question.model.entity.Favorite;
 import com.codedojo.question.model.entity.Question;
 import com.codedojo.question.browse.application.QuestionListAssembler;
 import com.codedojo.security.SecurityUtil;
