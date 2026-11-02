@@ -36,7 +36,7 @@ public class QuestionController {
     @GetMapping
     public Result<PageResult<QuestionListItem>> list(QuestionQuery query,
                                                      @AuthenticationPrincipal LoginUser user) {
-        return Result.ok(questionBrowseService.page(query, user == null ? null : user.getId()));
+        return Result.ok(questionBrowseService.page(query, user.getId()));
     }
 
     @GetMapping("/random")
@@ -44,34 +44,33 @@ public class QuestionController {
                                          @RequestParam(required = false) String tag,
                                          @RequestParam(required = false) String status,
                                          @AuthenticationPrincipal LoginUser user) {
-        return Result.ok(questionBrowseService.random(difficulty, tag, status,
-                user == null ? null : user.getId()));
+        return Result.ok(questionBrowseService.random(difficulty, tag, status, user.getId()));
     }
 
     @GetMapping("/{slug}")
     public Result<QuestionDetail> detail(@PathVariable String slug,
                                          @AuthenticationPrincipal LoginUser user) {
-        return Result.ok(questionBrowseService.detail(slug, user == null ? null : user.getId()));
+        return Result.ok(questionBrowseService.detail(slug, user.getId()));
     }
 
     @GetMapping("/{slug}/neighbors")
     public Result<QuestionNeighbors> neighbors(@PathVariable String slug,
                                                @AuthenticationPrincipal LoginUser user) {
-        return Result.ok(questionBrowseService.neighbors(slug, user == null ? null : user.getId()));
+        return Result.ok(questionBrowseService.neighbors(slug, user.getId()));
     }
 
     @GetMapping("/{slug}/draft")
     public Result<String> getDraft(@PathVariable String slug,
                                    @RequestParam(required = false) String language,
                                    @AuthenticationPrincipal LoginUser user) {
-        return Result.ok(questionDraftService.getDraft(slug, user == null ? null : user.getId(), language));
+        return Result.ok(questionDraftService.getDraft(slug, user.getId(), language));
     }
 
     @PutMapping("/{slug}/draft")
     public Result<Void> saveDraft(@PathVariable String slug,
                                   @Valid @RequestBody DraftRequest request,
                                   @AuthenticationPrincipal LoginUser user) {
-        questionDraftService.saveDraft(slug, user == null ? null : user.getId(), request.getCode(), request.getLanguage());
+        questionDraftService.saveDraft(slug, user.getId(), request.getCode(), request.getLanguage());
         return Result.ok(null);
     }
 }

@@ -21,6 +21,6 @@ public class StatsController {
 
     @GetMapping
     public Result<StatsDTO> stats(@AuthenticationPrincipal LoginUser user) {
-        return Result.ok(statsService.stats(user == null ? null : user.getId()));
+        return Result.ok(statsService.stats(user.getId()));
     }
 }

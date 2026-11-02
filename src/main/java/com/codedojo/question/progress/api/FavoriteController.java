@@ -26,11 +26,11 @@ public class FavoriteController {
     @PostMapping("/{questionId}")
     public Result<Boolean> toggle(@PathVariable Long questionId,
                                   @AuthenticationPrincipal LoginUser user) {
-        return Result.ok(favoriteService.toggle(questionId, user == null ? null : user.getId()));
+        return Result.ok(favoriteService.toggle(questionId, user.getId()));
     }
 
     @GetMapping
     public Result<List<FavoriteVO>> list(@AuthenticationPrincipal LoginUser user) {
-        return Result.ok(favoriteService.list(user == null ? null : user.getId()));
+        return Result.ok(favoriteService.list(user.getId()));
     }
 }

@@ -5,10 +5,11 @@ import com.codedojo.common.Result;
 import com.codedojo.question.judgecase.model.ReAuditResult;
 import com.codedojo.question.judgecase.model.JudgeCaseRequest;
 import com.codedojo.question.judgecase.model.JudgeCaseVO;
-import com.codedojo.security.SecurityUtil;
+import com.codedojo.security.LoginUser;
 import com.codedojo.question.judgecase.application.JudgeCaseService;
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -37,8 +38,9 @@ public class JudgeCaseController {
      * 原因写在 {@code JudgeCaseServiceImpl#list}。
      */
     @GetMapping("/api/questions/{slug}/judge-cases")
-    public Result<List<JudgeCaseVO>> list(@PathVariable String slug) {
-        return Result.ok(judgeCaseService.list(slug, SecurityUtil.isAdmin()));
+    public Result<List<JudgeCaseVO>> list(@PathVariable String slug,
+                                          @AuthenticationPrincipal LoginUser user) {
+        return Result.ok(judgeCaseService.list(slug, user.isAdmin()));
     }
 
     /**

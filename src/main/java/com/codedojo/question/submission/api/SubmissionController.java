@@ -48,24 +48,24 @@ public class SubmissionController {
     public Result<Long> submit(@PathVariable String slug,
                                @Valid @RequestBody SubmitCodeRequest request,
                                @AuthenticationPrincipal LoginUser user) {
-        return Result.ok(submitCodeService.submit(slug, request.getCode(),
-                user == null ? null : user.getId(), request.getLanguage()));
+        return Result.ok(submitCodeService.submit(
+                slug, request.getCode(), user.getId(), request.getLanguage()));
     }
 
     @GetMapping("/api/submissions")
     public Result<List<SubmissionVO>> list(@AuthenticationPrincipal LoginUser user) {
-        return Result.ok(submissionQueryService.listAllSubmissions(user == null ? null : user.getId()));
+        return Result.ok(submissionQueryService.listAllSubmissions(user.getId()));
     }
 
     @GetMapping("/api/submissions/{id}")
     public Result<SubmissionVO> get(@PathVariable Long id,
                                     @AuthenticationPrincipal LoginUser user) {
-        return Result.ok(submissionQueryService.getSubmission(id, user == null ? null : user.getId()));
+        return Result.ok(submissionQueryService.getSubmission(id, user.getId()));
     }
 
     @GetMapping("/api/questions/{slug}/submissions")
     public Result<List<SubmissionVO>> history(@PathVariable String slug,
                                               @AuthenticationPrincipal LoginUser user) {
-        return Result.ok(submissionQueryService.listSubmissions(slug, user == null ? null : user.getId()));
+        return Result.ok(submissionQueryService.listSubmissions(slug, user.getId()));
     }
 }
