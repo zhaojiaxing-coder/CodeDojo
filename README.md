@@ -9,6 +9,7 @@
 ## ✨ 功能特性
 
 - **题库**：题目列表 / 详情 / 随机刷题，难度、标签、做题状态（todo/tried/solved）筛选，收藏与计划列表
+- **每日一题**：按自然日从**可判题**题池里确定性轮转一道（同一天任何设备、任何实例都是同一题），附带最近 7 天做没做、提交几次的记录；不建表、不依赖定时任务
 - **判题**：「运行」支持单输入调试与官方示例逐例运行；「提交」走 **Kafka 异步判题队列**，前端轮询结果
 - **多语言**：Java / Python / Go / JavaScript 四种判题引擎（编译 → 沙箱进程执行 → 输出比对）
 - **用例可信模型**：官方用例（official）+ AI 共识用例（consensus）+ 管理员审核用例（approved）才参与正式判题；用户提交的用例默认进入**待审核**队列，杜绝未经审核的用例影响判题结果
@@ -147,6 +148,7 @@ UPDATE app_user SET role = 'ADMIN' WHERE username = '你的用户名';
 | 认证 | POST /api/auth/register · /api/auth/login | 注册 / 登录 |
 | 题目 | GET /api/questions | 列表（难度/标签/状态筛选） |
 | 题目 | GET /api/questions/{slug} · /api/questions/random | 详情 / 随机一题 |
+| 题目 | GET /api/daily?days= | 每日一题（今天 + 最近 N 天记录，默认 7，上限 30） |
 | 判题 | POST /api/questions/{slug}/run · /submit | 运行 / 提交 |
 | 提交 | GET /api/submissions/{id} · /api/submissions | 详情 / 历史 |
 | 用例 | POST /api/questions/{slug}/judge-cases | 提交候选用例（待审核） |
@@ -159,7 +161,7 @@ UPDATE app_user SET role = 'ADMIN' WHERE username = '你的用户名';
 ```text
 .
 ├── src/main/java/com/codedojo/   # Spring Boot 后端
-│   ├── question/                 # 题目功能链：浏览/用例/草稿/进度/提交
+│   ├── question/                 # 题目功能链：浏览/用例/草稿/进度/提交/每日一题
 │   ├── judge/                    # 纯判题内核：engine/executor/language/model
 │   ├── auth/                     # 注册、登录与用户模型
 │   ├── security/                 # JWT / 角色 / 安全配置

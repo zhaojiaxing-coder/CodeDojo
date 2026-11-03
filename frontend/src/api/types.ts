@@ -279,3 +279,37 @@ export interface ListItem {
   difficulty: Difficulty;
   status: QuestionStatus;
 }
+
+/** 运行时校验用：`QuestionStatus` 的全部取值（顺序与后端枚举一致） */
+export const QUESTION_STATUS_VALUES = [
+  'todo',
+  'tried',
+  'solved',
+] as const satisfies readonly QuestionStatus[];
+
+/** 每日一题的历史条目，对应后端 `DailyHistoryItemVO` */
+export interface DailyHistoryItem {
+  /** yyyy-MM-dd */
+  date: string;
+  slug: string;
+  title: string;
+  difficulty: Difficulty;
+  /** 当天在该题上是否有通过的提交 */
+  solved: boolean;
+  /** 当天的提交次数（含未通过） */
+  attempts: number;
+}
+
+/** 每日一题，对应后端 `DailyChallengeVO` */
+export interface DailyChallenge {
+  /** yyyy-MM-dd，按应用时区切日 */
+  date: string;
+  /** 题库里没有可判题时为 null，页面按空态处理 */
+  question: QuestionSummary | null;
+  /** 该题的整体状态，不是「今天」的状态 */
+  status: QuestionStatus;
+  solvedToday: boolean;
+  attemptsToday: number;
+  /** 最近若干天（含今天），按日期升序 */
+  recent: DailyHistoryItem[];
+}

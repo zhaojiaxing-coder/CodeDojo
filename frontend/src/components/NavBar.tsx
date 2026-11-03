@@ -24,6 +24,7 @@ export default function NavBar() {
       </Link>
       <div className="links">
         <NavLink to="/questions">题库</NavLink>
+        <NavLink to="/daily">每日一题</NavLink>
         <NavLink to="/lists">题单</NavLink>
         <NavLink to="/submissions">提交记录</NavLink>
         <NavLink to="/favorites">收藏</NavLink>

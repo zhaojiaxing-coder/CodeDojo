@@ -54,10 +54,17 @@ public interface JudgeCaseService {
     /**
      * 可信用例查询条件：enabled=1 且 (source=official 或 confidence in consensus/approved)。
      * official/共识/已审核用例才允许参与正式判题；manual/pending/single/suspect 一律排除。
+     *
+     * <p>不带题号的重载给「跨题目」的场景用（每日一题要算出整个可判题题池）；
+     * 两者共用同一份条件，避免「哪里算可判题」出现第二份定义。
      */
-    static QueryWrapper<JudgeCase> trustedCases(Long questionId) {
+    public static QueryWrapper<JudgeCase> trustedCases(Long questionId) {
+        return trustedCases().eq("question_id", questionId);
+    }
+
+    /** 与题号无关的可信用例条件，语义同 {@link #trustedCases(Long)}。 */
+    public static QueryWrapper<JudgeCase> trustedCases() {
         return new QueryWrapper<JudgeCase>()
-                .eq("question_id", questionId)
                 .eq("enabled", 1)
                 .and(wrapper -> wrapper.eq("source", SOURCE_OFFICIAL)
                         .or()

@@ -1667,3 +1667,100 @@ pre.example {
 .list-card-wrap {
   position: relative;
 }
+
+/* ============ 每日一题 ============ */
+
+.daily-hero {
+  margin-top: 18px;
+  padding: 22px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.daily-hero-date {
+  font-size: 12px;
+  color: var(--muted);
+  letter-spacing: 0.04em;
+}
+
+.daily-hero-title {
+  margin-top: 8px;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--code);
+}
+
+.daily-hero-link:hover {
+  text-decoration: underline;
+}
+
+/* 题号样式原本只写在 `.p-row .p-id` 下（表格里），卡片头不在表格里，单独给一份。 */
+.daily-hero .p-id {
+  margin-right: 6px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.daily-hero-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.daily-hero-hint {
+  margin-top: 12px;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+
+.daily-hero-empty {
+  margin-top: 10px;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+
+.daily-hero-cta {
+  display: inline-block;
+  margin-top: 14px;
+  padding: 8px 16px;
+  border-radius: 8px;
+  background: var(--brand);
+  color: var(--on-brand);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.daily-hero-cta:hover {
+  background: var(--brand-hover);
+}
+
+.daily-history > h2 {
+  margin: 26px 0 10px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+/* 列宽按这一页的列集声明（日期 / 题目 / 难度 / 提交 / 结果）。
+   不复用 `.p-list-*col` 的规则：那些是别的页面的列集，套过来会把「提交」压成状态列宽。 */
+.daily-history .p-head > :nth-child(1),
+.daily-history .p-row > :nth-child(1) {
+  width: 96px;
+}
+
+.daily-history .p-head > :nth-child(3),
+.daily-history .p-row > :nth-child(3) {
+  width: 76px;
+}
+
+.daily-history .p-head > :nth-child(4),
+.daily-history .p-row > :nth-child(4) {
+  width: 60px;
+}
+
+.daily-history .p-head > :nth-child(5),
+.daily-history .p-row > :nth-child(5) {
+  width: 76px;
+}

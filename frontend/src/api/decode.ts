@@ -18,9 +18,14 @@
 
 import {
   FAILURE_REASON_VALUES,
+  QUESTION_STATUS_VALUES,
   RUN_VERDICT_VALUES,
   SUBMISSION_PHASES,
   VERDICT_VALUES,
+  type DailyChallenge,
+  type DailyHistoryItem,
+  type Difficulty,
+  type QuestionSummary,
   type RunCase,
   type FailureReason,
   type RunResult,
@@ -254,4 +259,80 @@ export function isSubmissionDetail(s: SubmissionVO): s is SubmissionVO & {
   results: SubmissionResultVO[];
 } {
   return s.passedCount != null && s.totalCount != null;
+}
+
+/**
+ * 每日一题。
+ *
+ * `date` / `status` / `attemptsToday` 决定页面渲染分支（今天是否有题、按钮文案、
+ * 「还没做」还是「做了没对」），属于控制流字段，缺失即抛——否则页面会安静地
+ * 显示「今天还没做」，与「后端根本没返回今天的数据」无法区分。
+ *
+ * `recent` 是纯展示的历史列表：某一项缺字段退化成空串/0，但不让整页失败。
+ */
+export function decodeDailyChallenge(raw: unknown): DailyChallenge {
+  const record = requireRecord(raw, 'daily');
+  const question =
+    record.question == null
+      ? null
+      : decodeQuestionSummary(record.question, 'daily.question');
+  return {
+    date: requireString(record.date, 'daily.date'),
+    question,
+    status: oneOf(QUESTION_STATUS_VALUES, record.status, 'daily.status'),
+    solvedToday: record.solvedToday === true,
+    attemptsToday: requireNumber(record.attemptsToday, 'daily.attemptsToday'),
+    recent: Array.isArray(record.recent)
+      ? record.recent.map((item, index) =>
+          decodeDailyHistory(item, `daily.recent[${index}]`),
+        )
+      : [],
+  };
+}
+
+function decodeQuestionSummary(raw: unknown, path: string): QuestionSummary {
+  const record = requireRecord(raw, path);
+  return {
+    id: requireNumber(record.id, `${path}.id`),
+    frontendId: optionalString(record.frontendId) ?? '',
+    slug: requireString(record.slug, `${path}.slug`),
+    title: requireString(record.title, `${path}.title`),
+    difficulty: decodeDifficulty(record.difficulty, `${path}.difficulty`),
+    frequency: optionalNumber(record.frequency, `${path}.frequency`) ?? 0,
+    convertStatus: optionalString(record.convertStatus) ?? '',
+    status: oneOf(QUESTION_STATUS_VALUES, record.status, `${path}.status`),
+    favorite: record.favorite === true,
+    tags: Array.isArray(record.tags)
+      ? record.tags.filter((tag): tag is string => typeof tag === 'string')
+      : [],
+  };
+}
+
+function decodeDailyHistory(raw: unknown, path: string): DailyHistoryItem {
+  const record = requireRecord(raw, path);
+  return {
+    date: requireString(record.date, `${path}.date`),
+    slug: requireString(record.slug, `${path}.slug`),
+    title: requireString(record.title, `${path}.title`),
+    difficulty: decodeDifficulty(record.difficulty, `${path}.difficulty`),
+    solved: record.solved === true,
+    attempts: optionalNumber(record.attempts, `${path}.attempts`) ?? 0,
+  };
+}
+
+function requireString(raw: unknown, path: string): string {
+  if (typeof raw !== 'string' || raw.length === 0) {
+    fail(path, `应为非空字符串，实际收到 ${describe(raw)}`);
+  }
+  return raw;
+}
+
+/**
+ * 难度：数据库里 `question.difficulty` 允许为空，历史数据确实存在 null。
+ * 空值不值得让整页失败，按「中等」渲染（与 `DifficultyBadge` 的兜底同一口径），
+ * 但不编造 1/2/3 以外的值。
+ */
+function decodeDifficulty(raw: unknown, path: string): Difficulty {
+  const value = optionalNumber(raw, path);
+  return value === 1 || value === 2 || value === 3 ? value : 2;
 }

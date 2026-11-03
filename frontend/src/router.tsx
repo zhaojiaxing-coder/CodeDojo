@@ -10,6 +10,7 @@ import { useUnauthorizedRedirect } from './hooks/useUnauthorizedRedirect';
  * 打开登录页也要下载整个题库页 + 统计页 + 编辑器工作区的代码。
  * 现在每个页面按需加载，并用 Suspense 给出统一的加载态。
  */
+const DailyPage = lazy(() => import('./pages/DailyPage'));
 const FavoritesPage = lazy(() => import('./pages/FavoritesPage'));
 const ListDetailPage = lazy(() => import('./pages/ListDetailPage'));
 const ListsPage = lazy(() => import('./pages/ListsPage'));
@@ -63,6 +64,7 @@ export default function AppRoutes() {
       <Route element={<RequireAuth />}>
         <Route element={<Layout />}>
           <Route path="/questions" element={<ProblemListPage />} />
+          <Route path="/daily" element={<DailyPage />} />
           <Route path="/questions/:slug" element={<ProblemDetailPage />} />
           <Route path="/favorites" element={<FavoritesPage />} />
           <Route path="/tags" element={<TagsPage />} />
