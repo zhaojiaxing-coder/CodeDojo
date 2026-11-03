@@ -5,7 +5,7 @@ import { errorMessage, isAborted } from '../api/client';
  * 统一的数据层：所有「进页面拉一次、失败要有交代」的请求都走这里。
  *
  * 解决的历史问题：
- * - `FavoritesPage` / `SubmissionsPage` / `StatsPage` / `ProblemListPage` 各自抄了一遍
+ * - `FavoritesPage` / `SubmissionsPage` / `StatsPage` / `QuestionCatalogPage` 各自抄了一遍
  *   `fetch → let cancelled = false → .then(setData) → .catch(静默) → .finally(setLoading(false))`，
  *   四份拷贝，错误语义四份不一样；
  * - 取消靠手写 `cancelled` 布尔量，只在 effect cleanup 里置位，事件处理器里复制的守卫永远为 false；

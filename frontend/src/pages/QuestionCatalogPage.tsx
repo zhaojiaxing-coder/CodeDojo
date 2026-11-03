@@ -209,7 +209,7 @@ function ProblemRow({
   );
 }
 
-export default function ProblemListPage() {
+export default function QuestionCatalogPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const { push } = useToast();

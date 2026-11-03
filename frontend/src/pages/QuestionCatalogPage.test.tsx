@@ -7,7 +7,7 @@ import { ToastProvider } from '../components/Toast';
 import questionsListFixture from '../test/fixtures/questions-list.json';
 import tagsFixture from '../test/fixtures/tags.json';
 import { server } from '../test/server';
-import ProblemListPage from './ProblemListPage';
+import QuestionCatalogPage from './QuestionCatalogPage';
 
 /**
  * 路由探针：`MemoryRouter` 不会真的改 `window.location`，
@@ -30,7 +30,7 @@ function renderPage(initialEntry = '/') {
   return render(
     <MemoryRouter initialEntries={[initialEntry]}>
       <ToastProvider>
-        <ProblemListPage />
+        <QuestionCatalogPage />
         <LocationProbe />
       </ToastProvider>
     </MemoryRouter>,
@@ -49,7 +49,7 @@ function mockListAndTags() {
   );
 }
 
-describe('ProblemListPage', () => {
+describe('QuestionCatalogPage', () => {
   it('渲染真实抓包 fixture：标题 / 难度 / 频次 / 标签都在', async () => {
     mockListAndTags();
 
