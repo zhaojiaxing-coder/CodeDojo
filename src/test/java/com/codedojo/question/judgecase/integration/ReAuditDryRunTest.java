@@ -163,7 +163,7 @@ class ReAuditDryRunTest {
 
     @Test
     @DisplayName("dry-run 的投影与随后真跑的结果逐字段一致（dry-run 不是第二个真相源）")
-    void projectionEqualsAppliedResult() {
+    void planEqualsAppliedResult() {
         Question question = newQuestion(STARTER, "ok");
         insertOfficial(question.getId(), "1 2", "3");
         insertAi(question.getId(), "2 3", "5", CaseConfidence.CONSENSUS, 1);
@@ -177,7 +177,7 @@ class ReAuditDryRunTest {
         judgeCaseService.reAudit(question.getSlug(), false);
 
         assertThat(questionMapper.selectById(question.getId()).getConvertStatus())
-                .isEqualTo(plan.getProjectedConvertStatus());
+                .isEqualTo(plan.getTargetConvertStatus());
         // 真跑之后的状态就是 dry-run 报出来的目标状态
         for (ReAuditVO.ChangeVO change : plan.getChanges()) {
             JudgeCase after = judgeCaseMapper.selectById(change.getCaseId());
@@ -229,7 +229,7 @@ class ReAuditDryRunTest {
 
         assertThat(plan.getAnchoredReferences()).isEqualTo(2);
         assertThat(plan.getCasesToDisable()).isEqualTo(1);
-        assertThat(plan.getProjectedConvertStatus()).isEqualTo(ReplayDecision.CONVERT_OK);
+        assertThat(plan.getTargetConvertStatus()).isEqualTo(ReplayDecision.CONVERT_OK);
 
         judgeCaseService.reAudit(question.getSlug(), false);
         JudgeCase after = judgeCaseMapper.selectById(aiCaseId);
@@ -314,7 +314,7 @@ class ReAuditDryRunTest {
      * 端点，一次真 apply 就锁死。（「待修复」常量因此只用于识别存量数据。）
      */
     private void assertOnlyDisablesWithoutNewEvidence(ReAuditVO plan) {
-        assertThat(plan.getProjectedConvertStatus())
+        assertThat(plan.getTargetConvertStatus())
                 .as("没有足够参考解就没有判定依据，convert_status 不得被改")
                 .isNull();
         assertThat(plan.getExpectedOutputRewrites()).isZero();
@@ -339,7 +339,7 @@ class ReAuditDryRunTest {
         ReAuditVO plan = judgeCaseService.reAudit(question.getSlug(), true);
 
         assertThat(plan.isConvertOk()).isTrue();
-        assertThat(plan.getProjectedConvertStatus()).isEqualTo(ReplayDecision.CONVERT_OK);
+        assertThat(plan.getTargetConvertStatus()).isEqualTo(ReplayDecision.CONVERT_OK);
     }
 
     @Test
@@ -351,7 +351,7 @@ class ReAuditDryRunTest {
 
         ReAuditVO plan = judgeCaseService.reAudit(question.getSlug(), true);
 
-        assertThat(plan.getProjectedConvertStatus())
+        assertThat(plan.getTargetConvertStatus())
                 .as("没有参考解就没有判定依据，不得写 convert_status").isNull();
         assertThat(plan.isConvertOk()).isFalse();
         assertThat(plan.getConvertReason()).contains("参考解");
@@ -364,7 +364,7 @@ class ReAuditDryRunTest {
         insertAi(question.getId(), "4 5", "9", CaseConfidence.PENDING, 0);
 
         ReAuditVO plan = judgeCaseService.reAudit(question.getSlug(), true);
-        assertThat(plan.getProjectedConvertStatus()).isNull();
+        assertThat(plan.getTargetConvertStatus()).isNull();
         assertThat(plan.getBlockedReasons()).anySatisfy(blockedReason -> assertThat(blockedReason).contains("没有官方用例"));
 
         judgeCaseService.reAudit(question.getSlug(), false);
@@ -400,7 +400,7 @@ class ReAuditDryRunTest {
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.dryRun").value(true))
-                .andExpect(jsonPath("$.data.projectedConvertStatus").value(ReplayDecision.CONVERT_OK))
+                .andExpect(jsonPath("$.data.targetConvertStatus").value(ReplayDecision.CONVERT_OK))
                 .andExpect(jsonPath("$.data.changes.length()").value(1));
 
         assertThat(casesSnapshot(question.getId())).isEqualTo(beforeCases);

@@ -113,11 +113,11 @@ public class JudgeCaseServiceImpl implements JudgeCaseService {
         reAuditVO.setDryRun(dryRun);
         reAuditVO.setConvertOk(plan.converted());
         reAuditVO.setCurrentConvertStatus(plan.currentConvertStatus());
-        reAuditVO.setProjectedConvertStatus(plan.projectedConvertStatus());
+        reAuditVO.setTargetConvertStatus(plan.targetConvertStatus());
         reAuditVO.setConvertReason(plan.convertReason());
         reAuditVO.setAnchoredReferences(plan.anchoredReferences());
-        reAuditVO.setConsensusCount((int) plan.projectedCount(JudgeCaseService.CONFIDENCE_CONSENSUS));
-        reAuditVO.setSuspectCount((int) plan.projectedCount(JudgeCaseService.CONFIDENCE_SUSPECT));
+        reAuditVO.setConsensusCount((int) plan.targetCount(JudgeCaseService.CONFIDENCE_CONSENSUS));
+        reAuditVO.setSuspectCount((int) plan.targetCount(JudgeCaseService.CONFIDENCE_SUSPECT));
         reAuditVO.setCasesToDisable(plan.casesToDisable());
         reAuditVO.setCasesToEnable(plan.casesToEnable());
         reAuditVO.setExpectedOutputRewrites(plan.expectedOutputRewrites());

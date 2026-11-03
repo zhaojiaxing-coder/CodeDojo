@@ -68,13 +68,13 @@ public class ReAuditPlanner {
             blocked.add(replay.reason());
         }
 
-        List<AuditPlan.CaseProjection> projections = new ArrayList<>();
+        List<AuditPlan.JudgeCaseChange> caseChanges = new ArrayList<>();
         for (JudgeCase judgeCase : aiCases) {
-            projections.add(project(anchored, judgeCase));
+            caseChanges.add(toChange(anchored, judgeCase));
         }
 
         return new AuditPlan(questionId, question.getConvertStatus(), replay.convertStatus(),
-                replay.reason(), projections, anchored.size(), blocked);
+                replay.reason(), caseChanges, anchored.size(), blocked);
     }
 
     /**
@@ -114,7 +114,7 @@ public class ReAuditPlanner {
         return anchored;
     }
 
-    private AuditPlan.CaseProjection project(List<ReferenceSolution> anchored, JudgeCase judgeCase) {
+    private AuditPlan.JudgeCaseChange toChange(List<ReferenceSolution> anchored, JudgeCase judgeCase) {
         List<ConsensusDecision.ReferenceRun> runs = new ArrayList<>();
         if (anchored.size() >= 2) {
             for (ReferenceSolution reference : anchored) {
@@ -125,7 +125,7 @@ public class ReAuditPlanner {
             }
         }
         ConsensusDecision decision = ConsensusDecision.of(anchored.size(), runs);
-        return new AuditPlan.CaseProjection(
+        return new AuditPlan.JudgeCaseChange(
                 judgeCase.getId(),
                 judgeCase.getEnabled(),
                 decision.enabled(),

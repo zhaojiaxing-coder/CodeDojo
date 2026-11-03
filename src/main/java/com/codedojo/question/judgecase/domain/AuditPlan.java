@@ -11,30 +11,30 @@ import java.util.Objects;
  * 不会变成第二个真相源。
  *
  * @param currentConvertStatus   题目当前的 convert_status
- * @param projectedConvertStatus 重审后的 convert_status；{@code null} 表示这一列不动
- * @param convertReason          为什么是这个投影结果（给人看的）
- * @param projections            每条 AI 用例的「现状 → 目标」，含没有变化的那些
+ * @param targetConvertStatus 重审后的 convert_status；{@code null} 表示这一列不动
+ * @param convertReason          为什么是这组变更（给人看的）（给人看的）
+ * @param caseChanges            每条 AI 用例的「现状 → 目标」，含没有变化的那些
  * @param anchoredReferences     通过官方用例锚定的参考解条数
  * @param blockedReasons         无法完成的环节及原因（例如锚定参考解不足）
  */
 public record AuditPlan(Long questionId,
                         String currentConvertStatus,
-                        String projectedConvertStatus,
+                        String targetConvertStatus,
                         String convertReason,
-                        List<CaseProjection> projections,
+                        List<JudgeCaseChange> caseChanges,
                         int anchoredReferences,
                         List<String> blockedReasons) {
 
     public AuditPlan {
-        projections = List.copyOf(projections);
+        caseChanges = List.copyOf(caseChanges);
         blockedReasons = List.copyOf(blockedReasons);
     }
 
     /**
-     * 一条用例的投影。{@code toExpectedOutput} 为 {@code null} 表示期望输出不变；
+     * 一条用例的变更。{@code toExpectedOutput} 为 {@code null} 表示期望输出不变；
      * {@code toConfidence} 为 {@code null} 表示置信度不变（参考解不足时不该伪造 suspect 证据）。
      */
-    public record CaseProjection(Long caseId,
+    public record JudgeCaseChange(Long caseId,
                                  Integer fromEnabled,
                                  int toEnabled,
                                  String fromConfidence,
@@ -70,34 +70,34 @@ public record AuditPlan(Long questionId,
     }
 
     /** 只包含真正会落库的行——dry-run 给用户看的「会发生什么」。 */
-    public List<CaseProjection> changes() {
-        return projections.stream().filter(CaseProjection::changes).toList();
+    public List<JudgeCaseChange> changes() {
+        return caseChanges.stream().filter(JudgeCaseChange::changes).toList();
     }
 
     public boolean convertStatusChanges() {
-        return projectedConvertStatus != null && !projectedConvertStatus.equals(currentConvertStatus);
+        return targetConvertStatus != null && !targetConvertStatus.equals(currentConvertStatus);
     }
 
     public boolean converted() {
-        return ReplayDecision.CONVERT_OK.equals(projectedConvertStatus);
+        return ReplayDecision.CONVERT_OK.equals(targetConvertStatus);
     }
 
     public int casesToDisable() {
-        return (int) changes().stream().filter(CaseProjection::disables).count();
+        return (int) changes().stream().filter(JudgeCaseChange::disables).count();
     }
 
     public int casesToEnable() {
-        return (int) changes().stream().filter(CaseProjection::enables).count();
+        return (int) changes().stream().filter(JudgeCaseChange::enables).count();
     }
 
     public int expectedOutputRewrites() {
-        return (int) changes().stream().filter(CaseProjection::expectedOutputChanges).count();
+        return (int) changes().stream().filter(JudgeCaseChange::expectedOutputChanges).count();
     }
 
-    /** 投影后整题处于 consensus 的用例数（含本来就满足、无需变更的行）。 */
-    public long projectedCount(String confidence) {
-        return projections.stream()
-                .filter(projection -> confidence.equals(projection.toConfidence() == null ? projection.fromConfidence() : projection.toConfidence()))
+    /** 变更落地后整题处于 consensus 的用例数（含本来就满足、无需变更的行）。 */
+    public long targetCount(String confidence) {
+        return caseChanges.stream()
+                .filter(change -> confidence.equals(change.toConfidence() == null ? change.fromConfidence() : change.toConfidence()))
                 .count();
     }
 }

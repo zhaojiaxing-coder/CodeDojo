@@ -34,22 +34,22 @@ public class ReAuditApplier {
         if (plan.convertStatusChanges()) {
             Question question = new Question();
             question.setId(plan.questionId());
-            question.setConvertStatus(plan.projectedConvertStatus());
+            question.setConvertStatus(plan.targetConvertStatus());
             questionMapper.updateById(question);
         }
-        for (AuditPlan.CaseProjection projection : plan.changes()) {
+        for (AuditPlan.JudgeCaseChange change : plan.changes()) {
             LambdaUpdateWrapper<JudgeCase> update = new LambdaUpdateWrapper<JudgeCase>()
-                    .eq(JudgeCase::getId, projection.caseId())
-                    .set(JudgeCase::getEnabled, projection.toEnabled());
-            if (projection.confidenceChanges()) {
-                update.set(JudgeCase::getConfidence, projection.toConfidence());
+                    .eq(JudgeCase::getId, change.caseId())
+                    .set(JudgeCase::getEnabled, change.toEnabled());
+            if (change.confidenceChanges()) {
+                update.set(JudgeCase::getConfidence, change.toConfidence());
             }
-            if (projection.expectedOutputChanges()) {
-                update.set(JudgeCase::getExpectedOutput, projection.toExpectedOutput());
+            if (change.expectedOutputChanges()) {
+                update.set(JudgeCase::getExpectedOutput, change.toExpectedOutput());
             }
             judgeCaseMapper.update(null, update);
         }
         log.info("re-audit applied: questionId={} convertStatus={} changedCases={}",
-                plan.questionId(), plan.projectedConvertStatus(), plan.changes().size());
+                plan.questionId(), plan.targetConvertStatus(), plan.changes().size());
     }
 }

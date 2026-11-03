@@ -261,7 +261,7 @@ class ApiFlowTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.dryRun").value(true))
                 .andExpect(jsonPath("$.data.convertOk").value(true))
-                .andExpect(jsonPath("$.data.projectedConvertStatus").value("ok"));
+                .andExpect(jsonPath("$.data.targetConvertStatus").value("ok"));
 
         assertThat(questionMapper.selectById(questionId).getConvertStatus()).isEqualTo("ok");
     }
@@ -273,7 +273,7 @@ class ApiFlowTest {
                         .header("Authorization", bearer()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.dryRun").value(false))
-                .andExpect(jsonPath("$.data.projectedConvertStatus").value("ok"));
+                .andExpect(jsonPath("$.data.targetConvertStatus").value("ok"));
 
         assertThat(questionMapper.selectById(questionId).getConvertStatus()).isEqualTo("ok");
     }
