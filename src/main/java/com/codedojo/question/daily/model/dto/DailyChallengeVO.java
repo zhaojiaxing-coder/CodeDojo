@@ -1,6 +1,6 @@
 package com.codedojo.question.daily.model.dto;
 
-import com.codedojo.question.browse.model.dto.QuestionListItemVO;
+import com.codedojo.question.browse.model.dto.QuestionSummaryVO;
 import lombok.Data;
 
 import java.util.List;
@@ -18,7 +18,7 @@ public class DailyChallengeVO {
     private String date;
 
     /** 今天的题目；题库里没有可判题时为 null，前端按空态处理。 */
-    private QuestionListItemVO question;
+    private QuestionSummaryVO question;
 
     /** 该题的整体状态（todo / tried / solved），不是「今天」的状态。 */
     private String status;

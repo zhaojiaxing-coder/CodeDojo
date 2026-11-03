@@ -3,7 +3,7 @@ package com.codedojo.question.daily.application;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.codedojo.common.BizException;
 import com.codedojo.common.ErrorCode;
-import com.codedojo.question.browse.application.QuestionListAssembler;
+import com.codedojo.question.browse.application.QuestionSummaryAssembler;
 import com.codedojo.question.daily.model.dto.DailyChallengeVO;
 import com.codedojo.question.daily.model.dto.DailyHistoryItemVO;
 import com.codedojo.question.judgecase.application.JudgeCaseService;
@@ -53,16 +53,16 @@ public class DailyChallengeService {
     private final JudgeCaseMapper judgeCaseMapper;
     private final QuestionMapper questionMapper;
     private final SubmissionMapper submissionMapper;
-    private final QuestionListAssembler questionListAssembler;
+    private final QuestionSummaryAssembler questionSummaryAssembler;
     private final Clock clock;
 
     public DailyChallengeService(JudgeCaseMapper judgeCaseMapper, QuestionMapper questionMapper,
-                                 SubmissionMapper submissionMapper, QuestionListAssembler questionListAssembler,
+                                 SubmissionMapper submissionMapper, QuestionSummaryAssembler questionSummaryAssembler,
                                  Clock clock) {
         this.judgeCaseMapper = judgeCaseMapper;
         this.questionMapper = questionMapper;
         this.submissionMapper = submissionMapper;
-        this.questionListAssembler = questionListAssembler;
+        this.questionSummaryAssembler = questionSummaryAssembler;
         this.clock = clock;
     }
 
@@ -90,7 +90,7 @@ public class DailyChallengeService {
         Question todayQuestion = todayQuestionId == null ? null : judgeable.get(todayQuestionId);
         if (todayQuestion != null) {
             // 状态与收藏的叠加逻辑只写一份：复用列表投影，别在这里再查一遍 progress / favorite。
-            challenge.setQuestion(questionListAssembler.enrich(List.of(todayQuestion), userId).get(0));
+            challenge.setQuestion(questionSummaryAssembler.enrich(List.of(todayQuestion), userId).get(0));
             challenge.setStatus(challenge.getQuestion().getStatus());
         }
 

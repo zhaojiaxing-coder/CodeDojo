@@ -48,7 +48,10 @@ function DailyBody({ challenge }: { challenge: DailyChallenge }) {
         ) : (
           <>
             <div className="daily-hero-title">
-              <Link className="daily-hero-link" to={`/questions/${question.slug}`}>
+              <Link
+                className="daily-hero-link"
+                to={`/questions/${question.slug}`}
+              >
                 {question.frontendId ? (
                   <span className="p-id">{question.frontendId}.</span>
                 ) : null}
@@ -93,7 +96,10 @@ function DailyBody({ challenge }: { challenge: DailyChallenge }) {
                   <tr key={item.date} className="p-row">
                     <td>{item.date}</td>
                     <td className="p-title">
-                      <Link className="p-title-link" to={`/questions/${item.slug}`}>
+                      <Link
+                        className="p-title-link"
+                        to={`/questions/${item.slug}`}
+                      >
                         {item.title}
                       </Link>
                     </td>
@@ -102,8 +108,14 @@ function DailyBody({ challenge }: { challenge: DailyChallenge }) {
                     </td>
                     <td>{item.attempts}</td>
                     <td>
-                      <span className={`status ${item.solved ? 'solved' : 'todo'}`}>
-                        {item.solved ? '已通过' : item.attempts > 0 ? '未通过' : '未做'}
+                      <span
+                        className={`status ${item.solved ? 'solved' : 'todo'}`}
+                      >
+                        {item.solved
+                          ? '已通过'
+                          : item.attempts > 0
+                            ? '未通过'
+                            : '未做'}
                       </span>
                     </td>
                   </tr>

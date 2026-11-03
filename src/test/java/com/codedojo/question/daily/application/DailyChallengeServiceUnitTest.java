@@ -2,8 +2,8 @@ package com.codedojo.question.daily.application;
 
 import com.codedojo.common.BizException;
 import com.codedojo.common.ErrorCode;
-import com.codedojo.question.browse.application.QuestionListAssembler;
-import com.codedojo.question.browse.model.dto.QuestionListItemVO;
+import com.codedojo.question.browse.application.QuestionSummaryAssembler;
+import com.codedojo.question.browse.model.dto.QuestionSummaryVO;
 import com.codedojo.question.daily.model.dto.DailyChallengeVO;
 import com.codedojo.question.daily.model.dto.DailyHistoryItemVO;
 import com.codedojo.question.mapper.JudgeCaseMapper;
@@ -43,16 +43,16 @@ class DailyChallengeServiceUnitTest {
     private final JudgeCaseMapper judgeCaseMapper = mock(JudgeCaseMapper.class);
     private final QuestionMapper questionMapper = mock(QuestionMapper.class);
     private final SubmissionMapper submissionMapper = mock(SubmissionMapper.class);
-    private final QuestionListAssembler questionListAssembler = mock(QuestionListAssembler.class);
+    private final QuestionSummaryAssembler questionSummaryAssembler = mock(QuestionSummaryAssembler.class);
     private DailyChallengeService service;
 
     @BeforeEach
     void setUp() {
         service = new DailyChallengeService(judgeCaseMapper, questionMapper,
-                submissionMapper, questionListAssembler, CLOCK);
-        when(questionListAssembler.enrich(any(), any())).thenAnswer(invocation -> {
+                submissionMapper, questionSummaryAssembler, CLOCK);
+        when(questionSummaryAssembler.enrich(any(), any())).thenAnswer(invocation -> {
             List<Question> questions = invocation.getArgument(0);
-            return questions.stream().map(this::listItem).toList();
+            return questions.stream().map(this::summary).toList();
         });
     }
 
@@ -178,15 +178,15 @@ class DailyChallengeServiceUnitTest {
         return question;
     }
 
-    private QuestionListItemVO listItem(Question question) {
-        QuestionListItemVO item = new QuestionListItemVO();
-        item.setId(question.getId());
-        item.setFrontendId(String.valueOf(question.getId()));
-        item.setSlug(question.getSlug());
-        item.setTitle(question.getTitle());
-        item.setDifficulty(question.getDifficulty());
-        item.setStatus(QuestionStatus.TODO.value);
-        return item;
+    private QuestionSummaryVO summary(Question question) {
+        QuestionSummaryVO summary = new QuestionSummaryVO();
+        summary.setId(question.getId());
+        summary.setFrontendId(String.valueOf(question.getId()));
+        summary.setSlug(question.getSlug());
+        summary.setTitle(question.getTitle());
+        summary.setDifficulty(question.getDifficulty());
+        summary.setStatus(QuestionStatus.TODO.value);
+        return summary;
     }
 
     private Submission submission(Long questionId, String verdict, LocalDateTime createdAt) {

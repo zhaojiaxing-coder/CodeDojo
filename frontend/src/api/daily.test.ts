@@ -76,7 +76,7 @@ describe('daily api', () => {
     fetchMock.mockResolvedValue(
       envelope({
         date: '2026-11-03',
-        question: QUESTION,
+        question: { ...QUESTION, status: 'solved' },
         status: 'solved',
         solvedToday: true,
         attemptsToday: 2,
