@@ -3,7 +3,7 @@ package com.codedojo.question.progress.model.dto;
 import lombok.Data;
 
 @Data
-public class ProblemListItemVO {
+public class QuestionCollectionItemVO {
     private Long questionId;
     private String slug;
     private String title;

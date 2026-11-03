@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { errorMessage, isAborted } from '../api/client';
 import { createList, deleteList, listLists } from '../api/lists';
-import type { ProblemList } from '../api/types';
+import type { QuestionCollection } from '../api/types';
 import AsyncStateBlock from '../components/AsyncStateBlock';
 import { useResource } from '../hooks/useResource';
 import { useToast } from '../hooks/useToast';
@@ -41,7 +41,7 @@ export default function ListsPage() {
     }
   }
 
-  async function handleDelete(l: ProblemList) {
+  async function handleDelete(l: QuestionCollection) {
     if (!window.confirm(`删除题单「${l.name}」？`)) return;
     try {
       await deleteList(l.id);

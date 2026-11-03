@@ -10,7 +10,7 @@ import lombok.NoArgsConstructor;
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
-public class ProblemListRequest {
+public class QuestionCollectionRequest {
     @NotBlank(message = "题单名称不能为空")
     @Size(max = 128, message = "题单名称长度不能超过 128")
     private String name;

@@ -1,11 +1,11 @@
 package com.codedojo.question.progress.application;
 
-import com.codedojo.question.mapper.ProblemListMapper;
-import com.codedojo.question.mapper.ProblemListItemMapper;
+import com.codedojo.question.mapper.QuestionCollectionMapper;
+import com.codedojo.question.mapper.QuestionCollectionItemMapper;
 import com.codedojo.question.mapper.QuestionMapper;
 import com.codedojo.question.mapper.UserQuestionProgressMapper;
-import com.codedojo.question.progress.model.entity.ProblemList;
-import com.codedojo.question.progress.model.entity.ProblemListItem;
+import com.codedojo.question.progress.model.entity.QuestionCollection;
+import com.codedojo.question.progress.model.entity.QuestionCollectionItem;
 import com.codedojo.question.model.entity.Question;
 import com.codedojo.question.model.entity.UserQuestionProgress;
 import org.junit.jupiter.api.Test;
@@ -22,18 +22,18 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-class ProblemListServiceImplTest {
+class QuestionCollectionServiceImplTest {
 
     @Test
     void addingSameQuestionTwiceRemainsIdempotentUnderUniqueKeyRace() {
-        ProblemListMapper problemListMapper = mock(ProblemListMapper.class);
-        ProblemListItemMapper itemMapper = mock(ProblemListItemMapper.class);
+        QuestionCollectionMapper problemListMapper = mock(QuestionCollectionMapper.class);
+        QuestionCollectionItemMapper itemMapper = mock(QuestionCollectionItemMapper.class);
         QuestionMapper questionMapper = mock(QuestionMapper.class);
         UserQuestionProgressMapper statusMapper = mock(UserQuestionProgressMapper.class);
-        ProblemListServiceImpl service = new ProblemListServiceImpl(
+        QuestionCollectionServiceImpl service = new QuestionCollectionServiceImpl(
                 problemListMapper, itemMapper, questionMapper, statusMapper, Clock.systemUTC());
 
-        ProblemList list = new ProblemList();
+        QuestionCollection list = new QuestionCollection();
         list.setId(5L);
         list.setUserId(7L);
         when(problemListMapper.selectById(5L)).thenReturn(list);
@@ -41,7 +41,7 @@ class ProblemListServiceImplTest {
         question.setId(9L);
         when(questionMapper.selectById(9L)).thenReturn(question);
         when(itemMapper.selectCount(any())).thenReturn(0L);
-        when(itemMapper.insert(any(com.codedojo.question.progress.model.entity.ProblemListItem.class)))
+        when(itemMapper.insert(any(com.codedojo.question.progress.model.entity.QuestionCollectionItem.class)))
                 .thenThrow(new DuplicateKeyException("uk_list_question"));
 
         assertThatCode(() -> service.addItem(5L, 7L, 9L)).doesNotThrowAnyException();
@@ -49,15 +49,15 @@ class ProblemListServiceImplTest {
 
     @Test
     void myListsLoadsItemsAndSolvedStatesInTwoQueries() {
-        ProblemListMapper problemListMapper = mock(ProblemListMapper.class);
-        ProblemListItemMapper itemMapper = mock(ProblemListItemMapper.class);
+        QuestionCollectionMapper problemListMapper = mock(QuestionCollectionMapper.class);
+        QuestionCollectionItemMapper itemMapper = mock(QuestionCollectionItemMapper.class);
         QuestionMapper questionMapper = mock(QuestionMapper.class);
         UserQuestionProgressMapper statusMapper = mock(UserQuestionProgressMapper.class);
-        ProblemListServiceImpl service = new ProblemListServiceImpl(
+        QuestionCollectionServiceImpl service = new QuestionCollectionServiceImpl(
                 problemListMapper, itemMapper, questionMapper, statusMapper, Clock.systemUTC());
 
-        ProblemList first = list(5L, "first");
-        ProblemList second = list(6L, "second");
+        QuestionCollection first = list(5L, "first");
+        QuestionCollection second = list(6L, "second");
         when(problemListMapper.selectList(any())).thenReturn(List.of(first, second));
         when(itemMapper.selectList(any())).thenReturn(List.of(
                 item(5L, 1L), item(5L, 2L), item(6L, 1L)));
@@ -77,15 +77,15 @@ class ProblemListServiceImplTest {
         verify(statusMapper, times(1)).selectList(any());
     }
 
-    private ProblemList list(Long id, String name) {
-        ProblemList list = new ProblemList();
+    private QuestionCollection list(Long id, String name) {
+        QuestionCollection list = new QuestionCollection();
         list.setId(id);
         list.setName(name);
         return list;
     }
 
-    private ProblemListItem item(Long listId, Long questionId) {
-        ProblemListItem item = new ProblemListItem();
+    private QuestionCollectionItem item(Long listId, Long questionId) {
+        QuestionCollectionItem item = new QuestionCollectionItem();
         item.setListId(listId);
         item.setQuestionId(questionId);
         return item;

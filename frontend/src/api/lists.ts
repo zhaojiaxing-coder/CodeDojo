@@ -1,5 +1,5 @@
 import { apiFetch } from './client';
-import type { ListItem, ProblemList } from './types';
+import type { ListItem, QuestionCollection } from './types';
 
 export interface CreateListPayload {
   name: string;
@@ -11,8 +11,8 @@ export interface CreateListPayload {
 export function createList(
   payload: CreateListPayload,
   signal?: AbortSignal,
-): Promise<ProblemList> {
-  return apiFetch<ProblemList>('/lists', {
+): Promise<QuestionCollection> {
+  return apiFetch<QuestionCollection>('/lists', {
     method: 'POST',
     body: JSON.stringify(payload),
     signal,
@@ -20,8 +20,8 @@ export function createList(
 }
 
 /** 我的题单：GET /api/lists */
-export function listLists(signal?: AbortSignal): Promise<ProblemList[]> {
-  return apiFetch<ProblemList[]>('/lists', { signal });
+export function listLists(signal?: AbortSignal): Promise<QuestionCollection[]> {
+  return apiFetch<QuestionCollection[]>('/lists', { signal });
 }
 
 /** 题单逐题：GET /api/lists/{id}/items */

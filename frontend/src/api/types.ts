@@ -259,7 +259,7 @@ export interface Stats {
   streak: number;
 }
 
-export interface ProblemList {
+export interface QuestionCollection {
   id: number;
   name: string;
   description?: string;

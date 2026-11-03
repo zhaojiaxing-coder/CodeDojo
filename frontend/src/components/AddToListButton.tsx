@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { errorMessage, isAborted } from '../api/client';
 import { addListItem, listLists } from '../api/lists';
-import type { ProblemList } from '../api/types';
+import type { QuestionCollection } from '../api/types';
 import { useResource } from '../hooks/useResource';
 import { useToast } from '../hooks/useToast';
 
@@ -62,7 +62,7 @@ export default function AddToListButton({
     });
   }
 
-  async function handleAdd(list: ProblemList) {
+  async function handleAdd(list: QuestionCollection) {
     try {
       await addListItem(list.id, questionId);
       setOpen(false);

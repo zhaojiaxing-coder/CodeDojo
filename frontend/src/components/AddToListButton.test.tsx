@@ -14,7 +14,7 @@ function renderButton() {
   );
 }
 
-/** 抓包里的 `lists.json` 是空数组，因此这条非空题单按 types.ts 的 ProblemList 手写 */
+/** 抓包里的 `lists.json` 是空数组，因此这条非空题单按 types.ts 的 QuestionCollection 手写 */
 const oneList = {
   id: 1,
   name: '面试高频 30 题',

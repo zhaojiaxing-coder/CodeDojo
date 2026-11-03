@@ -9,7 +9,7 @@ import java.time.LocalDateTime;
 
 @Data
 @TableName("problem_list_item")
-public class ProblemListItem {
+public class QuestionCollectionItem {
     @TableId(type = IdType.AUTO)
     private Long id;
     private Long listId;

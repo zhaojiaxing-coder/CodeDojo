@@ -17,7 +17,7 @@ function renderPage() {
   );
 }
 
-/** 抓包里的 `lists.json` 是空数组，这条非空题单按 types.ts 的 ProblemList 手写 */
+/** 抓包里的 `lists.json` 是空数组，这条非空题单按 types.ts 的 QuestionCollection 手写 */
 const createdList = {
   id: 7,
   name: '两周冲刺',

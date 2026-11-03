@@ -3,15 +3,15 @@ package com.codedojo.question.progress.application;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.codedojo.common.BizException;
 import com.codedojo.common.ErrorCode;
-import com.codedojo.question.mapper.ProblemListItemMapper;
-import com.codedojo.question.mapper.ProblemListMapper;
+import com.codedojo.question.mapper.QuestionCollectionItemMapper;
+import com.codedojo.question.mapper.QuestionCollectionMapper;
 import com.codedojo.question.mapper.QuestionMapper;
 import com.codedojo.question.mapper.UserQuestionProgressMapper;
-import com.codedojo.question.progress.model.dto.ProblemListItemVO;
-import com.codedojo.question.progress.model.dto.ProblemListRequest;
-import com.codedojo.question.progress.model.dto.ProblemListVO;
-import com.codedojo.question.progress.model.entity.ProblemList;
-import com.codedojo.question.progress.model.entity.ProblemListItem;
+import com.codedojo.question.progress.model.dto.QuestionCollectionItemVO;
+import com.codedojo.question.progress.model.dto.QuestionCollectionRequest;
+import com.codedojo.question.progress.model.dto.QuestionCollectionVO;
+import com.codedojo.question.progress.model.entity.QuestionCollection;
+import com.codedojo.question.progress.model.entity.QuestionCollectionItem;
 import com.codedojo.question.model.entity.Question;
 import com.codedojo.question.model.entity.UserQuestionProgress;
 import com.codedojo.question.model.enums.QuestionStatus;
@@ -30,15 +30,15 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 @Service
-public class ProblemListServiceImpl implements ProblemListService {
+public class QuestionCollectionServiceImpl implements QuestionCollectionService {
 
-    private final ProblemListMapper problemListMapper;
-    private final ProblemListItemMapper problemListItemMapper;
+    private final QuestionCollectionMapper problemListMapper;
+    private final QuestionCollectionItemMapper problemListItemMapper;
     private final QuestionMapper questionMapper;
     private final UserQuestionProgressMapper userQuestionProgressMapper;
     private final Clock clock;
 
-    public ProblemListServiceImpl(ProblemListMapper problemListMapper, ProblemListItemMapper problemListItemMapper,
+    public QuestionCollectionServiceImpl(QuestionCollectionMapper problemListMapper, QuestionCollectionItemMapper problemListItemMapper,
                                   QuestionMapper questionMapper, UserQuestionProgressMapper userQuestionProgressMapper,
                                   Clock clock) {
         this.problemListMapper = problemListMapper;
@@ -49,9 +49,9 @@ public class ProblemListServiceImpl implements ProblemListService {
     }
 
     @Override
-    public ProblemListVO create(Long userId, ProblemListRequest request) {
+    public QuestionCollectionVO create(Long userId, QuestionCollectionRequest request) {
         SecurityUtil.requireLogin(userId);
-        ProblemList problemList = new ProblemList();
+        QuestionCollection problemList = new QuestionCollection();
         problemList.setUserId(userId);
         problemList.setName(request.getName());
         problemList.setDescription(request.getDescription());
@@ -61,21 +61,21 @@ public class ProblemListServiceImpl implements ProblemListService {
     }
 
     @Override
-    public List<ProblemListVO> myLists(Long userId) {
+    public List<QuestionCollectionVO> myLists(Long userId) {
         SecurityUtil.requireLogin(userId);
-        List<ProblemList> lists = problemListMapper.selectList(
-                new QueryWrapper<ProblemList>().eq("user_id", userId).orderByDesc("id"));
+        List<QuestionCollection> lists = problemListMapper.selectList(
+                new QueryWrapper<QuestionCollection>().eq("user_id", userId).orderByDesc("id"));
         if (lists.isEmpty()) {
             return List.of();
         }
-        List<Long> listIds = lists.stream().map(ProblemList::getId).toList();
-        Map<Long, List<ProblemListItem>> itemsByList = problemListItemMapper.selectList(
-                        new QueryWrapper<ProblemListItem>().in("list_id", listIds))
+        List<Long> listIds = lists.stream().map(QuestionCollection::getId).toList();
+        Map<Long, List<QuestionCollectionItem>> itemsByList = problemListItemMapper.selectList(
+                        new QueryWrapper<QuestionCollectionItem>().in("list_id", listIds))
                 .stream()
-                .collect(Collectors.groupingBy(ProblemListItem::getListId));
+                .collect(Collectors.groupingBy(QuestionCollectionItem::getListId));
         List<Long> questionIds = itemsByList.values().stream()
                 .flatMap(List::stream)
-                .map(ProblemListItem::getQuestionId)
+                .map(QuestionCollectionItem::getQuestionId)
                 .distinct()
                 .toList();
         Set<Long> solvedQuestionIds = questionIds.isEmpty()
@@ -87,9 +87,9 @@ public class ProblemListServiceImpl implements ProblemListService {
                         .stream()
                         .map(UserQuestionProgress::getQuestionId)
                         .collect(Collectors.toSet());
-        List<ProblemListVO> problemListVOs = new ArrayList<>();
-        for (ProblemList problemList : lists) {
-            List<ProblemListItem> items = itemsByList.getOrDefault(problemList.getId(), List.of());
+        List<QuestionCollectionVO> problemListVOs = new ArrayList<>();
+        for (QuestionCollection problemList : lists) {
+            List<QuestionCollectionItem> items = itemsByList.getOrDefault(problemList.getId(), List.of());
             long solved = items.stream()
                     .filter(item -> solvedQuestionIds.contains(item.getQuestionId()))
                     .count();
@@ -99,26 +99,26 @@ public class ProblemListServiceImpl implements ProblemListService {
     }
 
     @Override
-    public List<ProblemListItemVO> items(Long listId, Long userId) {
+    public List<QuestionCollectionItemVO> items(Long listId, Long userId) {
         requireOwnedList(listId, userId);
-        List<ProblemListItem> items = problemListItemMapper.selectList(
-                new QueryWrapper<ProblemListItem>().eq("list_id", listId).orderByAsc("id"));
+        List<QuestionCollectionItem> items = problemListItemMapper.selectList(
+                new QueryWrapper<QuestionCollectionItem>().eq("list_id", listId).orderByAsc("id"));
         if (items.isEmpty()) {
             return List.of();
         }
-        List<Long> questionIds = items.stream().map(ProblemListItem::getQuestionId).toList();
+        List<Long> questionIds = items.stream().map(QuestionCollectionItem::getQuestionId).toList();
         List<Question> questions = questionMapper.selectList(
                 new QueryWrapper<Question>().in("id", questionIds));
         Map<Long, Question> questionById = questions.stream().collect(Collectors.toMap(Question::getId, question -> question));
         Map<Long, String> statusMap = statusByQuestion(questionIds, userId);
 
-        List<ProblemListItemVO> itemVOs = new ArrayList<>();
-        for (ProblemListItem listItem : items) {
+        List<QuestionCollectionItemVO> itemVOs = new ArrayList<>();
+        for (QuestionCollectionItem listItem : items) {
             Question question = questionById.get(listItem.getQuestionId());
             if (question == null) {
                 continue;
             }
-            ProblemListItemVO itemVO = new ProblemListItemVO();
+            QuestionCollectionItemVO itemVO = new QuestionCollectionItemVO();
             itemVO.setQuestionId(question.getId());
             itemVO.setSlug(question.getSlug());
             itemVO.setTitle(question.getTitle());
@@ -135,10 +135,10 @@ public class ProblemListServiceImpl implements ProblemListService {
         if (questionMapper.selectById(questionId) == null) {
             throw new BizException(ErrorCode.QUESTION_NOT_FOUND);
         }
-        long exists = problemListItemMapper.selectCount(new QueryWrapper<ProblemListItem>()
+        long exists = problemListItemMapper.selectCount(new QueryWrapper<QuestionCollectionItem>()
                 .eq("list_id", listId).eq("question_id", questionId));
         if (exists == 0) {
-            ProblemListItem listItem = new ProblemListItem();
+            QuestionCollectionItem listItem = new QuestionCollectionItem();
             listItem.setListId(listId);
             listItem.setQuestionId(questionId);
             try {
@@ -152,7 +152,7 @@ public class ProblemListServiceImpl implements ProblemListService {
     @Override
     public void removeItem(Long listId, Long userId, Long questionId) {
         requireOwnedList(listId, userId);
-        problemListItemMapper.delete(new QueryWrapper<ProblemListItem>()
+        problemListItemMapper.delete(new QueryWrapper<QuestionCollectionItem>()
                 .eq("list_id", listId).eq("question_id", questionId));
     }
 
@@ -160,12 +160,12 @@ public class ProblemListServiceImpl implements ProblemListService {
     @Transactional
     public void deleteList(Long listId, Long userId) {
         requireOwnedList(listId, userId);
-        problemListItemMapper.delete(new QueryWrapper<ProblemListItem>().eq("list_id", listId));
+        problemListItemMapper.delete(new QueryWrapper<QuestionCollectionItem>().eq("list_id", listId));
         problemListMapper.deleteById(listId);
     }
 
-    private ProblemList requireOwnedList(Long listId, Long userId) {
-        ProblemList problemList = problemListMapper.selectById(listId);
+    private QuestionCollection requireOwnedList(Long listId, Long userId) {
+        QuestionCollection problemList = problemListMapper.selectById(listId);
         if (problemList == null) {
             throw new BizException(ErrorCode.LIST_NOT_FOUND);
         }
@@ -175,8 +175,8 @@ public class ProblemListServiceImpl implements ProblemListService {
         return problemList;
     }
 
-    private ProblemListVO toVO(ProblemList problemList, long total, long solved) {
-        ProblemListVO problemListVO = new ProblemListVO();
+    private QuestionCollectionVO toVO(QuestionCollection problemList, long total, long solved) {
+        QuestionCollectionVO problemListVO = new QuestionCollectionVO();
         problemListVO.setId(problemList.getId());
         problemListVO.setName(problemList.getName());
         problemListVO.setDescription(problemList.getDescription());

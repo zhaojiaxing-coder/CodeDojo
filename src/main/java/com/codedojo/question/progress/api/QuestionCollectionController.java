@@ -2,11 +2,11 @@ package com.codedojo.question.progress.api;
 
 import com.codedojo.common.Result;
 import com.codedojo.question.progress.model.dto.AddItemRequest;
-import com.codedojo.question.progress.model.dto.ProblemListItemVO;
-import com.codedojo.question.progress.model.dto.ProblemListRequest;
-import com.codedojo.question.progress.model.dto.ProblemListVO;
+import com.codedojo.question.progress.model.dto.QuestionCollectionItemVO;
+import com.codedojo.question.progress.model.dto.QuestionCollectionRequest;
+import com.codedojo.question.progress.model.dto.QuestionCollectionVO;
 import com.codedojo.security.AuthenticatedPrincipal;
-import com.codedojo.question.progress.application.ProblemListService;
+import com.codedojo.question.progress.application.QuestionCollectionService;
 import jakarta.validation.Valid;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -21,27 +21,27 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/lists")
-public class ProblemListController {
+public class QuestionCollectionController {
 
-    private final ProblemListService problemListService;
+    private final QuestionCollectionService problemListService;
 
-    public ProblemListController(ProblemListService problemListService) {
+    public QuestionCollectionController(QuestionCollectionService problemListService) {
         this.problemListService = problemListService;
     }
 
     @PostMapping
-    public Result<ProblemListVO> create(@Valid @RequestBody ProblemListRequest request,
+    public Result<QuestionCollectionVO> create(@Valid @RequestBody QuestionCollectionRequest request,
                                         @AuthenticationPrincipal AuthenticatedPrincipal user) {
         return Result.ok(problemListService.create(user.getId(), request));
     }
 
     @GetMapping
-    public Result<List<ProblemListVO>> list(@AuthenticationPrincipal AuthenticatedPrincipal user) {
+    public Result<List<QuestionCollectionVO>> list(@AuthenticationPrincipal AuthenticatedPrincipal user) {
         return Result.ok(problemListService.myLists(user.getId()));
     }
 
     @GetMapping("/{id}/items")
-    public Result<List<ProblemListItemVO>> items(@PathVariable Long id,
+    public Result<List<QuestionCollectionItemVO>> items(@PathVariable Long id,
                                                  @AuthenticationPrincipal AuthenticatedPrincipal user) {
         return Result.ok(problemListService.items(id, user.getId()));
     }
