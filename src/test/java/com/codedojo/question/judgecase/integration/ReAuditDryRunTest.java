@@ -400,7 +400,7 @@ class ReAuditDryRunTest {
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.dryRun").value(true))
-                .andExpect(jsonPath("$.data.targetConvertStatus").value(ReplayDecision.CONVERT_OK))
+                .andExpect(jsonPath("$.data.projectedConvertStatus").value(ReplayDecision.CONVERT_OK))
                 .andExpect(jsonPath("$.data.changes.length()").value(1));
 
         assertThat(casesSnapshot(question.getId())).isEqualTo(beforeCases);

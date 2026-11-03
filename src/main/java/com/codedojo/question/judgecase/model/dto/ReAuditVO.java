@@ -1,5 +1,6 @@
 package com.codedojo.question.judgecase.model.dto;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -22,6 +23,8 @@ public class ReAuditVO {
     /** 重审落地后该题是否算「转换通过」。 */
     private boolean convertOk;
     private String currentConvertStatus;
+    /** 内部用更直观的 target 命名，wire name 保持旧客户端兼容。 */
+    @JsonProperty("projectedConvertStatus")
     private String targetConvertStatus;
     private String convertReason;
     /** 通过官方用例锚定的参考解条数（共识审计需要 ≥ 2）。 */
