@@ -13,7 +13,7 @@ import { useToast } from '../hooks/useToast';
 
 const PAGE_SIZE = 20;
 
-/** 后端排序白名单里的三个键（见 `QuestionServiceImpl#applySort`） */
+/** 后端排序白名单里的三个键（见 `QuestionBrowseCache#applySort`） */
 const SORT_KEYS = ['frequency', 'difficulty', 'frontendId'] as const;
 type SortKey = (typeof SORT_KEYS)[number];
 type SortOrder = 'asc' | 'desc';
@@ -132,7 +132,7 @@ function isStatus(v: string): v is QuestionStatus {
   return v === 'todo' || v === 'tried' || v === 'solved';
 }
 
-interface ProblemRowProps {
+interface QuestionSummaryRowProps {
   question: QuestionSummary;
   /** 把本行收藏的最新值上报给父级，父级据此让 rows 与服务端保持一致 */
   onFavoriteChange: (questionId: number, favorite: boolean) => void;
@@ -146,11 +146,11 @@ interface ProblemRowProps {
  * 拆开之后每行各自持有一份收藏状态（乐观更新 → 以服务端返回为准 → 失败回滚），
  * 父级只通过 `onFavoriteChange` 记下最新值。
  */
-function ProblemRow({
+function QuestionSummaryRow({
   question,
   onFavoriteChange,
   onFavoriteError,
-}: ProblemRowProps) {
+}: QuestionSummaryRowProps) {
   const { favorite, pending, toggle } = useFavorite(
     question.id,
     question.favorite,
@@ -501,7 +501,7 @@ export default function QuestionCatalogPage() {
           {rows.length > 0 && (
             <tbody>
               {rows.map((question) => (
-                <ProblemRow
+                <QuestionSummaryRow
                   key={question.id}
                   question={question}
                   onFavoriteChange={handleFavoriteChange}

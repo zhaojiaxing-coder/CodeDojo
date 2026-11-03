@@ -51,7 +51,7 @@ public class QuestionBrowseService {
         QuestionQueryRequest normalized = questionBrowseCache.normalized(query);
         QuestionPageSnapshot cached = questionBrowseCache.page(normalized);
         return new PageResult<>(
-                questionSummaryAssembler.toSummaries(cached.items(), userId),
+                questionSummaryAssembler.toSummaries(cached.summaries(), userId),
                 cached.total(),
                 cached.page(),
                 cached.size());

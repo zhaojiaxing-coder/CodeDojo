@@ -10,13 +10,13 @@ public interface QuestionCollectionService {
 
     QuestionCollectionVO create(Long userId, QuestionCollectionRequest request);
 
-    List<QuestionCollectionVO> myLists(Long userId);
+    List<QuestionCollectionVO> listMine(Long userId);
 
-    List<QuestionCollectionItemVO> items(Long listId, Long userId);
+    List<QuestionCollectionItemVO> listItems(Long collectionId, Long userId);
 
-    void addItem(Long listId, Long userId, Long questionId);
+    void addItem(Long collectionId, Long userId, Long questionId);
 
-    void removeItem(Long listId, Long userId, Long questionId);
+    void removeItem(Long collectionId, Long userId, Long questionId);
 
-    void deleteList(Long listId, Long userId);
+    void deleteCollection(Long collectionId, Long userId);
 }

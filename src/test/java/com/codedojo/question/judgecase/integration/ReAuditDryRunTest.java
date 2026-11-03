@@ -179,7 +179,7 @@ class ReAuditDryRunTest {
         assertThat(questionMapper.selectById(question.getId()).getConvertStatus())
                 .isEqualTo(plan.getTargetConvertStatus());
         // 真跑之后的状态就是 dry-run 报出来的目标状态
-        for (ReAuditVO.ChangeVO change : plan.getChanges()) {
+        for (ReAuditVO.JudgeCaseChangeVO change : plan.getChanges()) {
             JudgeCase after = judgeCaseMapper.selectById(change.getCaseId());
             assertThat(after.getEnabled()).as("case %d enabled", change.getCaseId())
                     .isEqualTo(change.getToEnabled());

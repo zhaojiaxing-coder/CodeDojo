@@ -68,13 +68,13 @@ public class ReAuditPlanner {
             blocked.add(replay.reason());
         }
 
-        List<AuditPlan.JudgeCaseChange> caseChanges = new ArrayList<>();
+        List<AuditPlan.JudgeCaseChange> caseTransitions = new ArrayList<>();
         for (JudgeCase judgeCase : aiCases) {
-            caseChanges.add(toChange(anchored, judgeCase));
+            caseTransitions.add(toChange(anchored, judgeCase));
         }
 
         return new AuditPlan(questionId, question.getConvertStatus(), replay.convertStatus(),
-                replay.reason(), caseChanges, anchored.size(), blocked);
+                replay.reason(), caseTransitions, anchored.size(), blocked);
     }
 
     /**

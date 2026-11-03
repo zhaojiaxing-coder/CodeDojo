@@ -11,8 +11,8 @@ import com.codedojo.question.model.entity.UserQuestionProgress;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DuplicateKeyException;
 
-import java.util.List;
 import java.time.Clock;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
@@ -26,39 +26,39 @@ class QuestionCollectionServiceImplTest {
 
     @Test
     void addingSameQuestionTwiceRemainsIdempotentUnderUniqueKeyRace() {
-        QuestionCollectionMapper problemListMapper = mock(QuestionCollectionMapper.class);
+        QuestionCollectionMapper questionCollectionMapper = mock(QuestionCollectionMapper.class);
         QuestionCollectionItemMapper itemMapper = mock(QuestionCollectionItemMapper.class);
         QuestionMapper questionMapper = mock(QuestionMapper.class);
         UserQuestionProgressMapper statusMapper = mock(UserQuestionProgressMapper.class);
         QuestionCollectionServiceImpl service = new QuestionCollectionServiceImpl(
-                problemListMapper, itemMapper, questionMapper, statusMapper, Clock.systemUTC());
+                questionCollectionMapper, itemMapper, questionMapper, statusMapper, Clock.systemUTC());
 
-        QuestionCollection list = new QuestionCollection();
-        list.setId(5L);
-        list.setUserId(7L);
-        when(problemListMapper.selectById(5L)).thenReturn(list);
+        QuestionCollection collection = new QuestionCollection();
+        collection.setId(5L);
+        collection.setUserId(7L);
+        when(questionCollectionMapper.selectById(5L)).thenReturn(collection);
         Question question = new Question();
         question.setId(9L);
         when(questionMapper.selectById(9L)).thenReturn(question);
         when(itemMapper.selectCount(any())).thenReturn(0L);
-        when(itemMapper.insert(any(com.codedojo.question.progress.model.entity.QuestionCollectionItem.class)))
+        when(itemMapper.insert(any(QuestionCollectionItem.class)))
                 .thenThrow(new DuplicateKeyException("uk_list_question"));
 
         assertThatCode(() -> service.addItem(5L, 7L, 9L)).doesNotThrowAnyException();
     }
 
     @Test
-    void myListsLoadsItemsAndSolvedStatesInTwoQueries() {
-        QuestionCollectionMapper problemListMapper = mock(QuestionCollectionMapper.class);
+    void listMineLoadsItemsAndSolvedStatesInTwoQueries() {
+        QuestionCollectionMapper questionCollectionMapper = mock(QuestionCollectionMapper.class);
         QuestionCollectionItemMapper itemMapper = mock(QuestionCollectionItemMapper.class);
         QuestionMapper questionMapper = mock(QuestionMapper.class);
         UserQuestionProgressMapper statusMapper = mock(UserQuestionProgressMapper.class);
         QuestionCollectionServiceImpl service = new QuestionCollectionServiceImpl(
-                problemListMapper, itemMapper, questionMapper, statusMapper, Clock.systemUTC());
+                questionCollectionMapper, itemMapper, questionMapper, statusMapper, Clock.systemUTC());
 
-        QuestionCollection first = list(5L, "first");
-        QuestionCollection second = list(6L, "second");
-        when(problemListMapper.selectList(any())).thenReturn(List.of(first, second));
+        QuestionCollection first = collection(5L, "first");
+        QuestionCollection second = collection(6L, "second");
+        when(questionCollectionMapper.selectList(any())).thenReturn(List.of(first, second));
         when(itemMapper.selectList(any())).thenReturn(List.of(
                 item(5L, 1L), item(5L, 2L), item(6L, 1L)));
         UserQuestionProgress solved = new UserQuestionProgress();
@@ -66,7 +66,7 @@ class QuestionCollectionServiceImplTest {
         solved.setStatus("solved");
         when(statusMapper.selectList(any())).thenReturn(List.of(solved));
 
-        var result = service.myLists(7L);
+        var result = service.listMine(7L);
 
         assertThat(result).hasSize(2);
         assertThat(result.get(0).getTotal()).isEqualTo(2);
@@ -77,16 +77,16 @@ class QuestionCollectionServiceImplTest {
         verify(statusMapper, times(1)).selectList(any());
     }
 
-    private QuestionCollection list(Long id, String name) {
-        QuestionCollection list = new QuestionCollection();
-        list.setId(id);
-        list.setName(name);
-        return list;
+    private QuestionCollection collection(Long id, String name) {
+        QuestionCollection collection = new QuestionCollection();
+        collection.setId(id);
+        collection.setName(name);
+        return collection;
     }
 
-    private QuestionCollectionItem item(Long listId, Long questionId) {
+    private QuestionCollectionItem item(Long collectionId, Long questionId) {
         QuestionCollectionItem item = new QuestionCollectionItem();
-        item.setListId(listId);
+        item.setCollectionId(collectionId);
         item.setQuestionId(questionId);
         return item;
     }

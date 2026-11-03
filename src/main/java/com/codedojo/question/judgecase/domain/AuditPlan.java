@@ -12,8 +12,8 @@ import java.util.Objects;
  *
  * @param currentConvertStatus   题目当前的 convert_status
  * @param targetConvertStatus 重审后的 convert_status；{@code null} 表示这一列不动
- * @param convertReason          为什么是这组变更（给人看的）（给人看的）
- * @param caseChanges            每条 AI 用例的「现状 → 目标」，含没有变化的那些
+ * @param convertReason          为什么是这组变更（给人看的）
+ * @param caseTransitions        每条 AI 用例的「现状 → 目标」，含没有变化的那些
  * @param anchoredReferences     通过官方用例锚定的参考解条数
  * @param blockedReasons         无法完成的环节及原因（例如锚定参考解不足）
  */
@@ -21,12 +21,12 @@ public record AuditPlan(Long questionId,
                         String currentConvertStatus,
                         String targetConvertStatus,
                         String convertReason,
-                        List<JudgeCaseChange> caseChanges,
+                        List<JudgeCaseChange> caseTransitions,
                         int anchoredReferences,
                         List<String> blockedReasons) {
 
     public AuditPlan {
-        caseChanges = List.copyOf(caseChanges);
+        caseTransitions = List.copyOf(caseTransitions);
         blockedReasons = List.copyOf(blockedReasons);
     }
 
@@ -71,7 +71,7 @@ public record AuditPlan(Long questionId,
 
     /** 只包含真正会落库的行——dry-run 给用户看的「会发生什么」。 */
     public List<JudgeCaseChange> changes() {
-        return caseChanges.stream().filter(JudgeCaseChange::changes).toList();
+        return caseTransitions.stream().filter(JudgeCaseChange::changes).toList();
     }
 
     public boolean convertStatusChanges() {
@@ -96,7 +96,7 @@ public record AuditPlan(Long questionId,
 
     /** 变更落地后整题处于 consensus 的用例数（含本来就满足、无需变更的行）。 */
     public long targetCount(String confidence) {
-        return caseChanges.stream()
+        return caseTransitions.stream()
                 .filter(change -> confidence.equals(change.toConfidence() == null ? change.fromConfidence() : change.toConfidence()))
                 .count();
     }

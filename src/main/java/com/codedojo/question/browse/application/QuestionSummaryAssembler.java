@@ -2,7 +2,7 @@ package com.codedojo.question.browse.application;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.codedojo.question.browse.model.dto.QuestionSummaryVO;
-import com.codedojo.question.browse.model.QuestionListItemSnapshot;
+import com.codedojo.question.browse.model.QuestionSummarySnapshot;
 import com.codedojo.question.model.entity.Question;
 import com.codedojo.question.model.entity.UserQuestionProgress;
 import com.codedojo.question.model.entity.QuestionTag;
@@ -24,7 +24,7 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-/** 题库列表的统一投影：基础字段一次缓存，用户状态在读取时批量叠加。 */
+/** 题库摘要的统一组装：基础字段一次缓存，用户状态在读取时批量叠加。 */
 @Component
 public class QuestionSummaryAssembler {
 
@@ -42,23 +42,23 @@ public class QuestionSummaryAssembler {
     }
 
     public List<QuestionSummaryVO> enrich(List<Question> questions, Long userId) {
-        return toSummaries(baseItems(questions), userId);
+        return toSummaries(baseSummaries(questions), userId);
     }
 
-    public List<QuestionListItemSnapshot> baseItems(List<Question> questions) {
+    public List<QuestionSummarySnapshot> baseSummaries(List<Question> questions) {
         if (questions.isEmpty()) {
             return List.of();
         }
         List<Long> ids = questions.stream().map(Question::getId).toList();
         Map<Long, List<String>> tagsByQuestion = tagsByQuestion(ids);
-        List<QuestionListItemSnapshot> items = new ArrayList<>();
+        List<QuestionSummarySnapshot> summaries = new ArrayList<>();
         for (Question question : questions) {
-            items.add(baseItem(question, tagsByQuestion.getOrDefault(question.getId(), List.of())));
+            summaries.add(baseSummary(question, tagsByQuestion.getOrDefault(question.getId(), List.of())));
         }
-        return items;
+        return summaries;
     }
 
-    public List<QuestionSummaryVO> toSummaries(List<QuestionListItemSnapshot> snapshots, Long userId) {
+    public List<QuestionSummaryVO> toSummaries(List<QuestionSummarySnapshot> snapshots, Long userId) {
         List<QuestionSummaryVO> items = snapshots.stream()
                 .map(this::toSummary)
                 .toList();
@@ -105,8 +105,8 @@ public class QuestionSummaryAssembler {
                 .stream().map(Tag::getName).toList();
     }
 
-    private QuestionListItemSnapshot baseItem(Question question, List<String> tags) {
-        return new QuestionListItemSnapshot(
+    private QuestionSummarySnapshot baseSummary(Question question, List<String> tags) {
+        return new QuestionSummarySnapshot(
                 question.getId(),
                 question.getFrontendId(),
                 question.getSlug(),
@@ -117,7 +117,7 @@ public class QuestionSummaryAssembler {
                 tags);
     }
 
-    private QuestionSummaryVO toSummary(QuestionListItemSnapshot snapshot) {
+    private QuestionSummaryVO toSummary(QuestionSummarySnapshot snapshot) {
         QuestionSummaryVO item = new QuestionSummaryVO();
         item.setId(snapshot.id());
         item.setFrontendId(snapshot.frontendId());

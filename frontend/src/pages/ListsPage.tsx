@@ -1,7 +1,11 @@
 import { useCallback, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { errorMessage, isAborted } from '../api/client';
-import { createList, deleteList, listLists } from '../api/lists';
+import {
+  createCollection,
+  deleteCollection,
+  listCollections,
+} from '../api/lists';
 import type { QuestionCollection } from '../api/types';
 import AsyncStateBlock from '../components/AsyncStateBlock';
 import { useResource } from '../hooks/useResource';
@@ -18,15 +22,18 @@ export default function ListsPage() {
    * 失败时不再只是弹个 toast 然后渲染「还没有题单，新建一个开始规划吧」，
    * 而是进 error 态并给出重试入口。
    */
-  const loadLists = useCallback((signal: AbortSignal) => listLists(signal), []);
-  const { state, reload } = useResource(loadLists);
+  const loadCollections = useCallback(
+    (signal: AbortSignal) => listCollections(signal),
+    [],
+  );
+  const { state, reload } = useResource(loadCollections);
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
     if (!name.trim()) return;
     setCreating(true);
     try {
-      await createList({
+      await createCollection({
         name: name.trim(),
         targetDays: targetDays ? Number(targetDays) : undefined,
       });
@@ -41,10 +48,10 @@ export default function ListsPage() {
     }
   }
 
-  async function handleDelete(l: QuestionCollection) {
-    if (!window.confirm(`删除题单「${l.name}」？`)) return;
+  async function handleDelete(collection: QuestionCollection) {
+    if (!window.confirm(`删除题单「${collection.name}」？`)) return;
     try {
-      await deleteList(l.id);
+      await deleteCollection(collection.id);
       reload();
     } catch (err) {
       if (isAborted(err)) return;
@@ -82,36 +89,38 @@ export default function ListsPage() {
       >
         {(lists) => (
           <div className="list-grid">
-            {lists.map((l) => (
+            {lists.map((collection) => (
               // 删除按钮必须是 <Link> 的兄弟而不是子节点：<button> 嵌在 <a> 里是非法 HTML，
               // 点击/键盘行为都只能靠 preventDefault 兜（题库列表两轮前刚踩过同一个坑）。
               // 外层壳做相对定位，把按钮绝对定位回卡片右上角，整卡可点的行为保持不变。
-              <div key={l.id} className="list-card-wrap">
-                <Link to={`/lists/${l.id}`} className="list-card">
+              <div key={collection.id} className="list-card-wrap">
+                <Link to={`/lists/${collection.id}`} className="list-card">
                   <div className="list-card-head">
-                    <h3>{l.name}</h3>
+                    <h3>{collection.name}</h3>
                   </div>
-                  {l.description && (
-                    <p className="list-card-desc">{l.description}</p>
+                  {collection.description && (
+                    <p className="list-card-desc">{collection.description}</p>
                   )}
                   <div className="list-progress">
                     <div className="list-progress-bar">
                       <div
-                        style={{ width: `${Math.min(100, l.donePct ?? 0)}%` }}
+                        style={{
+                          width: `${Math.min(100, collection.donePct ?? 0)}%`,
+                        }}
                       />
                     </div>
                   </div>
                   <div className="list-meta">
                     <span>
-                      已完成 {l.solved}/{l.total}
+                      已完成 {collection.solved}/{collection.total}
                     </span>
-                    <span>剩余 {l.daysRemaining} 天</span>
+                    <span>剩余 {collection.daysRemaining} 天</span>
                   </div>
                 </Link>
                 <button
                   type="button"
                   className="list-delete"
-                  onClick={() => void handleDelete(l)}
+                  onClick={() => void handleDelete(collection)}
                 >
                   删除
                 </button>

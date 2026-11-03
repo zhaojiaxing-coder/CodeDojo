@@ -29,7 +29,7 @@ const oneList = {
 };
 
 /**
- * 历史缺陷：`listLists().catch(() => setLists([]))` 把加载失败吞成空数组，
+ * 历史缺陷：`listCollections().catch(() => setLists([]))` 把加载失败吞成空数组，
  * 菜单于是显示「暂无题单，去「题单」页新建」——接口挂了却说用户没有题单。
  */
 describe('AddToListButton：拉不到题单 ≠ 没有题单', () => {

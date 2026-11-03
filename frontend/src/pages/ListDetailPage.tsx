@@ -1,7 +1,11 @@
 import { useCallback, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { errorMessage, isAborted } from '../api/client';
-import { listItems, listLists, removeListItem } from '../api/lists';
+import {
+  listCollectionItems,
+  listCollections,
+  removeCollectionItem,
+} from '../api/lists';
 import type { ListItem } from '../api/types';
 import AsyncStateBlock from '../components/AsyncStateBlock';
 import DifficultyBadge from '../components/DifficultyBadge';
@@ -11,7 +15,7 @@ import { useToast } from '../hooks/useToast';
 
 export default function ListDetailPage() {
   const { id } = useParams();
-  const listId = Number(id);
+  const collectionId = Number(id);
   const { push } = useToast();
 
   /**
@@ -21,36 +25,41 @@ export default function ListDetailPage() {
    */
   const loadItems = useCallback(
     (signal: AbortSignal) =>
-      Number.isFinite(listId)
-        ? listItems(listId, signal)
+      Number.isFinite(collectionId)
+        ? listCollectionItems(collectionId, signal)
         : Promise.resolve<ListItem[]>([]),
-    [listId],
+    [collectionId],
   );
   const itemsResource = useResource(loadItems);
 
   /**
    * 错误语义：**静默降级**（`fallback: []`）——刻意选择。
    *
-   * 这里只用 `listLists()` 找当前题单的名称与进度，属于次要信息：
+   * 这里只用 `listCollections()` 找当前题单的名称与进度，属于次要信息：
    * 拿不到就退回标题「题单」，不值得因为它把整个题单页打成错误页。
    * 历史实现是 `.catch(() => setMeta(null))`，同一套语义，只是现在写明了。
    */
-  const loadMeta = useCallback((signal: AbortSignal) => listLists(signal), []);
+  const loadMeta = useCallback(
+    (signal: AbortSignal) => listCollections(signal),
+    [],
+  );
   const metaResource = useResource(loadMeta, { fallback: [] });
-  const meta = metaResource.data?.find((l) => l.id === listId) ?? null;
+  const meta =
+    metaResource.data?.find((collection) => collection.id === collectionId) ??
+    null;
 
   /** 移除后就地摘掉该行，不整页重拉（避免表格闪一次「加载中…」） */
   const [removedIds, setRemovedIds] = useState<number[]>([]);
   const items =
     itemsResource.state.status === 'ready'
       ? itemsResource.state.data.filter(
-          (x) => !removedIds.includes(x.questionId),
+          (item) => !removedIds.includes(item.questionId),
         )
       : [];
 
   async function handleRemove(item: ListItem) {
     try {
-      await removeListItem(listId, item.questionId);
+      await removeCollectionItem(collectionId, item.questionId);
       setRemovedIds((prev) => [...prev, item.questionId]);
     } catch (err) {
       if (isAborted(err)) return;

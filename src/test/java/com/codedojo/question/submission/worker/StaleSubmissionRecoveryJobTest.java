@@ -23,7 +23,7 @@ class StaleSubmissionRecoveryJobTest {
     @Autowired
     private SubmissionMapper submissionMapper;
     @Autowired
-    private StaleSubmissionRecoveryJob reaper;
+    private StaleSubmissionRecoveryJob recoveryJob;
 
     private Long insertRunning(String token, LocalDateTime leaseUntil) {
         Submission submission = new Submission();
@@ -44,10 +44,10 @@ class StaleSubmissionRecoveryJobTest {
 
     @Test
     @DisplayName("租约已过期的 running 被退回 queued，且 token 与租约真的被写成 NULL")
-    void reclaimsExpiredLeaseAndActuallyClearsTheColumns() {
+    void requeuesExpiredLeaseAndActuallyClearsTheColumns() {
         Long id = insertRunning("stale-worker", LocalDateTime.now().minusMinutes(1));
 
-        int reclaimed = reaper.reclaimExpiredLeases();
+        int reclaimed = recoveryJob.requeueExpiredLeases();
 
         assertThat(reclaimed).isGreaterThan(0);
         Submission after = reload(id);
@@ -64,7 +64,7 @@ class StaleSubmissionRecoveryJobTest {
     void leavesLiveLeaseAlone() {
         Long id = insertRunning("busy-worker", LocalDateTime.now().plusMinutes(5));
 
-        reaper.reclaimExpiredLeases();
+        recoveryJob.requeueExpiredLeases();
 
         Submission after = reload(id);
         assertThat(after.getStatus()).isEqualTo(SubmissionStatus.RUNNING.value);

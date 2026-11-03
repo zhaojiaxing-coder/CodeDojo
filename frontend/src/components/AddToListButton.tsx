@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { errorMessage, isAborted } from '../api/client';
-import { addListItem, listLists } from '../api/lists';
+import { addCollectionItem, listCollections } from '../api/lists';
 import type { QuestionCollection } from '../api/types';
 import { useResource } from '../hooks/useResource';
 import { useToast } from '../hooks/useToast';
@@ -29,8 +29,11 @@ export default function AddToListButton({
    * 菜单随后显示「暂无题单，去「题单」页新建」——网络/接口挂了却告诉用户
    * 「你没有题单」，是一句假话，而且用户没有任何重试入口。
    */
-  const loadLists = useCallback((signal: AbortSignal) => listLists(signal), []);
-  const { state } = useResource(loadLists, { enabled: open });
+  const loadCollections = useCallback(
+    (signal: AbortSignal) => listCollections(signal),
+    [],
+  );
+  const { state } = useResource(loadCollections, { enabled: open });
 
   useEffect(() => {
     function onDocClick(e: MouseEvent) {
@@ -64,7 +67,7 @@ export default function AddToListButton({
 
   async function handleAdd(list: QuestionCollection) {
     try {
-      await addListItem(list.id, questionId);
+      await addCollectionItem(list.id, questionId);
       setOpen(false);
       push(`已加入「${list.name}」`);
     } catch (err) {
@@ -113,16 +116,16 @@ export default function AddToListButton({
             ) : state.data.length === 0 ? (
               <div className="addlist-empty">暂无题单，去「题单」页新建</div>
             ) : (
-              state.data.map((l) => (
+              state.data.map((collection) => (
                 <button
-                  key={l.id}
+                  key={collection.id}
                   type="button"
                   className="addlist-item"
-                  onClick={() => void handleAdd(l)}
+                  onClick={() => void handleAdd(collection)}
                 >
-                  <span className="addlist-name">{l.name}</span>
+                  <span className="addlist-name">{collection.name}</span>
                   <span className="addlist-meta">
-                    {l.solved}/{l.total}
+                    {collection.solved}/{collection.total}
                   </span>
                 </button>
               ))

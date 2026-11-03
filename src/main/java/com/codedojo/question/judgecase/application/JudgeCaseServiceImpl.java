@@ -121,7 +121,7 @@ public class JudgeCaseServiceImpl implements JudgeCaseService {
         reAuditVO.setCasesToDisable(plan.casesToDisable());
         reAuditVO.setCasesToEnable(plan.casesToEnable());
         reAuditVO.setExpectedOutputRewrites(plan.expectedOutputRewrites());
-        reAuditVO.setChanges(plan.changes().stream().map(change -> new ReAuditVO.ChangeVO(
+        reAuditVO.setChanges(plan.changes().stream().map(change -> new ReAuditVO.JudgeCaseChangeVO(
                 change.caseId(), change.fromEnabled(), change.toEnabled(), change.fromConfidence(),
                 change.toConfidence(), change.toExpectedOutput(), change.reason())).toList());
         reAuditVO.setBlockedReasons(plan.blockedReasons());

@@ -4,12 +4,12 @@ import java.util.List;
 
 /** 一页题目内容，不含用户状态与收藏。 */
 public record QuestionPageSnapshot(
-        List<QuestionListItemSnapshot> items,
+        List<QuestionSummarySnapshot> summaries,
         long total,
         long page,
         long size) {
 
     public QuestionPageSnapshot {
-        items = List.copyOf(items);
+        summaries = List.copyOf(summaries);
     }
 }

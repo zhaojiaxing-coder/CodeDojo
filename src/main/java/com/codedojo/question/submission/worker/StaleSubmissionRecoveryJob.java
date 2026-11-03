@@ -41,10 +41,13 @@ public class StaleSubmissionRecoveryJob {
      */
     private final long staleGraceMs;
 
-    public StaleSubmissionRecoveryJob(SubmissionMapper submissionMapper,
-                                 JudgeTaskDispatcher dispatcher,
-                                 SubmissionLifecycle submissionLifecycle,
-                                 @Value("${judge.reaper-stale-grace-ms:120000}") long staleGraceMs) {
+    /** 新配置键优先；旧 reaper 键继续生效，避免已有部署在升级时悄悄回退到默认值。 */
+    public StaleSubmissionRecoveryJob(
+            SubmissionMapper submissionMapper,
+            JudgeTaskDispatcher dispatcher,
+            SubmissionLifecycle submissionLifecycle,
+            @Value("${judge.stale-recovery-grace-ms:${judge.reaper-stale-grace-ms:120000}}")
+            long staleGraceMs) {
         this.submissionMapper = submissionMapper;
         this.dispatcher = dispatcher;
         this.submissionLifecycle = submissionLifecycle;
@@ -60,25 +63,26 @@ public class StaleSubmissionRecoveryJob {
      *
      * @return 被回收的行数
      */
-    public int reclaimExpiredLeases() {
+    public int requeueExpiredLeases() {
         return submissionLifecycle.requeueExpired(LocalDateTime.now());
     }
 
     /** 启动后立刻扫一次：等价于原来那两处启动兜底，但只有一份实现。 */
     @EventListener(ApplicationReadyEvent.class)
-    public void onStartup() {
-        sweep(0);
+    public void recoverOnStartup() {
+        recoverStaleSubmissions(0);
     }
 
-    @Scheduled(fixedDelayString = "${judge.reaper-fixed-delay-ms:60000}",
-            initialDelayString = "${judge.reaper-initial-delay-ms:60000}")
-    public void periodicSweep() {
-        sweep(staleGraceMs);
+    @Scheduled(
+            fixedDelayString = "${judge.stale-recovery-fixed-delay-ms:${judge.reaper-fixed-delay-ms:60000}}",
+            initialDelayString = "${judge.stale-recovery-initial-delay-ms:${judge.reaper-initial-delay-ms:60000}}")
+    public void recoverOnSchedule() {
+        recoverStaleSubmissions(staleGraceMs);
     }
 
     /** @param graceMs queued 状态宽限多久才算「该投而没投出去」；0 表示全量重投（启动用） */
-    void sweep(long graceMs) {
-        int reclaimed = reclaimExpiredLeases();
+    void recoverStaleSubmissions(long graceMs) {
+        int reclaimed = requeueExpiredLeases();
         if (reclaimed > 0) {
             log.warn("回收失效租约的判题任务: {} 条", reclaimed);
         }

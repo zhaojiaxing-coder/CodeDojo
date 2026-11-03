@@ -36,14 +36,14 @@ public class ReAuditVO {
     private int casesToEnable;
     private int expectedOutputRewrites;
     /** 真正会落库的变更明细；没有变化的用例不出现在这里。 */
-    private List<ChangeVO> changes;
+    private List<JudgeCaseChangeVO> changes;
     /** 无法完成的环节及原因。 */
     private List<String> blockedReasons;
 
     @Data
     @NoArgsConstructor
     @AllArgsConstructor
-    public static class ChangeVO {
+    public static class JudgeCaseChangeVO {
         private Long caseId;
         private Integer fromEnabled;
         private int toEnabled;

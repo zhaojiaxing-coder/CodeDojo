@@ -2,8 +2,8 @@ package com.codedojo.question.browse.model;
 
 import java.util.List;
 
-/** 缓存中的题目列表项，不包含任何用户状态。 */
-public record QuestionListItemSnapshot(
+/** 缓存中的题目摘要，不包含任何用户状态。 */
+public record QuestionSummarySnapshot(
         Long id,
         String frontendId,
         String slug,
@@ -13,7 +13,7 @@ public record QuestionListItemSnapshot(
         String convertStatus,
         List<String> tags) {
 
-    public QuestionListItemSnapshot {
+    public QuestionSummarySnapshot {
         tags = List.copyOf(tags);
     }
 }

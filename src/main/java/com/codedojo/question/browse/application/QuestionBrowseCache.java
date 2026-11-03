@@ -68,7 +68,7 @@ public class QuestionBrowseCache {
         Page<Question> result = questionMapper.selectPage(
                 new Page<>(pageNumber, pageSize), queryWrapper);
         return new QuestionPageSnapshot(
-                questionSummaryAssembler.baseItems(result.getRecords()),
+                questionSummaryAssembler.baseSummaries(result.getRecords()),
                 result.getTotal(),
                 result.getCurrent(),
                 result.getSize());

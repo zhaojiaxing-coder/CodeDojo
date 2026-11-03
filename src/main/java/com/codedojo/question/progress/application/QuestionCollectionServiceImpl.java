@@ -32,17 +32,20 @@ import java.util.stream.Collectors;
 @Service
 public class QuestionCollectionServiceImpl implements QuestionCollectionService {
 
-    private final QuestionCollectionMapper problemListMapper;
-    private final QuestionCollectionItemMapper problemListItemMapper;
+    private final QuestionCollectionMapper questionCollectionMapper;
+    private final QuestionCollectionItemMapper questionCollectionItemMapper;
     private final QuestionMapper questionMapper;
     private final UserQuestionProgressMapper userQuestionProgressMapper;
     private final Clock clock;
 
-    public QuestionCollectionServiceImpl(QuestionCollectionMapper problemListMapper, QuestionCollectionItemMapper problemListItemMapper,
-                                  QuestionMapper questionMapper, UserQuestionProgressMapper userQuestionProgressMapper,
-                                  Clock clock) {
-        this.problemListMapper = problemListMapper;
-        this.problemListItemMapper = problemListItemMapper;
+    public QuestionCollectionServiceImpl(
+            QuestionCollectionMapper questionCollectionMapper,
+            QuestionCollectionItemMapper questionCollectionItemMapper,
+            QuestionMapper questionMapper,
+            UserQuestionProgressMapper userQuestionProgressMapper,
+            Clock clock) {
+        this.questionCollectionMapper = questionCollectionMapper;
+        this.questionCollectionItemMapper = questionCollectionItemMapper;
         this.questionMapper = questionMapper;
         this.userQuestionProgressMapper = userQuestionProgressMapper;
         this.clock = clock;
@@ -51,29 +54,29 @@ public class QuestionCollectionServiceImpl implements QuestionCollectionService 
     @Override
     public QuestionCollectionVO create(Long userId, QuestionCollectionRequest request) {
         SecurityUtil.requireLogin(userId);
-        QuestionCollection problemList = new QuestionCollection();
-        problemList.setUserId(userId);
-        problemList.setName(request.getName());
-        problemList.setDescription(request.getDescription());
-        problemList.setTargetDays(request.getTargetDays());
-        problemListMapper.insert(problemList);
-        return toVO(problemList, 0, 0);
+        QuestionCollection collection = new QuestionCollection();
+        collection.setUserId(userId);
+        collection.setName(request.getName());
+        collection.setDescription(request.getDescription());
+        collection.setTargetDays(request.getTargetDays());
+        questionCollectionMapper.insert(collection);
+        return toVO(collection, 0, 0);
     }
 
     @Override
-    public List<QuestionCollectionVO> myLists(Long userId) {
+    public List<QuestionCollectionVO> listMine(Long userId) {
         SecurityUtil.requireLogin(userId);
-        List<QuestionCollection> lists = problemListMapper.selectList(
+        List<QuestionCollection> collections = questionCollectionMapper.selectList(
                 new QueryWrapper<QuestionCollection>().eq("user_id", userId).orderByDesc("id"));
-        if (lists.isEmpty()) {
+        if (collections.isEmpty()) {
             return List.of();
         }
-        List<Long> listIds = lists.stream().map(QuestionCollection::getId).toList();
-        Map<Long, List<QuestionCollectionItem>> itemsByList = problemListItemMapper.selectList(
-                        new QueryWrapper<QuestionCollectionItem>().in("list_id", listIds))
+        List<Long> collectionIds = collections.stream().map(QuestionCollection::getId).toList();
+        Map<Long, List<QuestionCollectionItem>> itemsByCollection = questionCollectionItemMapper.selectList(
+                        new QueryWrapper<QuestionCollectionItem>().in("list_id", collectionIds))
                 .stream()
-                .collect(Collectors.groupingBy(QuestionCollectionItem::getListId));
-        List<Long> questionIds = itemsByList.values().stream()
+                .collect(Collectors.groupingBy(QuestionCollectionItem::getCollectionId));
+        List<Long> questionIds = itemsByCollection.values().stream()
                 .flatMap(List::stream)
                 .map(QuestionCollectionItem::getQuestionId)
                 .distinct()
@@ -87,22 +90,22 @@ public class QuestionCollectionServiceImpl implements QuestionCollectionService 
                         .stream()
                         .map(UserQuestionProgress::getQuestionId)
                         .collect(Collectors.toSet());
-        List<QuestionCollectionVO> problemListVOs = new ArrayList<>();
-        for (QuestionCollection problemList : lists) {
-            List<QuestionCollectionItem> items = itemsByList.getOrDefault(problemList.getId(), List.of());
+        List<QuestionCollectionVO> collectionVOs = new ArrayList<>();
+        for (QuestionCollection collection : collections) {
+            List<QuestionCollectionItem> items = itemsByCollection.getOrDefault(collection.getId(), List.of());
             long solved = items.stream()
                     .filter(item -> solvedQuestionIds.contains(item.getQuestionId()))
                     .count();
-            problemListVOs.add(toVO(problemList, items.size(), solved));
+            collectionVOs.add(toVO(collection, items.size(), solved));
         }
-        return problemListVOs;
+        return collectionVOs;
     }
 
     @Override
-    public List<QuestionCollectionItemVO> items(Long listId, Long userId) {
-        requireOwnedList(listId, userId);
-        List<QuestionCollectionItem> items = problemListItemMapper.selectList(
-                new QueryWrapper<QuestionCollectionItem>().eq("list_id", listId).orderByAsc("id"));
+    public List<QuestionCollectionItemVO> listItems(Long collectionId, Long userId) {
+        requireOwnedCollection(collectionId, userId);
+        List<QuestionCollectionItem> items = questionCollectionItemMapper.selectList(
+                new QueryWrapper<QuestionCollectionItem>().eq("list_id", collectionId).orderByAsc("id"));
         if (items.isEmpty()) {
             return List.of();
         }
@@ -130,19 +133,19 @@ public class QuestionCollectionServiceImpl implements QuestionCollectionService 
     }
 
     @Override
-    public void addItem(Long listId, Long userId, Long questionId) {
-        requireOwnedList(listId, userId);
+    public void addItem(Long collectionId, Long userId, Long questionId) {
+        requireOwnedCollection(collectionId, userId);
         if (questionMapper.selectById(questionId) == null) {
             throw new BizException(ErrorCode.QUESTION_NOT_FOUND);
         }
-        long exists = problemListItemMapper.selectCount(new QueryWrapper<QuestionCollectionItem>()
-                .eq("list_id", listId).eq("question_id", questionId));
+        long exists = questionCollectionItemMapper.selectCount(new QueryWrapper<QuestionCollectionItem>()
+                .eq("list_id", collectionId).eq("question_id", questionId));
         if (exists == 0) {
-            QuestionCollectionItem listItem = new QuestionCollectionItem();
-            listItem.setListId(listId);
-            listItem.setQuestionId(questionId);
+            QuestionCollectionItem collectionItem = new QuestionCollectionItem();
+            collectionItem.setCollectionId(collectionId);
+            collectionItem.setQuestionId(questionId);
             try {
-                problemListItemMapper.insert(listItem);
+                questionCollectionItemMapper.insert(collectionItem);
             } catch (DuplicateKeyException ignored) {
                 // 同一道题重复加入是幂等操作；唯一键负责并发下的最终判定。
             }
@@ -150,52 +153,53 @@ public class QuestionCollectionServiceImpl implements QuestionCollectionService 
     }
 
     @Override
-    public void removeItem(Long listId, Long userId, Long questionId) {
-        requireOwnedList(listId, userId);
-        problemListItemMapper.delete(new QueryWrapper<QuestionCollectionItem>()
-                .eq("list_id", listId).eq("question_id", questionId));
+    public void removeItem(Long collectionId, Long userId, Long questionId) {
+        requireOwnedCollection(collectionId, userId);
+        questionCollectionItemMapper.delete(new QueryWrapper<QuestionCollectionItem>()
+                .eq("list_id", collectionId).eq("question_id", questionId));
     }
 
     @Override
     @Transactional
-    public void deleteList(Long listId, Long userId) {
-        requireOwnedList(listId, userId);
-        problemListItemMapper.delete(new QueryWrapper<QuestionCollectionItem>().eq("list_id", listId));
-        problemListMapper.deleteById(listId);
+    public void deleteCollection(Long collectionId, Long userId) {
+        requireOwnedCollection(collectionId, userId);
+        questionCollectionItemMapper.delete(
+                new QueryWrapper<QuestionCollectionItem>().eq("list_id", collectionId));
+        questionCollectionMapper.deleteById(collectionId);
     }
 
-    private QuestionCollection requireOwnedList(Long listId, Long userId) {
-        QuestionCollection problemList = problemListMapper.selectById(listId);
-        if (problemList == null) {
-            throw new BizException(ErrorCode.LIST_NOT_FOUND);
+    private QuestionCollection requireOwnedCollection(Long collectionId, Long userId) {
+        QuestionCollection collection = questionCollectionMapper.selectById(collectionId);
+        if (collection == null) {
+            throw new BizException(ErrorCode.QUESTION_COLLECTION_NOT_FOUND);
         }
         // 走到 SecurityUtil 而不是就地比较：就地比较的历史写法把 user_id IS NULL 当成了
         // 「无主所以谁都能改」（现在列是 NOT NULL 撞不到，但这个模式不能留在代码里）。
-        SecurityUtil.requireOwner(userId, problemList.getUserId(), ErrorCode.LIST_NOT_FOUND);
-        return problemList;
+        SecurityUtil.requireOwner(userId, collection.getUserId(), ErrorCode.QUESTION_COLLECTION_NOT_FOUND);
+        return collection;
     }
 
-    private QuestionCollectionVO toVO(QuestionCollection problemList, long total, long solved) {
-        QuestionCollectionVO problemListVO = new QuestionCollectionVO();
-        problemListVO.setId(problemList.getId());
-        problemListVO.setName(problemList.getName());
-        problemListVO.setDescription(problemList.getDescription());
-        problemListVO.setTargetDays(problemList.getTargetDays());
-        problemListVO.setCreatedAt(problemList.getCreatedAt());
+    private QuestionCollectionVO toVO(QuestionCollection collection, long total, long solved) {
+        QuestionCollectionVO collectionVO = new QuestionCollectionVO();
+        collectionVO.setId(collection.getId());
+        collectionVO.setName(collection.getName());
+        collectionVO.setDescription(collection.getDescription());
+        collectionVO.setTargetDays(collection.getTargetDays());
+        collectionVO.setCreatedAt(collection.getCreatedAt());
 
-        problemListVO.setTotal((int) total);
-        problemListVO.setSolved(solved);
-        problemListVO.setDonePct(total == 0 ? 0 : (int) (solved * 100 / total));
+        collectionVO.setTotal((int) total);
+        collectionVO.setSolved(solved);
+        collectionVO.setDonePct(total == 0 ? 0 : (int) (solved * 100 / total));
 
-        if (problemList.getCreatedAt() != null) {
+        if (collection.getCreatedAt() != null) {
             long elapsed = ChronoUnit.DAYS.between(
-                    problemList.getCreatedAt().toLocalDate(), LocalDate.now(clock));
-            problemListVO.setDaysElapsed(elapsed);
-            if (problemList.getTargetDays() != null) {
-                problemListVO.setDaysRemaining(problemList.getTargetDays() - elapsed);
+                    collection.getCreatedAt().toLocalDate(), LocalDate.now(clock));
+            collectionVO.setDaysElapsed(elapsed);
+            if (collection.getTargetDays() != null) {
+                collectionVO.setDaysRemaining(collection.getTargetDays() - elapsed);
             }
         }
-        return problemListVO;
+        return collectionVO;
     }
 
     private Map<Long, String> statusByQuestion(List<Long> questionIds, Long userId) {

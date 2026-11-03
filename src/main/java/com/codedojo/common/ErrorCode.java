@@ -14,7 +14,7 @@ public enum ErrorCode {
     TAG_NOT_FOUND(40404, HttpStatus.NOT_FOUND, "标签不存在"),
     JUDGE_CASE_NOT_FOUND(40405, HttpStatus.NOT_FOUND, "用例不存在"),
     REFERENCE_NOT_FOUND(40406, HttpStatus.NOT_FOUND, "参考解不存在"),
-    LIST_NOT_FOUND(40407, HttpStatus.NOT_FOUND, "题单不存在"),
+    QUESTION_COLLECTION_NOT_FOUND(40407, HttpStatus.NOT_FOUND, "题单不存在"),
     INVALID_PARAM(40000, HttpStatus.BAD_REQUEST, "参数不合法"),
     /** 题目不可判题：转换未通过校验，或暂无任何可信用例。 */
     QUESTION_NOT_READY(40002, HttpStatus.BAD_REQUEST, "题目暂不可判题"),
