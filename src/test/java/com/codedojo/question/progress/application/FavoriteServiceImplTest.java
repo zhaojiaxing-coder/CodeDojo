@@ -4,7 +4,7 @@ import com.codedojo.question.model.entity.Favorite;
 import com.codedojo.question.model.entity.Question;
 import com.codedojo.question.mapper.FavoriteMapper;
 import com.codedojo.question.mapper.QuestionMapper;
-import com.codedojo.question.browse.application.QuestionListAssembler;
+import com.codedojo.question.browse.application.QuestionSummaryAssembler;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DuplicateKeyException;
 
@@ -20,7 +20,7 @@ class FavoriteServiceImplTest {
         FavoriteMapper favoriteMapper = mock(FavoriteMapper.class);
         QuestionMapper questionMapper = mock(QuestionMapper.class);
         FavoriteServiceImpl service = new FavoriteServiceImpl(
-                favoriteMapper, questionMapper, mock(QuestionListAssembler.class));
+                favoriteMapper, questionMapper, mock(QuestionSummaryAssembler.class));
         Question question = new Question();
         question.setId(9L);
         when(questionMapper.selectById(9L)).thenReturn(question);

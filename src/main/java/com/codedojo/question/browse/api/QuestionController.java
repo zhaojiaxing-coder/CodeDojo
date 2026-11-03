@@ -4,7 +4,7 @@ import com.codedojo.common.Result;
 import com.codedojo.common.RateLimit;
 import com.codedojo.common.model.PageResult;
 import com.codedojo.question.browse.model.dto.QuestionDetailVO;
-import com.codedojo.question.browse.model.dto.QuestionListItemVO;
+import com.codedojo.question.browse.model.dto.QuestionSummaryVO;
 import com.codedojo.question.browse.model.dto.QuestionNeighborsVO;
 import com.codedojo.question.browse.model.dto.QuestionQueryRequest;
 import com.codedojo.security.AuthenticatedPrincipal;
@@ -29,7 +29,7 @@ public class QuestionController {
 
     @GetMapping
     @RateLimit(limit = 120, windowSeconds = 60)
-    public Result<PageResult<QuestionListItemVO>> list(@Valid QuestionQueryRequest query,
+    public Result<PageResult<QuestionSummaryVO>> list(@Valid QuestionQueryRequest query,
                                                      @AuthenticationPrincipal AuthenticatedPrincipal user) {
         return Result.ok(questionBrowseService.page(query, user.getId()));
     }

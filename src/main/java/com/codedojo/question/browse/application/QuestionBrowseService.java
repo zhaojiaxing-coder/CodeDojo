@@ -8,7 +8,7 @@ import com.codedojo.common.model.PageResult;
 import com.codedojo.question.browse.model.QuestionDetailSnapshot;
 import com.codedojo.question.browse.model.QuestionPageSnapshot;
 import com.codedojo.question.browse.model.dto.QuestionDetailVO;
-import com.codedojo.question.browse.model.dto.QuestionListItemVO;
+import com.codedojo.question.browse.model.dto.QuestionSummaryVO;
 import com.codedojo.question.browse.model.dto.QuestionNeighborsVO;
 import com.codedojo.question.browse.model.dto.QuestionQueryRequest;
 import com.codedojo.question.browse.model.dto.TagVO;
@@ -29,29 +29,29 @@ public class QuestionBrowseService {
 
     private final QuestionLookupService questionLookupService;
     private final QuestionBrowseCache questionBrowseCache;
-    private final QuestionListAssembler questionListAssembler;
+    private final QuestionSummaryAssembler questionSummaryAssembler;
     private final QuestionMapper questionMapper;
     private final TagMapper tagMapper;
 
     public QuestionBrowseService(QuestionLookupService questionLookupService,
                                  QuestionBrowseCache questionBrowseCache,
-                                 QuestionListAssembler questionListAssembler,
+                                 QuestionSummaryAssembler questionSummaryAssembler,
                                  QuestionMapper questionMapper, TagMapper tagMapper) {
         this.questionLookupService = questionLookupService;
         this.questionBrowseCache = questionBrowseCache;
-        this.questionListAssembler = questionListAssembler;
+        this.questionSummaryAssembler = questionSummaryAssembler;
         this.questionMapper = questionMapper;
         this.tagMapper = tagMapper;
     }
 
-    public PageResult<QuestionListItemVO> page(QuestionQueryRequest query, Long userId) {
+    public PageResult<QuestionSummaryVO> page(QuestionQueryRequest query, Long userId) {
         if (hasDynamicFilter(query)) {
             return pageFiltered(query, userId);
         }
         QuestionQueryRequest normalized = questionBrowseCache.normalized(query);
         QuestionPageSnapshot cached = questionBrowseCache.page(normalized);
         return new PageResult<>(
-                questionListAssembler.toListItems(cached.items(), userId),
+                questionSummaryAssembler.toSummaries(cached.items(), userId),
                 cached.total(),
                 cached.page(),
                 cached.size());
@@ -64,8 +64,8 @@ public class QuestionBrowseService {
             throw new BizException(ErrorCode.QUESTION_NOT_FOUND);
         }
         QuestionDetailVO detail = toDetail(cached);
-        detail.setStatus(questionListAssembler.statusOf(question.getId(), userId));
-        detail.setFavorite(questionListAssembler.isFavorite(question.getId(), userId));
+        detail.setStatus(questionSummaryAssembler.statusOf(question.getId(), userId));
+        detail.setFavorite(questionSummaryAssembler.isFavorite(question.getId(), userId));
         return detail;
     }
 
@@ -74,8 +74,8 @@ public class QuestionBrowseService {
         Question previous = questionBrowseCache.adjacent(current, false);
         Question next = questionBrowseCache.adjacent(current, true);
         return new QuestionNeighborsVO(
-                previous == null ? null : questionListAssembler.enrich(List.of(previous), userId).get(0),
-                next == null ? null : questionListAssembler.enrich(List.of(next), userId).get(0));
+                previous == null ? null : questionSummaryAssembler.enrich(List.of(previous), userId).get(0),
+                next == null ? null : questionSummaryAssembler.enrich(List.of(next), userId).get(0));
     }
 
     public TagVO[] listTags() {
@@ -103,7 +103,7 @@ public class QuestionBrowseService {
         return question == null ? null : detail(question.getSlug(), userId);
     }
 
-    private PageResult<QuestionListItemVO> pageFiltered(QuestionQueryRequest query, Long userId) {
+    private PageResult<QuestionSummaryVO> pageFiltered(QuestionQueryRequest query, Long userId) {
         int pageNumber = questionBrowseCache.pageNumber(query);
         int pageSize = questionBrowseCache.pageSize(query);
         QueryWrapper<Question> queryWrapper = baseQuery(query);
@@ -116,7 +116,7 @@ public class QuestionBrowseService {
         QuestionBrowseCache.applySort(queryWrapper, query.getSort(), query.getOrder());
         Page<Question> result = questionMapper.selectPage(new Page<>(pageNumber, pageSize), queryWrapper);
         return new PageResult<>(
-                questionListAssembler.enrich(result.getRecords(), userId),
+                questionSummaryAssembler.enrich(result.getRecords(), userId),
                 result.getTotal(),
                 result.getCurrent(),
                 result.getSize());

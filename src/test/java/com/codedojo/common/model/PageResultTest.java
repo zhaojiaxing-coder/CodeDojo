@@ -1,6 +1,6 @@
 package com.codedojo.common.model;
 
-import com.codedojo.question.browse.model.dto.QuestionListItemVO;
+import com.codedojo.question.browse.model.dto.QuestionSummaryVO;
 import com.codedojo.question.browse.model.dto.TagVO;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.redis.serializer.GenericJackson2JsonRedisSerializer;
@@ -19,7 +19,7 @@ class PageResultTest {
 
     @Test
     void pageResultCanRoundTripThroughRedisSerializer() {
-        PageResult<QuestionListItemVO> page = new PageResult<>(List.of(), 0, 1, 20);
+        PageResult<QuestionSummaryVO> page = new PageResult<>(List.of(), 0, 1, 20);
 
         byte[] bytes = serializer.serialize(page);
         Object value = serializer.deserialize(bytes);

@@ -1,7 +1,7 @@
 package com.codedojo.question.browse.application;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
-import com.codedojo.question.browse.model.dto.QuestionListItemVO;
+import com.codedojo.question.browse.model.dto.QuestionSummaryVO;
 import com.codedojo.question.browse.model.QuestionListItemSnapshot;
 import com.codedojo.question.model.entity.Question;
 import com.codedojo.question.model.entity.UserQuestionProgress;
@@ -26,14 +26,14 @@ import java.util.stream.Collectors;
 
 /** 题库列表的统一投影：基础字段一次缓存，用户状态在读取时批量叠加。 */
 @Component
-public class QuestionListAssembler {
+public class QuestionSummaryAssembler {
 
     private final QuestionTagMapper questionTagMapper;
     private final TagMapper tagMapper;
     private final UserQuestionProgressMapper userQuestionProgressMapper;
     private final FavoriteMapper favoriteMapper;
 
-    public QuestionListAssembler(QuestionTagMapper questionTagMapper, TagMapper tagMapper,
+    public QuestionSummaryAssembler(QuestionTagMapper questionTagMapper, TagMapper tagMapper,
                                  UserQuestionProgressMapper userQuestionProgressMapper, FavoriteMapper favoriteMapper) {
         this.questionTagMapper = questionTagMapper;
         this.tagMapper = tagMapper;
@@ -41,8 +41,8 @@ public class QuestionListAssembler {
         this.favoriteMapper = favoriteMapper;
     }
 
-    public List<QuestionListItemVO> enrich(List<Question> questions, Long userId) {
-        return toListItems(baseItems(questions), userId);
+    public List<QuestionSummaryVO> enrich(List<Question> questions, Long userId) {
+        return toSummaries(baseItems(questions), userId);
     }
 
     public List<QuestionListItemSnapshot> baseItems(List<Question> questions) {
@@ -58,17 +58,17 @@ public class QuestionListAssembler {
         return items;
     }
 
-    public List<QuestionListItemVO> toListItems(List<QuestionListItemSnapshot> snapshots, Long userId) {
-        List<QuestionListItemVO> items = snapshots.stream()
-                .map(this::toListItem)
+    public List<QuestionSummaryVO> toSummaries(List<QuestionListItemSnapshot> snapshots, Long userId) {
+        List<QuestionSummaryVO> items = snapshots.stream()
+                .map(this::toSummary)
                 .toList();
         if (items.isEmpty()) {
             return items;
         }
-        List<Long> ids = items.stream().map(QuestionListItemVO::getId).toList();
+        List<Long> ids = items.stream().map(QuestionSummaryVO::getId).toList();
         Map<Long, String> statusByQuestion = statusByQuestion(ids, userId);
         Set<Long> favorites = favoriteIds(ids, userId);
-        for (QuestionListItemVO item : items) {
+        for (QuestionSummaryVO item : items) {
             item.setStatus(statusByQuestion.getOrDefault(item.getId(), QuestionStatus.TODO.value));
             item.setFavorite(favorites.contains(item.getId()));
         }
@@ -117,8 +117,8 @@ public class QuestionListAssembler {
                 tags);
     }
 
-    private QuestionListItemVO toListItem(QuestionListItemSnapshot snapshot) {
-        QuestionListItemVO item = new QuestionListItemVO();
+    private QuestionSummaryVO toSummary(QuestionListItemSnapshot snapshot) {
+        QuestionSummaryVO item = new QuestionSummaryVO();
         item.setId(snapshot.id());
         item.setFrontendId(snapshot.frontendId());
         item.setSlug(snapshot.slug());

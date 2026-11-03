@@ -17,6 +17,6 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 public class QuestionNeighborsVO {
-    private QuestionListItemVO prev;
-    private QuestionListItemVO next;
+    private QuestionSummaryVO prev;
+    private QuestionSummaryVO next;
 }

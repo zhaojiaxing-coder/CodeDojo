@@ -41,17 +41,17 @@ public class QuestionBrowseCache {
     private final QuestionTagMapper questionTagMapper;
     private final JudgeCaseMapper judgeCaseMapper;
     private final HtmlSanitizer htmlSanitizer;
-    private final QuestionListAssembler questionListAssembler;
+    private final QuestionSummaryAssembler questionSummaryAssembler;
 
     public QuestionBrowseCache(QuestionMapper questionMapper, TagMapper tagMapper,
                                QuestionTagMapper questionTagMapper, JudgeCaseMapper judgeCaseMapper,
-                               HtmlSanitizer htmlSanitizer, QuestionListAssembler questionListAssembler) {
+                               HtmlSanitizer htmlSanitizer, QuestionSummaryAssembler questionSummaryAssembler) {
         this.questionMapper = questionMapper;
         this.tagMapper = tagMapper;
         this.questionTagMapper = questionTagMapper;
         this.judgeCaseMapper = judgeCaseMapper;
         this.htmlSanitizer = htmlSanitizer;
-        this.questionListAssembler = questionListAssembler;
+        this.questionSummaryAssembler = questionSummaryAssembler;
     }
 
     /**
@@ -68,7 +68,7 @@ public class QuestionBrowseCache {
         Page<Question> result = questionMapper.selectPage(
                 new Page<>(pageNumber, pageSize), queryWrapper);
         return new QuestionPageSnapshot(
-                questionListAssembler.baseItems(result.getRecords()),
+                questionSummaryAssembler.baseItems(result.getRecords()),
                 result.getTotal(),
                 result.getCurrent(),
                 result.getSize());
@@ -98,7 +98,7 @@ public class QuestionBrowseCache {
                 htmlSanitizer.clean(question.getOutputFormat()),
                 question.getMainTemplate(),
                 question.getConvertStatus(),
-                questionListAssembler.tagsOf(question.getId()),
+                questionSummaryAssembler.tagsOf(question.getId()),
                 examples);
     }
 

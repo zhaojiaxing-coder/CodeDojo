@@ -14,7 +14,7 @@
  * | 前端类型          | 后端                                                         |
  * | ----------------- | ------------------------------------------------------------ |
  * | `Page<T>`         | `com.codedojo.common.model.PageResult<T>`                     |
- * | `QuestionSummary` | `question.browse.model.dto.QuestionListItemVO`                |
+ * | `QuestionSummary` | `question.browse.model.dto.QuestionSummaryVO`                |
  * | `QuestionDetail`  | `question.browse.model.dto.QuestionDetailVO`                  |
  * | `RunResult`       | `question.submission.model.dto.RunResultVO`                   |
  * | `RunCase`         | `question.submission.model.dto.RunCaseVO`                     |
