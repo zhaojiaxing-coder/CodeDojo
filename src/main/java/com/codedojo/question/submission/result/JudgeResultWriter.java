@@ -103,7 +103,7 @@ public class JudgeResultWriter {
     }
 
     private void completeSubmission(Submission submission, String workerToken) {
-        if (!submissionLifecycle.completeOwned(submission.getId(), workerToken, submission)) {
+        if (!submissionLifecycle.completeIfOwned(submission.getId(), workerToken, submission)) {
             throw new IllegalStateException("判题租约已丢失：submission=" + submission.getId());
         }
     }

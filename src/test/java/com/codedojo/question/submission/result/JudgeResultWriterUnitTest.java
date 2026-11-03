@@ -47,7 +47,7 @@ class JudgeResultWriterUnitTest {
 
     @BeforeEach
     void allowLifecycleCompletion() {
-        when(submissionLifecycle.completeOwned(any(), anyString(), any(Submission.class))).thenReturn(true);
+        when(submissionLifecycle.completeIfOwned(any(), anyString(), any(Submission.class))).thenReturn(true);
     }
 
     @Test
@@ -110,7 +110,7 @@ class JudgeResultWriterUnitTest {
 
         verify(submissionResultMapper).insert(any(SubmissionResult.class));
         assertThat(submission.getVerdict()).isEqualTo("AC");
-        verify(submissionLifecycle).completeOwned(1L, "worker-1", submission);
+        verify(submissionLifecycle).completeIfOwned(1L, "worker-1", submission);
         // 输的一方退化成不看行的 UPDATE：本事务快照在更早的读取时就定了，
         // 看不到并发赢家刚提交的那行，所以不能再 selectOne 一次
         verify(userQuestionProgressMapper).update(isNull(), any());

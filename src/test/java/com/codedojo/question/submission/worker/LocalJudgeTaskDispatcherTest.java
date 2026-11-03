@@ -23,7 +23,7 @@ import static org.mockito.Mockito.verify;
  * 本地判题重试耗尽之后的收尾。
  *
  * <p>此前第三次失败只 {@code log.error} 然后 return，行仍停在 queued。在有了周期回收器
- * （StuckSubmissionReaper）之后这变得更糟：每 60 秒被重投一次、每轮再失败三次，
+ * （StaleSubmissionRecoveryJob）之后这变得更糟：每 60 秒被重投一次、每轮再失败三次，
  * 永远不收敛，而用户端只看到「排队中」。
  */
 class LocalJudgeTaskDispatcherTest {
@@ -40,7 +40,7 @@ class LocalJudgeTaskDispatcherTest {
 
         // 三次尝试之间有退避 sleep，给足时间
         verify(lifecycle, timeout(20_000))
-                .finishUnownedQueued(7L, FailureReason.SYSTEM_ERROR);
+                .failIfUnclaimed(7L, FailureReason.SYSTEM_ERROR);
     }
 
     @Test
@@ -67,7 +67,7 @@ class LocalJudgeTaskDispatcherTest {
             long rejectedSubmissionId = capacity + 1L;
             dispatcher.dispatch(rejectedSubmissionId);
 
-            verify(lifecycle, never()).finishUnownedQueued(eq(rejectedSubmissionId), any());
+            verify(lifecycle, never()).failIfUnclaimed(eq(rejectedSubmissionId), any());
         } finally {
             releaseWorkers.countDown();
             dispatcher.shutdown();

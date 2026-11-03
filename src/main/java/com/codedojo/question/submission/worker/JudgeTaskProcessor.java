@@ -96,7 +96,7 @@ public class JudgeTaskProcessor {
 
     /** 平台侧没跑成：只写 failure_reason，verdict 保持为空（两者互斥）。 */
     private void finishWithoutCases(Submission submission, FailureReason reason, String workerToken) {
-        if (!submissionLifecycle.completeOwnedFailure(submission.getId(), workerToken, reason)) {
+        if (!submissionLifecycle.failIfOwned(submission.getId(), workerToken, reason)) {
             throw new IllegalStateException("判题租约已丢失：submission=" + submission.getId());
         }
     }

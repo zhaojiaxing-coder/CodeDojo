@@ -50,7 +50,7 @@ public class SubmissionLifecycle {
     }
 
     /** 持有当前租约的 worker 写入正常判题结果与终态。 */
-    public boolean completeOwned(Long submissionId, String workerToken, Submission completion) {
+    public boolean completeIfOwned(Long submissionId, String workerToken, Submission completion) {
         return submissionMapper.update(null, new UpdateWrapper<Submission>()
                 .eq("id", submissionId)
                 .eq("status", SubmissionStatus.RUNNING.value)
@@ -67,7 +67,7 @@ public class SubmissionLifecycle {
     }
 
     /** 持有当前租约的 worker 确认平台侧无法形成判题结果。 */
-    public boolean completeOwnedFailure(Long submissionId, String workerToken, FailureReason reason) {
+    public boolean failIfOwned(Long submissionId, String workerToken, FailureReason reason) {
         return submissionMapper.update(null, new UpdateWrapper<Submission>()
                 .eq("id", submissionId)
                 .eq("status", SubmissionStatus.RUNNING.value)
@@ -80,7 +80,7 @@ public class SubmissionLifecycle {
     }
 
     /** 本地重试耗尽时只结算无人持有的 queued 行，不能覆盖其他 worker。 */
-    public boolean finishUnownedQueued(Long submissionId, FailureReason reason) {
+    public boolean failIfUnclaimed(Long submissionId, FailureReason reason) {
         return submissionMapper.update(null, new UpdateWrapper<Submission>()
                 .eq("id", submissionId)
                 .eq("status", SubmissionStatus.QUEUED.value)

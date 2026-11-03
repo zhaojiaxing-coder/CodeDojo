@@ -30,7 +30,7 @@ import java.util.List;
  */
 @Slf4j
 @Component
-public class StuckSubmissionReaper {
+public class StaleSubmissionRecoveryJob {
 
     private final SubmissionMapper submissionMapper;
     private final JudgeTaskDispatcher dispatcher;
@@ -41,7 +41,7 @@ public class StuckSubmissionReaper {
      */
     private final long staleGraceMs;
 
-    public StuckSubmissionReaper(SubmissionMapper submissionMapper,
+    public StaleSubmissionRecoveryJob(SubmissionMapper submissionMapper,
                                  JudgeTaskDispatcher dispatcher,
                                  SubmissionLifecycle submissionLifecycle,
                                  @Value("${judge.reaper-stale-grace-ms:120000}") long staleGraceMs) {

@@ -18,12 +18,12 @@ import static org.assertj.core.api.Assertions.assertThat;
  * 「把 worker_token 重置为 NULL」这句写了等于没写，只有真实 SQL 能证伪。
  */
 @SpringBootTest
-class StuckSubmissionReaperTest {
+class StaleSubmissionRecoveryJobTest {
 
     @Autowired
     private SubmissionMapper submissionMapper;
     @Autowired
-    private StuckSubmissionReaper reaper;
+    private StaleSubmissionRecoveryJob reaper;
 
     private Long insertRunning(String token, LocalDateTime leaseUntil) {
         Submission submission = new Submission();

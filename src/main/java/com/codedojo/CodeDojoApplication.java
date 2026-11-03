@@ -5,7 +5,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
 /**
- * @EnableScheduling 目前只服务于一件事：{@code StuckSubmissionReaper} 必须周期跑，
+ * @EnableScheduling 目前只服务于一件事：{@code StaleSubmissionRecoveryJob} 必须周期跑，
  * 否则「租约还在未来的崩溃任务」要等到下次重启才被回收。
  */
 @SpringBootApplication
