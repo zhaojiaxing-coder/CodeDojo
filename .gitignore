@@ -69,3 +69,18 @@ sync/*.plist
 
 # CodeGraph 本地索引库
 /.codegraph/
+
+### 本机个人材料（这是公开仓库，以下只留本地） ###
+# 会话工作目录（.workbuddy/memory 等）
+/.workbuddy/
+# 未填充的 spec 模板：留在本地即可；要当仓库通用模板请改名 docs/spec-template.md 再提交
+/spec.md
+# 面试讲解手册：面向本人讲项目用，不属于项目文档
+/docs/interview-guide.md
+# 外部题库原文的 token 与基线快照
+/docs/learning/agent-interview-handbook/
+# 秋招投递表同步脚本：写死本机 /Users/zhao 路径，且与本项目无关
+/sync/sync_base.py
+/sync/run_sync.sh
+# 内部执行提示词（某一轮修复任务的输入，不是项目文档）
+/docs/prompt-fix-polish.md
