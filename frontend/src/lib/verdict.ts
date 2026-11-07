@@ -24,6 +24,7 @@ export const VERDICT_LABEL: Record<Verdict, string> = {
   RE: '运行错误',
   MLE: '内存超限',
   OLE: '输出超限',
+  DLE: '磁盘超限',
 };
 
 export const FAILURE_REASON_LABEL: Record<FailureReason, string> = {
@@ -76,7 +77,7 @@ export function isPlatformFailure(
 export type VerdictTone =
   /** 通过 */
   | 'ac'
-  /** 用户代码没过（WA/TLE/CE/RE/MLE） */
+  /** 用户代码没过（WA/TLE/CE/RE/MLE/OLE/DLE） */
   | 'wa'
   /** 平台 / 题目侧问题 */
   | 'sys'

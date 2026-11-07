@@ -34,7 +34,7 @@ export type QuestionStatus = 'todo' | 'tried' | 'solved';
  * 后端枚举是这个联合类型的唯一真源：后端 `Verdict` 增删一项，这里必须同步，
  * 否则 UI 的判定分支（`lib/verdict.ts`）会漏项。
  */
-export type Verdict = 'AC' | 'WA' | 'TLE' | 'CE' | 'RE' | 'MLE' | 'OLE';
+export type Verdict = 'AC' | 'WA' | 'TLE' | 'CE' | 'RE' | 'MLE' | 'OLE' | 'DLE';
 
 /** 平台侧没有产出用户代码判定的原因；与 Verdict 互斥。 */
 export type FailureReason = 'NO_TEST_CASE' | 'CONVERT_BROKEN' | 'SYSTEM_ERROR';
@@ -60,6 +60,7 @@ export const VERDICT_VALUES = [
   'RE',
   'MLE',
   'OLE',
+  'DLE',
 ] as const satisfies readonly Verdict[];
 
 export const FAILURE_REASON_VALUES = [
