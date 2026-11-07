@@ -177,6 +177,81 @@ class ProcessExecutorTest {
                 .isLessThan(attempt);
     }
 
+    /**
+     * 聚合上限必须真的封住「很多个小文件」——这正是 RLIMIT_FSIZE 管不到的那一类。
+     * 三个 1 MiB 文件每个都远低于单文件上限，但总量越过 2 MiB 的聚合上限。
+     *
+     * <p>断言 `!isTimedOut()` 是关键：看门狗杀进程后 {@code waitFor} 会正常返回（进程已死），
+     * 如果实现里把它当超时，用户会拿到 TLE 而不是 DLE，且这条断言会红。
+     */
+    @Test
+    void killsProgramWhoseWorkDirGrowsPastTheAggregateLimit() {
+        ProcessExecutor small = new ProcessExecutor(2L * 1024 * 1024);
+        try {
+            long t0 = System.currentTimeMillis();
+            ExecutionResult result = small.execute(new ExecutionRequest(
+                    workDir.toString(),
+                    new String[]{"/bin/sh", "-c",
+                            "head -c 1048576 /dev/zero > a; head -c 1048576 /dev/zero > b; "
+                                    + "head -c 1048576 /dev/zero > c; sleep 30"},
+                    "", 30000, 1024 * 1024));
+            long elapsed = System.currentTimeMillis() - t0;
+
+            assertThat(result.isDiskLimitExceeded()).isTrue();
+            assertThat(result.isTimedOut())
+                    .as("被看门狗杀掉不是超时：两者在库里是不同的判定")
+                    .isFalse();
+            assertThat(result.isInfrastructureFailure())
+                    .as("写爆磁盘的是用户代码，不是平台故障（平台故障会触发整轮重投）")
+                    .isFalse();
+            assertThat(result.getExitCode()).isNotZero();
+            assertThat(result.getStderr()).contains("超过上限");
+            assertThat(elapsed)
+                    .as("看门狗最迟应在几百毫秒内发现，绝不能等满 30 秒超时")
+                    .isLessThan(8000);
+        } finally {
+            small.shutdown();
+        }
+    }
+
+    /**
+     * 字节上限拦不住空文件洪水：`> f$i` 写出的字节是 0，但每个条目都吃 inode，
+     * 并让判题结束后的整目录删除变慢。条目数上限是这条路径的唯一约束。
+     */
+    @Test
+    void killsProgramThatExplodesTheEntryCount() {
+        ProcessExecutor small = new ProcessExecutor(ProcessExecutor.MAX_WORK_DIR_BYTES, 100);
+        try {
+            ExecutionResult result = small.execute(new ExecutionRequest(
+                    workDir.toString(),
+                    new String[]{"/bin/sh", "-c",
+                            "i=0; while [ $i -lt 300 ]; do : > f$i; i=$((i+1)); done; sleep 30"},
+                    "", 30000, 1024 * 1024));
+
+            assertThat(result.isDiskLimitExceeded()).isTrue();
+            assertThat(result.isTimedOut()).isFalse();
+            assertThat(result.getStderr()).contains("文件数");
+        } finally {
+            small.shutdown();
+        }
+    }
+
+    /**
+     * 看门狗不能误伤正常判题：这是它最危险的失效方向——杀错一次就是一份 AC 变成 DLE。
+     * 默认上限下写 1 MiB 再正常退出，必须一个字都不改地返回。
+     */
+    @Test
+    void programWellUnderTheLimitIsUnaffected() {
+        ExecutionResult result = executor.execute(new ExecutionRequest(
+                workDir.toString(),
+                new String[]{"/bin/sh", "-c", "head -c 1048576 /dev/zero > a; echo ok"},
+                "", 10000, 1024 * 1024));
+
+        assertThat(result.isDiskLimitExceeded()).isFalse();
+        assertThat(result.getExitCode()).isZero();
+        assertThat(result.getStdout().trim()).isEqualTo("ok");
+    }
+
     private boolean goAvailable() {
         try {
             return new ProcessBuilder("go", "version").start().waitFor(10, TimeUnit.SECONDS);

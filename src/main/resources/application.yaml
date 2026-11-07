@@ -30,6 +30,12 @@ judge:
   case-timeout-ms: 2000
   run-timeout-ms: 5000
   output-bytes: 10485760
+  # 判题工作目录的总占用上限，由执行期看门狗每 250 ms 采样一次，超了直接杀进程并判 DLE。
+  # 这是**聚合**口径：ulimit -f 只管单个文件，管不住「很多个小文件」写出的总量。
+  # 512 MiB 同时是硬上限——只能往小调，调大会在启动时被拒绝（单个提交不该能吃光判题机的盘）。
+  # 量级来源：HOME 指向判题目录，go build 的 GOCACHE 也落在这里；实测首次构建一个
+  # import net/http 的 hello world 占 116 MiB / 1379 个文件，留了约 4 倍余量。
+  work-dir-max-bytes: 536870912
 
 management:
   endpoints:

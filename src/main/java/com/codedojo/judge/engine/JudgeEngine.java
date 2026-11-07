@@ -104,6 +104,11 @@ public class JudgeEngine {
             ExecutionResult compile = executor.execute(new ExecutionRequest(
                     workDir, lang.compileCommand(lang.sourceFileName()), "", compileTimeoutMs, COMPILE_OUTPUT_BYTES));
             ensureExecutionSucceeded(compile);
+            if (compile.isDiskLimitExceeded()) {
+                // 编译子进程同样被看门狗管着（`go build` 的 GOCACHE 落在 HOME=判题目录）。
+                // 超限时编译器根本没跑完，报 CE 会把「你写了太多东西」说成「你语法错了」。
+                return JudgeReport.graded(Verdict.DLE, List.of(), compile.getStderr());
+            }
             if (compile.getExitCode() != 0) {
                 return JudgeReport.graded(Verdict.CE, List.of(), compile.getStderr());
             }
@@ -123,7 +128,9 @@ public class JudgeEngine {
                 Verdict verdict = classify(result, caseInput.getExpected());
                 results.add(new JudgeCaseResult(caseInput.getJudgeCaseId(), verdict, result.getStdout(), ms));
                 if (verdict != Verdict.AC) {
-                    return JudgeReport.graded(verdict, results, null);
+                    // DLE 的原因只在 stderr 里（「写入超过上限 512 MiB」）。不把它带上去，
+                    // 用户只会看到一个孤零零的「磁盘超限」，不知道是自己的输出文件还是日志。
+                    return JudgeReport.graded(verdict, results, verdict == Verdict.DLE ? result.getStderr() : null);
                 }
             }
             return JudgeReport.graded(Verdict.AC, results, null);
@@ -147,6 +154,9 @@ public class JudgeEngine {
             ExecutionResult compile = executor.execute(new ExecutionRequest(
                     workDir, lang.compileCommand(lang.sourceFileName()), "", compileTimeoutMs, COMPILE_OUTPUT_BYTES));
             ensureExecutionSucceeded(compile);
+            if (compile.isDiskLimitExceeded()) {
+                return RunReport.ran(Verdict.DLE, "", compile.getStderr(), 0);
+            }
             if (compile.getExitCode() != 0) {
                 return RunReport.ran(Verdict.CE, "", compile.getStderr(), 0);
             }
@@ -180,6 +190,11 @@ public class JudgeEngine {
         if (result.isTimedOut()) {
             return Verdict.TLE;
         }
+        // 排在 isTimedOut 之后、其余之前：看门狗杀进程会让 waitFor 正常返回（进程已死），
+        // 于是 timedOut 为 false、退出码非 0，不先认这一条就会被当成 RE。
+        if (result.isDiskLimitExceeded()) {
+            return Verdict.DLE;
+        }
         if (result.isOutputTruncated()) {
             // 输出超限不是内存超限：此前一律报 MLE，会把用户往错误的方向引导
             return Verdict.OLE;
@@ -199,6 +214,9 @@ public class JudgeEngine {
     private Verdict classify(ExecutionResult result, String expected) {
         if (result.isTimedOut()) {
             return Verdict.TLE;
+        }
+        if (result.isDiskLimitExceeded()) {
+            return Verdict.DLE;
         }
         if (result.isOutputTruncated()) {
             return Verdict.OLE;
