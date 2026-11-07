@@ -149,17 +149,21 @@ class ProcessExecutorTest {
         assertThat(result.getExitCode()).as(result.getStderr()).isZero();
         String[] limits = result.getStdout().trim().split("\\s+");
         assertThat(limits[0]).as("CPU 秒 = ceil(5000/1000)+5").isEqualTo("10");
-        assertThat(limits[1]).as("文件块 = MAX_FILE_BYTES/1024")
-                .isEqualTo(String.valueOf(ProcessExecutor.MAX_FILE_BYTES / 1024));
+        assertThat(limits[1]).as("文件块 = MAX_SINGLE_FILE_BYTES/1024")
+                .isEqualTo(String.valueOf(ProcessExecutor.MAX_SINGLE_FILE_BYTES / 1024));
     }
 
     /**
-     * 上限不是摆设：写出超过上限的文件会被 SIGXFSZ 杀掉，而不是把宿主磁盘填满。
+     * 上限不是摆设：单个文件写到超过上限时会被 SIGXFSZ 杀掉。
      * 断言「实际写出的字节数远小于尝试写入的量」，这样无论 sh 把 -f 当 512 还是 1024 字节块都成立。
+     *
+     * <p>注意它证明的只是**单文件**：RLIMIT_FSIZE 不限制文件个数，写成多个小文件的总量不受此约束。
+     * 方法名以前叫 {@code fileSizeLimitStopsAProgramFromFillingTheDisk}，那个名字把
+     * 「一个大文件被截断」说成了「写不满磁盘」，是这条测试最容易骗过读者的一处。
      */
     @Test
-    void fileSizeLimitStopsAProgramFromFillingTheDisk() {
-        long attempt = ProcessExecutor.MAX_FILE_BYTES * 2;
+    void singleFileAboveLimitIsKilledBySigxfsz() {
+        long attempt = ProcessExecutor.MAX_SINGLE_FILE_BYTES * 2;
         ExecutionResult result = executor.execute(new ExecutionRequest(
                 workDir.toString(),
                 new String[]{"/bin/sh", "-c", "head -c " + attempt + " /dev/zero > big"},

@@ -24,13 +24,18 @@ import java.util.concurrent.TimeoutException;
 public class ProcessExecutor implements JudgeExecutor {
 
     /**
-     * 单次判题能写出的文件总量上限（宿主磁盘保护）。
+     * 单个文件的大小上限（RLIMIT_FSIZE，靠 {@code ulimit -f} 落地）。
      *
      * <p>取 64 MiB：javac 的 class 文件、go build 的产物都在几 MB 量级，留足余量。
      * 它刻意**不**跟着 `judge.output-bytes` 缩放——那个管的是回传输出截断，两者不是一件事，
      * 跟着它缩放会在有人收紧输出上限时误伤 Go 编译。
+     *
+     * <p><b>它不是「单次判题写出的总字节数」。</b>RLIMIT_FSIZE 限制的是每一个文件，不限制
+     * 文件个数，所以 {@code for i in $(seq 200); do dd ... of=f$i; done} 这种写法能写出
+     * 远超此值的总量（实测：{@code ulimit -f 8} 下连续写 5 个 4 KiB 文件全部成功，共 20 KiB，
+     * 而单个 16 KiB 文件会被 SIGXFSZ 杀掉）。聚合上限不在这里做，见类注释「已知空缺」。
      */
-    static final long MAX_FILE_BYTES = 64L * 1024 * 1024;
+    static final long MAX_SINGLE_FILE_BYTES = 64L * 1024 * 1024;
 
     /**
      * stdout/stderr 读取是阻塞 I/O，不能占用 JVM 公共 ForkJoinPool。
@@ -134,10 +139,15 @@ public class ProcessExecutor implements JudgeExecutor {
      *   <li>{@code -t}（CPU 秒）取 {@code ceil(timeoutMs/1000)+5}：**只当兜底**。正常的 TLE 由
      *       墙钟超时判出，留这 5 秒余量是为了不让 CPU 上限抢在墙钟前面把 TLE 变成 RE
      *       （判题机负载高时，用户代码可能只跑了几秒墙钟却烧掉更多 CPU）。</li>
-     *   <li>{@code -f}（文件块）防把宿主磁盘写满。单位在不同 sh 上不一样（POSIX 说 512 字节块，
-     *       bash 实际按 1024），所以按 1024 折算——宁可紧一档（512 单位的 shell 上只有 32 MiB），
-     *       也不让上限在另一个 shell 上翻倍。</li>
+     *   <li>{@code -f}（文件块）限**单个**文件，超限即 SIGXFSZ；文件个数与总字节数不受它约束。
+     *       单位在不同 sh 上不一样（POSIX 说 512 字节块，bash 实际按 1024），所以按 1024 折算——
+     *       宁可紧一档（512 单位的 shell 上只有 32 MiB），也不让上限在另一个 shell 上翻倍。</li>
      * </ul>
+     *
+     * <p>已知空缺：判题目录的**总**占用没有运行时上限。提交代码在墙钟超时内能写多少就写多少，
+     * 结束后由 {@code JudgeEngine} 整个目录删掉，所以是「瞬时磁盘压力」而不是永久泄漏。
+     * 要真正封住，得把工作目录挂到有容量限制的 tmpfs / 卷上，或在执行期间加占用看门狗；
+     * 那是部署与实现的选择，不用一句注释假装已经有了。</p>
      *
      * <p>不加 {@code -u}（NPROC 按 uid 计数，判题服务与用户代码同 uid，会先把服务自己的
      * fork 限死）、不加 {@code -v}/RLIMIT_AS（macOS 上 libmalloc 不尊重，加了是假安全感）。
@@ -146,7 +156,7 @@ public class ProcessExecutor implements JudgeExecutor {
      */
     private String[] limitedCommand(String[] command, long timeoutMs) {
         long cpuSeconds = (Math.max(timeoutMs, 0) + 999) / 1000 + 5;
-        long fileBlocks = MAX_FILE_BYTES / 1024;
+        long fileBlocks = MAX_SINGLE_FILE_BYTES / 1024;
         String script = "ulimit -t " + cpuSeconds + "; ulimit -f " + fileBlocks + "; exec \"$@\"";
         String[] wrapped = new String[command.length + 4];
         wrapped[0] = "/bin/sh";
