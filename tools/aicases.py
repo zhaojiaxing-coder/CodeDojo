@@ -1,5 +1,6 @@
 """AI 用例生成与验证：参考解必须先 AC 官方示例，暴力/优化解一致才采信（宁可少不能多）。"""
 import os
+import shutil
 import subprocess
 import tempfile
 
@@ -9,14 +10,34 @@ def normalize(text: str) -> str:
 
 
 def run_python(code: str, stdin_text: str) -> str | None:
-    """跑 Python 代码，返回 stdout；编译错/运行错/超时返回 None。"""
+    """跑 Python 代码，返回 stdout；编译错/运行错/超时返回 None。
+
+    <p><b>code 是不可信输入</b>：参考解由 LLM 生成（llm.generate_solutions），
+    而 LLM 的输出可能被题目数据里的注入内容影响。这个函数在**开发者本机**执行它，
+    因此与后端 ProcessExecutor 执行用户提交时是同一条原则：
+    <ul>
+      <li>环境变量清空，只留 PATH——否则 LLM_API_KEY、CODEDOJO_DB_PASSWORD
+          等会被一句 os.environ 原样交给我们并不信任的代码；</li>
+      <li>ulimit -f 限制单文件大小（64 MiB，按 1024 字节块折算；
+          macOS 的 sh 按 512 字节块也只有 32 MiB，参考解写不了这么大的文件）；</li>
+      <li>timeout=5 墙钟兜底（原有）。</li>
+    </ul>
+    """
     with tempfile.TemporaryDirectory() as work_dir:
         path = os.path.join(work_dir, "main.py")
         with open(path, "w", encoding="utf-8") as f:
             f.write(code)
+        python = shutil.which("python3") or "python3"
+        # 包一层 sh 做 ulimit；exec "$@" 保留 argv，代码内容不经过 shell 二次解析
+        script = 'ulimit -f 65536; exec "$@"'
         try:
-            process = subprocess.run(["python3", path], input=stdin_text,
-                               capture_output=True, text=True, timeout=5)
+            process = subprocess.run(
+                ["/bin/sh", "-c", script, "aicases-run", python, path],
+                input=stdin_text,
+                capture_output=True,
+                text=True,
+                timeout=5,
+                env={"PATH": os.environ.get("PATH", "/usr/bin:/bin")})
             return process.stdout if process.returncode == 0 else None
         except subprocess.TimeoutExpired:
             return None

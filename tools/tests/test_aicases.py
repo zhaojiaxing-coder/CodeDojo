@@ -13,6 +13,20 @@ def test_run_python():
     assert aicases.run_python(BRUTE, "1 2").strip() == "3"
 
 
+def test_run_python_does_not_leak_environment(monkeypatch):
+    # 被执行的代码可能来自 LLM（不可信输入）：环境里的密钥与数据库口令
+    # 不能被一句 os.environ 原样拿走。隔离前这里会打印出哨兵值。
+    monkeypatch.setenv("AICASES_CANARY", "secret-value")
+    code = "import os\nprint(os.getenv('AICASES_CANARY', '<empty>'))"
+    assert aicases.run_python(code, "").strip() == "<empty>"
+
+
+def test_run_python_survives_without_host_environment():
+    # PATH 之外一律不下发：即便调用方环境里没有任何变量，正常代码照样能跑
+    code = "import sys\nprint(sys.version_info[0])"
+    assert aicases.run_python(code, "").strip() == "3"
+
+
 def test_matches_official_ok():
     assert aicases.matches_official(BRUTE, [("1 2", "3"), ("10 20", "30")])
 
