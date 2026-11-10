@@ -18,6 +18,7 @@ const LoginPage = lazy(() => import('./pages/LoginPage'));
 const ProblemDetailPage = lazy(() => import('./pages/ProblemDetailPage'));
 const QuestionCatalogPage = lazy(() => import('./pages/QuestionCatalogPage'));
 const StatsPage = lazy(() => import('./pages/StatsPage'));
+const SubmissionDetailPage = lazy(() => import('./pages/SubmissionDetailPage'));
 const SubmissionsPage = lazy(() => import('./pages/SubmissionsPage'));
 const TagsPage = lazy(() => import('./pages/TagsPage'));
 
@@ -69,6 +70,7 @@ export default function AppRoutes() {
           <Route path="/favorites" element={<FavoritesPage />} />
           <Route path="/tags" element={<TagsPage />} />
           <Route path="/submissions" element={<SubmissionsPage />} />
+          <Route path="/submissions/:id" element={<SubmissionDetailPage />} />
           <Route path="/stats" element={<StatsPage />} />
           <Route path="/lists" element={<ListsPage />} />
           <Route path="/lists/:id" element={<ListDetailPage />} />

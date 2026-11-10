@@ -1,8 +1,16 @@
 import { apiFetch } from './client';
 import { decodeRunResult, decodeSubmission } from './decode';
-import type { RunResult, SubmissionVO } from './types';
+import type { Page, RunResult, SubmissionVO } from './types';
 
 export type RunMode = 'official' | 'single';
+
+/** 全局提交记录的筛选与分页（对应后端 SubmissionQueryRequest） */
+export interface SubmissionListQuery {
+  /** AC/WA/TLE/CE/RE/MLE/OLE/DLE；空 = 不限 */
+  verdict?: string;
+  page?: number;
+  size?: number;
+}
 
 export interface RunPayload {
   code: string;
@@ -66,11 +74,28 @@ export function listSubmissions(
   ).then((list) => (list ?? []).map(decodeSubmission));
 }
 
-/** 全局提交记录：GET /api/submissions（当前用户最近提交） */
+/**
+ * 全局提交记录：GET /api/submissions?verdict=&page=&size=
+ *
+ * 返回分页体而不是定长列表：提交量超过一百条之后，原来的 `limit 100`
+ * 会让最早的历史沉底，既翻不到也筛不出。每条记录仍过 decodeSubmission
+ * 做运行时校验——列表与详情共用同一个 VO，契约只有一份。
+ */
 export function listAllSubmissions(
+  query: SubmissionListQuery,
   signal?: AbortSignal,
-): Promise<SubmissionVO[]> {
-  return apiFetch<unknown[]>('/submissions', { signal }).then((list) =>
-    (list ?? []).map(decodeSubmission),
+): Promise<Page<SubmissionVO>> {
+  const queryParams = new URLSearchParams();
+  if (query.verdict) queryParams.set('verdict', query.verdict);
+  queryParams.set('page', String(query.page ?? 1));
+  queryParams.set('size', String(query.size ?? 20));
+  const qs = queryParams.toString();
+  return apiFetch<Page<SubmissionVO>>(`/submissions?${qs}`, { signal }).then(
+    (page) => ({
+      records: (page.records ?? []).map(decodeSubmission),
+      total: page.total,
+      page: page.page,
+      size: page.size,
+    }),
   );
 }
