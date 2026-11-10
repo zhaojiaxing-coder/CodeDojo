@@ -2,8 +2,10 @@ package com.codedojo.question.submission.api;
 
 import com.codedojo.common.RateLimit;
 import com.codedojo.common.Result;
+import com.codedojo.common.model.PageResult;
 import com.codedojo.question.submission.model.dto.RunRequest;
 import com.codedojo.question.submission.model.dto.RunResultVO;
+import com.codedojo.question.submission.model.dto.SubmissionQueryRequest;
 import com.codedojo.question.submission.model.dto.SubmitCodeRequest;
 import com.codedojo.question.submission.model.dto.SubmissionVO;
 import com.codedojo.security.AuthenticatedPrincipal;
@@ -52,9 +54,15 @@ public class SubmissionController {
                 slug, request.getCode(), user.getId(), request.getLanguage()));
     }
 
+    /**
+     * 全局提交记录：GET /api/submissions?verdict=AC&page=1&size=20
+     *
+     * <p>筛选与分页参数都走 URL——刷新、后退、分享链接都能还原现场。</p>
+     */
     @GetMapping("/api/submissions")
-    public Result<List<SubmissionVO>> list(@AuthenticationPrincipal AuthenticatedPrincipal user) {
-        return Result.ok(submissionQueryService.listAllSubmissions(user.getId()));
+    public Result<PageResult<SubmissionVO>> list(@Valid SubmissionQueryRequest query,
+                                                 @AuthenticationPrincipal AuthenticatedPrincipal user) {
+        return Result.ok(submissionQueryService.listAllSubmissions(query, user.getId()));
     }
 
     @GetMapping("/api/submissions/{id}")

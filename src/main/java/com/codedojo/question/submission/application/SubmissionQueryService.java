@@ -1,8 +1,10 @@
 package com.codedojo.question.submission.application;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.codedojo.common.BizException;
 import com.codedojo.common.ErrorCode;
+import com.codedojo.common.model.PageResult;
 import com.codedojo.question.support.QuestionLookupService;
 import com.codedojo.question.model.entity.JudgeCase;
 import com.codedojo.question.model.entity.Question;
@@ -11,6 +13,7 @@ import com.codedojo.question.mapper.JudgeCaseMapper;
 import com.codedojo.question.mapper.QuestionMapper;
 import com.codedojo.question.mapper.SubmissionMapper;
 import com.codedojo.question.mapper.SubmissionResultMapper;
+import com.codedojo.question.submission.model.dto.SubmissionQueryRequest;
 import com.codedojo.question.submission.model.dto.SubmissionResultVO;
 import com.codedojo.question.submission.model.dto.SubmissionVO;
 import com.codedojo.question.submission.model.entity.Submission;
@@ -68,19 +71,35 @@ public class SubmissionQueryService {
         return submissionVOs;
     }
 
-    public List<SubmissionVO> listAllSubmissions(Long userId) {
+    /**
+     * 全局提交记录：按判定筛选 + 真分页。
+     *
+     * <p>取代原来的 {@code limit 100} 硬顶：提交量超过一百条之后，最早的历史
+     * 就此沉底，既翻不到也筛不出。筛选与分页参数都走 URL，刷新可还原。</p>
+     */
+    public PageResult<SubmissionVO> listAllSubmissions(SubmissionQueryRequest query, Long userId) {
         SecurityUtil.requireLogin(userId);
-        List<Submission> submissions = submissionMapper.selectList(new QueryWrapper<Submission>()
-                .eq("user_id", userId).orderByDesc("id").last("limit 100"));
-        Map<Long, Question> questions = submissions.isEmpty() ? Map.of()
-                : questionMapper.selectList(new QueryWrapper<Question>()
-                                .in("id", submissions.stream().map(Submission::getQuestionId).distinct().toList()))
-                        .stream().collect(Collectors.toMap(Question::getId, Function.identity()));
-        List<SubmissionVO> submissionVOs = new ArrayList<>();
-        for (Submission submission : submissions) {
-            submissionVOs.add(toVO(submission, questions.get(submission.getQuestionId()), false));
+        int pageNumber = Math.max(1, query.getPage() == null ? 1 : query.getPage());
+        int pageSize = Math.min(Math.max(1, query.getSize() == null ? 20 : query.getSize()), 100);
+
+        QueryWrapper<Submission> wrapper = new QueryWrapper<Submission>()
+                .eq("user_id", userId)
+                .orderByDesc("id");
+        String verdict = query.getVerdict();
+        if (verdict != null && !verdict.isBlank()) {
+            wrapper.eq("verdict", verdict.trim());
         }
-        return submissionVOs;
+
+        Page<Submission> page = submissionMapper.selectPage(new Page<>(pageNumber, pageSize), wrapper);
+        Map<Long, Question> questions = page.getRecords().isEmpty() ? Map.of()
+                : questionMapper.selectList(new QueryWrapper<Question>()
+                                .in("id", page.getRecords().stream()
+                                        .map(Submission::getQuestionId).distinct().toList()))
+                        .stream().collect(Collectors.toMap(Question::getId, Function.identity()));
+        List<SubmissionVO> records = page.getRecords().stream()
+                .map(submission -> toVO(submission, questions.get(submission.getQuestionId()), false))
+                .toList();
+        return new PageResult<>(records, page.getTotal(), page.getCurrent(), page.getSize());
     }
 
     private String resolveStatus(String status) {
