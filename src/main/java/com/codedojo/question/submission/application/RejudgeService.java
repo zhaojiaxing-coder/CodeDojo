@@ -10,12 +10,14 @@ import com.codedojo.question.submission.lifecycle.SubmissionLifecycle;
 import com.codedojo.question.submission.model.entity.Submission;
 import com.codedojo.question.submission.model.entity.SubmissionResult;
 import com.codedojo.question.submission.worker.JudgeTaskDispatcher;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /** 管理员重判：把一条已完成的提交退回队列。 */
+@Slf4j
 @Service
 public class RejudgeService {
 
@@ -53,7 +55,12 @@ public class RejudgeService {
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCommit() {
-                dispatcher.dispatch(submissionId);
+                try {
+                    dispatcher.dispatch(submissionId);
+                } catch (RuntimeException e) {
+                    // 已提交，不能再回滚；留在 queued，由过期回收任务重新投递
+                    log.warn("重新判题投递失败 submissionId={}", submissionId, e);
+                }
             }
         });
     }
