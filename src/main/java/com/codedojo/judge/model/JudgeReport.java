@@ -1,7 +1,5 @@
 package com.codedojo.judge.model;
 
-import com.codedojo.question.model.enums.FailureReason;
-import com.codedojo.question.model.enums.Verdict;
 
 import java.util.List;
 

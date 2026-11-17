@@ -1,6 +1,5 @@
 package com.codedojo.security;
 
-import com.codedojo.auth.model.UserRole;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;

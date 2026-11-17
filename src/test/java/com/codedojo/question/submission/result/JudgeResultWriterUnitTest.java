@@ -9,7 +9,7 @@ import com.codedojo.question.submission.model.entity.SubmissionResult;
 import com.codedojo.question.submission.lifecycle.SubmissionLifecycle;
 import com.codedojo.question.model.entity.JudgeCase;
 import com.codedojo.question.model.entity.UserQuestionProgress;
-import com.codedojo.question.model.enums.Verdict;
+import com.codedojo.judge.model.Verdict;
 import com.codedojo.question.submission.result.JudgeResultWriter;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

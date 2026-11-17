@@ -8,7 +8,7 @@ import com.codedojo.auth.model.dto.AuthVO;
 import com.codedojo.auth.model.dto.LoginRequest;
 import com.codedojo.auth.model.dto.RegisterRequest;
 import com.codedojo.auth.model.entity.AppUser;
-import com.codedojo.auth.model.UserRole;
+import com.codedojo.security.UserRole;
 import com.codedojo.auth.model.UserStatus;
 import com.codedojo.security.JwtUtil;
 import org.springframework.dao.DuplicateKeyException;

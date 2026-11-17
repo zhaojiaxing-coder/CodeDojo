@@ -13,7 +13,7 @@ public class RunResultVO {
     /**
      * 判定结果。
      *
-     * <p>取值域**不等于** {@link com.codedojo.question.model.enums.Verdict}：单输入调试模式
+     * <p>取值域**不等于** {@link com.codedojo.judge.model.Verdict}：单输入调试模式
      * （{@link com.codedojo.question.submission.application.RunCodeService#run}）跑通时返回
      * 字符串 {@code "OK"} 而不是 {@code "AC"} ——
      * 单输入调试没有期望输出可比对，只能说明「跑通了」，语义上不是「答案正确」。

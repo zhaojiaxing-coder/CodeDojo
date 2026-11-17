@@ -1,6 +1,10 @@
-package com.codedojo.common;
+package com.codedojo.security;
 
-import com.codedojo.security.SecurityUtil;
+import com.codedojo.common.BizException;
+import com.codedojo.common.ErrorCode;
+import com.codedojo.common.RateLimit;
+import com.codedojo.common.RateLimitKeyResolver;
+import com.codedojo.common.RateLimiter;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.aspectj.lang.ProceedingJoinPoint;

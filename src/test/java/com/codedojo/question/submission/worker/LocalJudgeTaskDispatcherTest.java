@@ -1,6 +1,6 @@
 package com.codedojo.question.submission.worker;
 
-import com.codedojo.question.model.enums.FailureReason;
+import com.codedojo.judge.model.FailureReason;
 import com.codedojo.question.submission.lifecycle.SubmissionLifecycle;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

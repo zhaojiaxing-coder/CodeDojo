@@ -1,6 +1,6 @@
 package com.codedojo.question.submission.worker;
 
-import com.codedojo.question.model.enums.FailureReason;
+import com.codedojo.judge.model.FailureReason;
 import com.codedojo.question.submission.lifecycle.SubmissionLifecycle;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Profile;

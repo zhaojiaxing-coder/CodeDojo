@@ -1,6 +1,5 @@
 package com.codedojo.judge.model;
 
-import com.codedojo.question.model.enums.Verdict;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 

@@ -14,7 +14,7 @@ import com.codedojo.question.mapper.SubmissionMapper;
 import com.codedojo.question.model.entity.JudgeCase;
 import com.codedojo.question.model.entity.Question;
 import com.codedojo.question.model.enums.QuestionStatus;
-import com.codedojo.question.model.enums.Verdict;
+import com.codedojo.judge.model.Verdict;
 import com.codedojo.question.submission.model.entity.Submission;
 import com.codedojo.security.SecurityUtil;
 import org.springframework.stereotype.Service;

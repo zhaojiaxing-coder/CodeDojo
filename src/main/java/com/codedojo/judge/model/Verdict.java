@@ -1,4 +1,4 @@
-package com.codedojo.question.model.enums;
+package com.codedojo.judge.model;
 
 /**
  * 用户代码的判题结果。

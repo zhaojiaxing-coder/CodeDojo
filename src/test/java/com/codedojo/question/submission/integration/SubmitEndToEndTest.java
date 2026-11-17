@@ -1,6 +1,6 @@
 package com.codedojo.question.submission.integration;
 
-import com.codedojo.auth.model.UserRole;
+import com.codedojo.security.UserRole;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.codedojo.question.submission.worker.JudgeTaskProcessor;

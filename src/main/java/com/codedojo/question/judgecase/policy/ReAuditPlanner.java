@@ -15,7 +15,7 @@ import com.codedojo.question.mapper.ReferenceSolutionMapper;
 import com.codedojo.question.model.entity.JudgeCase;
 import com.codedojo.question.model.entity.Question;
 import com.codedojo.question.model.entity.ReferenceSolution;
-import com.codedojo.question.model.enums.Verdict;
+import com.codedojo.judge.model.Verdict;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;

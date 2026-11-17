@@ -1,6 +1,6 @@
 package com.codedojo.question.browse.api;
 
-import com.codedojo.auth.model.UserRole;
+import com.codedojo.security.UserRole;
 
 import com.codedojo.auth.mapper.AppUserMapper;
 import com.codedojo.auth.model.entity.AppUser;

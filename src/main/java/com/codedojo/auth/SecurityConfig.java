@@ -1,4 +1,4 @@
-package com.codedojo.security;
+package com.codedojo.auth;
 
 import com.codedojo.common.ErrorCode;
 import com.codedojo.common.Result;

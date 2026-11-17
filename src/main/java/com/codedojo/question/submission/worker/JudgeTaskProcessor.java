@@ -11,7 +11,7 @@ import com.codedojo.question.mapper.SubmissionMapper;
 import com.codedojo.question.submission.model.entity.Submission;
 import com.codedojo.question.model.entity.JudgeCase;
 import com.codedojo.question.model.entity.Question;
-import com.codedojo.question.model.enums.FailureReason;
+import com.codedojo.judge.model.FailureReason;
 import com.codedojo.question.model.enums.SubmissionStatus;
 import com.codedojo.question.submission.lifecycle.SubmissionLifecycle;
 import com.codedojo.question.submission.result.JudgeResultWriter;

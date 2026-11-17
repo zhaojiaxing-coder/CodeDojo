@@ -1,4 +1,4 @@
-package com.codedojo.auth.model;
+package com.codedojo.security;
 
 import java.util.Locale;
 

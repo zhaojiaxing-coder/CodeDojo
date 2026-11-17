@@ -1,6 +1,6 @@
 package com.codedojo.security;
 
-import com.codedojo.auth.model.UserRole;
+import com.codedojo.auth.JwtAuthFilter;
 import com.codedojo.auth.model.UserStatus;
 import com.codedojo.auth.mapper.AppUserMapper;
 import com.codedojo.auth.model.entity.AppUser;

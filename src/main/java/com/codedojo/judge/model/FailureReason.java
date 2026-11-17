@@ -1,4 +1,4 @@
-package com.codedojo.question.model.enums;
+package com.codedojo.judge.model;
 
 /**
  * 平台侧没能产出判题结果的原因。

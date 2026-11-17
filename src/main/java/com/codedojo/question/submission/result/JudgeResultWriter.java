@@ -11,7 +11,7 @@ import com.codedojo.question.submission.model.entity.SubmissionResult;
 import com.codedojo.question.model.entity.JudgeCase;
 import com.codedojo.question.model.entity.UserQuestionProgress;
 import com.codedojo.question.model.enums.QuestionStatus;
-import com.codedojo.question.model.enums.Verdict;
+import com.codedojo.judge.model.Verdict;
 import com.codedojo.question.submission.lifecycle.SubmissionLifecycle;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;

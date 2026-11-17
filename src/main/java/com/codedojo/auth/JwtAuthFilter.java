@@ -1,8 +1,10 @@
-package com.codedojo.security;
+package com.codedojo.auth;
 
-import com.codedojo.auth.model.UserRole;
 import com.codedojo.auth.model.UserStatus;
 import com.codedojo.auth.mapper.AppUserMapper;
+import com.codedojo.security.AuthenticatedPrincipal;
+import com.codedojo.security.JwtUtil;
+import com.codedojo.security.UserRole;
 import com.codedojo.auth.model.entity.AppUser;
 import io.jsonwebtoken.Claims;
 import jakarta.servlet.FilterChain;

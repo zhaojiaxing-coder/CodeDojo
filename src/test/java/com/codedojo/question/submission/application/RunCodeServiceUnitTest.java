@@ -8,7 +8,7 @@ import com.codedojo.judge.language.LanguageRegistry;
 import com.codedojo.judge.model.RunReport;
 import com.codedojo.question.support.QuestionLookupService;
 import com.codedojo.question.model.entity.Question;
-import com.codedojo.question.model.enums.FailureReason;
+import com.codedojo.judge.model.FailureReason;
 import com.codedojo.question.mapper.JudgeCaseMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

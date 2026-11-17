@@ -1,7 +1,5 @@
 package com.codedojo.judge.model;
 
-import com.codedojo.question.model.enums.FailureReason;
-import com.codedojo.question.model.enums.Verdict;
 
 /**
  * 单输入「运行」结果：不做输出比对，仅编译并跑一次，捕获 stdout/stderr。
