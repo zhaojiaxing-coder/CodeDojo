@@ -6,21 +6,10 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 
 /**
- * 「当前是谁」与「这条数据是不是他的」的唯一入口。
+ * 当前用户与数据归属的唯一入口。
  *
- * <p>授权分三层，各有一处落点（改代码前先读这段，别在别处再抄一遍判断）：
- * <ol>
- *   <li><b>登录</b>：{@code SecurityConfig} 的 matcher。</li>
- *   <li><b>角色</b>：管理端点上的 {@code @PreAuthorize("hasRole('ADMIN')")}。
- *       判断「当前用户是不是管理员」要读角色时用 {@link #isAdmin()}，不要再写字符串比较。</li>
- *   <li><b>归属</b>：本类。规则是——<b>列表/统计一律用 {@code eq("user_id", me)} 收窄查询</b>
- *       （它天然不可能返回别人的行，不需要逐行比对）；<b>按 id 取单行再判断的，必须过
- *       {@link #requireOwner}</b>（自己写比较很容易漏掉 null 分支，历史上
- *       {@code requireOwnedList} 就把 {@code user_id IS NULL} 的行判成了「谁都是主人」）。</li>
- * </ol>
- *
- * <p>另外：{@link #requireLogin} 与 {@link #requireOwner} 都刻意把拒绝理由说成「不存在」，
- * 避免通过状态码差异暴露「这条 id 存在但不是你的」。
+ * <p>登录交给 SecurityConfig，角色用 {@code @PreAuthorize}；按 id 取单行后必须调
+ * {@link #requireOwner}，列表/统计用 user_id 条件收窄。拒绝统一说“不存在”，不暴露资源是否存在。
  */
 public final class SecurityUtil {
     private SecurityUtil() {

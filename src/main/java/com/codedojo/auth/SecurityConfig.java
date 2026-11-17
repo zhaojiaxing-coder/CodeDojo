@@ -26,19 +26,9 @@ import java.io.IOException;
 import java.util.List;
 
 /**
- * 授权分三层，本类只负责第一层：
- * <ul>
- *   <li><b>第一层「登录没登录」</b>：下面的 matcher 只把 auth/actuator/文档放行，
- *       其余一律 {@code authenticated()}。不看角色——角色写在端点上（{@code @PreAuthorize}），
- *       因为它属于「谁能调这个方法」，而不是「谁能进这个路径前缀」。</li>
- *   <li><b>角色</b>：{@code @EnableMethodSecurity} + 管理端点上的
- *       {@code @PreAuthorize("hasRole('ADMIN')")}，见 {@code JudgeCaseController}。
- *       {@code AuthenticatedPrincipal} 的权限由 {@code JwtAuthFilter} 装成 {@code ROLE_<role>}，
- *       所以 {@code hasRole('ADMIN')} 匹配的是库里查出来的角色，不是 token 自称。</li>
- *   <li><b>归属</b>（「这条数据是不是你的」）不在这里：它要么是查询条件
- *       （{@code eq("user_id", me)}），要么过 {@code SecurityUtil.requireOwner}。
- *       详见 {@code SecurityUtil} 的类注释。</li>
- * </ul>
+ * 第一层鉴权：只决定“是否登录”，角色交给端点上的 {@code @PreAuthorize}。
+ *
+ * <p>归属校验不在这里，见 {@link com.codedojo.security.SecurityUtil#requireOwner}。
  */
 @Configuration
 @EnableWebSecurity
