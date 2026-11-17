@@ -1,5 +1,6 @@
 package com.codedojo.question.submission.worker.kafka;
 
+import com.codedojo.question.submission.worker.JudgeTaskDispatcher;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
@@ -14,7 +15,7 @@ import org.springframework.stereotype.Component;
 @Slf4j
 @Component
 @Profile("deploy")
-public class JudgeProducer implements com.codedojo.question.submission.worker.JudgeTaskDispatcher {
+public class JudgeProducer implements JudgeTaskDispatcher {
 
     private final KafkaTemplate<String, String> kafkaTemplate;
     private final ObjectMapper objectMapper;

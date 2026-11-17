@@ -41,12 +41,11 @@ public class StaleSubmissionRecoveryJob {
      */
     private final long staleGraceMs;
 
-    /** 新配置键优先；旧 reaper 键继续生效，避免已有部署在升级时悄悄回退到默认值。 */
     public StaleSubmissionRecoveryJob(
             SubmissionMapper submissionMapper,
             JudgeTaskDispatcher dispatcher,
             SubmissionLifecycle submissionLifecycle,
-            @Value("${judge.stale-recovery-grace-ms:${judge.reaper-stale-grace-ms:120000}}")
+            @Value("${judge.stale-recovery-grace-ms:120000}")
             long staleGraceMs) {
         this.submissionMapper = submissionMapper;
         this.dispatcher = dispatcher;
@@ -74,8 +73,8 @@ public class StaleSubmissionRecoveryJob {
     }
 
     @Scheduled(
-            fixedDelayString = "${judge.stale-recovery-fixed-delay-ms:${judge.reaper-fixed-delay-ms:60000}}",
-            initialDelayString = "${judge.stale-recovery-initial-delay-ms:${judge.reaper-initial-delay-ms:60000}}")
+            fixedDelayString = "${judge.stale-recovery-fixed-delay-ms:60000}",
+            initialDelayString = "${judge.stale-recovery-initial-delay-ms:60000}")
     public void recoverOnSchedule() {
         recoverStaleSubmissions(staleGraceMs);
     }
