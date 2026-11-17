@@ -10,10 +10,7 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-/**
- * 语言注册表：按名字解析 Language（Spring 自动收集所有 Language bean）。
- * 缺省语言（null/空白）允许回退 Java；未知语言名必须报错，不能静默用错误编译器执行代码。
- */
+/** 语言注册表：按名字解析 Language（Spring 自动收集所有 Language bean）。 */
 @Component
 public class LanguageRegistry {
 

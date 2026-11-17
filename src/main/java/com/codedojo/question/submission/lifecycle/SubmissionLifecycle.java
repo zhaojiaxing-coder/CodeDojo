@@ -9,12 +9,7 @@ import org.springframework.stereotype.Component;
 
 import java.time.LocalDateTime;
 
-/**
- * Submission 生命周期的唯一写入口。
- *
- * <p>状态迁移必须与租约条件在同一条 UPDATE 中完成，不能先把状态读进内存再判断。
- * worker、结果落库与回收器都通过这里的具名操作推进状态，避免各自复制条件更新。
- */
+/** Submission 生命周期的唯一写入口。 */
 @Component
 public class SubmissionLifecycle {
 

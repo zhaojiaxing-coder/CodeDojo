@@ -3,18 +3,7 @@ package com.codedojo.judge.model;
 
 import java.util.List;
 
-/**
- * 一次判题的报告。
- *
- * <p>不变量：{@code verdict} 与 {@code failureReason} **恰好有一个非空**。
- * 前者是用户代码的结果，后者是平台侧没能产出结果的原因；改造前它们共用一个枚举，
- * 于是「你的代码没过」和「平台没准备好」在库里、接口上、界面上都分不开。
- *
- * @param verdict       用户代码的结果（平台侧失败时为 null）
- * @param failureReason 平台侧原因（正常判题时为 null）
- * @param cases         逐用例结果，按用例身份对齐；没跑到的用例不会出现在这里
- * @param message       编译错误文本（CE）或平台侧失败详情
- */
+/** 一次判题的报告。 */
 public record JudgeReport(Verdict verdict,
                           FailureReason failureReason,
                           List<JudgeCaseResult> cases,

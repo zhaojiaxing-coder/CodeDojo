@@ -16,18 +16,7 @@ import org.springframework.stereotype.Component;
 import java.time.LocalDateTime;
 import java.util.List;
 
-/**
- * 卡死提交的唯一回收者。
- *
- * <p>改造前这条链上有两处 {@code @EventListener(ApplicationReadyEvent.class)} 兜底
- * （local 的 {@code LocalJudgeTaskDispatcher} 与 deploy 的 {@code JudgeProducer} 各一份，
- * 逻辑重复且会漂移），而它们只扫「租约已过期或没有租约」的 running 行——崩溃时租约还留在
- * 未来的那一类，要等到下次重启且恰好过期才会被回收，用户端就是永久转圈。收进一个周期任务
- * 之后，「只在启动时扫一次」这个隐含的死线就不存在了。
- *
- * <p>重复投递是安全的：认领走 {@code JudgeTaskProcessor} 里那条
- * 「queued → running」的条件更新，同一个提交只会有一个 worker 拿得到。
- */
+/** 卡死提交的唯一回收者。 */
 @Slf4j
 @Component
 public class StaleSubmissionRecoveryJob {
@@ -35,10 +24,7 @@ public class StaleSubmissionRecoveryJob {
     private final SubmissionMapper submissionMapper;
     private final JudgeTaskDispatcher dispatcher;
     private final SubmissionLifecycle submissionLifecycle;
-    /**
-     * 只重投「已经 queued 超过这么久」的行。刚提交的那条由 submit 路径自己投递，
-     * 不必等回收器；留出宽限是为了不把每一次正常提交都重复投一遍。
-     */
+    /** 只重投「已经 queued 超过这么久」的行。 */
     private final long staleGraceMs;
 
     public StaleSubmissionRecoveryJob(
@@ -53,15 +39,7 @@ public class StaleSubmissionRecoveryJob {
         this.staleGraceMs = staleGraceMs;
     }
 
-    /**
-     * 把 running 且租约已失效的提交退回 queued。
-     *
-     * <p>必须用 {@code UpdateWrapper.set(col, null)}：实体里放 null 再 {@code update(entity, wrapper)}
-     * 会被 MyBatis-Plus 的默认字段策略整列丢掉，SET 子句里根本不出现这两列——
-     * 写了「重置租约」其实没重置，这一点只有真库测得出来。
-     *
-     * @return 被回收的行数
-     */
+    /** 把 running 且租约已失效的提交退回 queued。 */
     public int requeueExpiredLeases() {
         return submissionLifecycle.requeueExpired(LocalDateTime.now());
     }

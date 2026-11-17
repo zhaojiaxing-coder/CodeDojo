@@ -27,10 +27,7 @@ import java.util.UUID;
 
 @Component
 public class JudgeEngine {
-    /**
-     * 基线 = 注入之前这些限制的实际取值。它们存在的唯一作用是当上界：判题执行的是用户
-     * 提交的任意代码，沙箱红线是**只准收紧不准放宽**，所以任何比这里更松的配置都在启动时被拒绝。
-     */
+    /** 基线 = 注入之前这些限制的实际取值。 */
     public static final long BASELINE_COMPILE_TIMEOUT_MS = 10_000;
     public static final long BASELINE_CASE_TIMEOUT_MS = 2_000;
     public static final long BASELINE_RUN_TIMEOUT_MS = 5_000;
@@ -141,10 +138,7 @@ public class JudgeEngine {
         }
     }
 
-    /**
-     * 单输入运行：编译 + 跑一次，不做输出比对。
-     * 用于「运行」端点与共识自省中从参考解产出期望输出。
-     */
+    /** 单输入运行：编译 + 跑一次，不做输出比对。 */
     public RunReport run(Language lang, String code, String input) {
         String workDir = workRoot + "/" + UUID.randomUUID();
         try {

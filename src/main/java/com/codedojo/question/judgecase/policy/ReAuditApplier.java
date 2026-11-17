@@ -10,13 +10,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * 把 {@link AuditPlan} 落地：单一事务，只写计划里明确列出的行。
- *
- * <p>「先算后写」的意义在这里兑现：计算阶段（可能跑几十次判题、可能失败或超时）
- * 完全不碰数据库，因此不存在「算到一半留下半改状态」；落地阶段只有 UPDATE，
- * 要么全成要么全不成。
- */
+/** 把 AuditPlan 落地：单一事务，只写计划里明确列出的行。 */
 @Slf4j
 @Component
 public class ReAuditApplier {

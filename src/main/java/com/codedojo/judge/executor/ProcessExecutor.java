@@ -35,55 +35,22 @@ import java.util.concurrent.atomic.AtomicReference;
 @Component
 public class ProcessExecutor implements JudgeExecutor {
 
-    /**
-     * 单个文件的大小上限（RLIMIT_FSIZE，靠 {@code ulimit -f} 落地）。
-     *
-     * <p>取 64 MiB：javac 的 class 文件、go build 的产物都在几 MB 量级，留足余量。
-     * 它刻意**不**跟着 `judge.output-bytes` 缩放——那个管的是回传输出截断，两者不是一件事，
-     * 跟着它缩放会在有人收紧输出上限时误伤 Go 编译。
-     *
-     * <p><b>它不是「单次判题写出的总字节数」。</b>RLIMIT_FSIZE 限制的是每一个文件，不限制
-     * 文件个数，所以 {@code for i in $(seq 200); do dd ... of=f$i; done} 这种写法能写出
-     * 远超此值的总量（实测：{@code ulimit -f 8} 下连续写 5 个 4 KiB 文件全部成功，共 20 KiB，
-     * 而单个 16 KiB 文件会被 SIGXFSZ 杀掉）。聚合上限不在这里做，见 {@link #MAX_WORK_DIR_BYTES}
-     * 与 {@link #inspectWorkDir}。
-     */
+    /** 单个文件的大小上限（RLIMIT_FSIZE，靠 ulimit -f 落地）。 */
     static final long MAX_SINGLE_FILE_BYTES = 64L * 1024 * 1024;
 
-    /**
-     * 判题工作目录**总**占用的上限（聚合口径，与 {@link #MAX_SINGLE_FILE_BYTES} 的单文件口径无关）。
-     *
-     * <p>512 MiB 是实测量级定出来的，不是拍的：`HOME` 指向判题目录，所以 `go build` 的 GOCACHE
-     * 也落在这里。实测首次构建一个 `import net/http` 的 hello world 占 116 MiB / 1379 个文件
-     * （只 import fmt 时是 39 MiB / 411 个），留约 4 倍余量。再小会误杀正常的 Go 编译。
-     *
-     * <p>它同时是**默认值与硬上限**：配置只能把它调小。放宽意味着单个提交能把判题机的
-     * 盘吃掉，与「判题沙箱只准收紧不准放宽」相悖，所以不做成可放大项。
-     */
+    /** 判题工作目录**总**占用的上限（聚合口径，与 #MAX_SINGLE_FILE_BYTES… */
     static final long MAX_WORK_DIR_BYTES = 512L * 1024 * 1024;
 
-    /**
-     * 目录条目数上限（文件 + 子目录）。
-     *
-     * <p>只看字节数拦不住空文件洪水：`for i in $(seq 200000); do : > f$i; done` 写的字节是 0，
-     * 却能吃光 inode，并让判题结束后的整目录删除（Files.walk + 逐个 delete）从毫秒级变成秒级。
-     * 5 万条对正常判题够用——Go 那次实测是 1379 个文件，留了 36 倍余量。
-     */
+    /** 目录条目数上限（文件 + 子目录）。 */
     static final long MAX_WORK_DIR_ENTRIES = 50_000;
 
-    /**
-     * 采样间隔。250 ms 是「发现得够快」与「扫描开销可忽略」的折中：一次正常判题目录只有几百
-     * 到几千个条目，单次遍历在毫秒级；间隔再小会让恶意构造的深目录把 CPU 烧在采样本身上。
-     */
+    /** 采样间隔。 */
     static final long WATCHDOG_INTERVAL_MS = 250;
 
     private final long maxWorkDirBytes;
     private final long maxWorkDirEntries;
 
-    /**
-     * stdout/stderr 读取是阻塞 I/O，不能占用 JVM 公共 ForkJoinPool。
-     * 2 个 worker 每次最多占 2 个 drain 线程，另留余量给同步“运行”请求。
-     */
+    /** stdout/stderr 读取是阻塞 I/O，不能占用 JVM 公共 ForkJoinPool。 */
     private final ExecutorService drainExecutor = new ThreadPoolExecutor(
             8,
             8,
@@ -97,11 +64,7 @@ public class ProcessExecutor implements JudgeExecutor {
             },
             new ThreadPoolExecutor.CallerRunsPolicy());
 
-    /**
-     * 看门狗自己的线程：扫描目录树是纯 I/O + 元数据操作，不能挤占 drainExecutor
-     * （那 8 个线程正卡在管道 read 上，被占用就等于输出没人读，进程反过来被写端阻塞）。
-     * 2 个线程够用：单次采样毫秒级，间隔 250 ms，并发判题数本来就被 worker 池限死。
-     */
+    /** 看门狗自己的线程：扫描目录树是纯 I/O + 元数据操作，不能挤占 drainExecutor （那 8 个线程正卡在管道 read 上。 */
     private final ScheduledExecutorService watchdogExecutor;
 
     @Autowired
@@ -245,18 +208,7 @@ public class ProcessExecutor implements JudgeExecutor {
         }
     }
 
-    /**
-     * 采样判题目录的总占用，超限就杀掉进程并留下原因。
-     *
-     * <p>这个方法跑在调度线程上，**绝不能向外抛异常**：{@code scheduleWithFixedDelay} 一旦收到
-     * 异常就会永久取消该任务，看门狗会静默失效（而所有测试仍然绿，因为没人断言它还在跑）。
-     * 目录正在被删除、某个子目录权限不足，都只是「这一轮看不到」，不是「不再看了」。
-     *
-     * <p><b>它管不到的一种情况</b>：用户程序 fork 出后台进程后自己退出。主进程一退出判题就结束，
-     * 看门狗随 {@code execute} 一起收工，那个后台进程仍能继续往目录里写，直到
-     * {@code JudgeEngine} 把整个目录删掉。封住它需要进程组 / cgroup 级别的清理，采样解决不了；
-     * 这里如实记下，不用一句「已有看门狗」假装覆盖了。
-     */
+    /** 采样判题目录的总占用，超限就杀掉进程并留下原因。 */
     private void inspectWorkDir(Path root, Process process, AtomicReference<String> diskLimit) {
         Occupancy occupancy = new Occupancy(maxWorkDirBytes, maxWorkDirEntries);
         try {
@@ -295,12 +247,7 @@ public class ProcessExecutor implements JudgeExecutor {
         return bytes + " B";
     }
 
-    /**
-     * 一次目录遍历的累加器，超限即 {@code TERMINATE} —— 不等遍历完才判断。
-     *
-     * <p>提前终止不是优化，是正确性的一部分：目录里已经有 200 万个条目时，
-     * 「先算完再比较」会让每次采样都跑满整个目录树，看门狗自己变成负载源。
-     */
+    /** 一次目录遍历的累加器，超限即 TERMINATE —— 不等遍历完才判断。 */
     private static final class Occupancy extends SimpleFileVisitor<Path> {
         private final long maxBytes;
         private final long maxEntries;
@@ -358,29 +305,7 @@ public class ProcessExecutor implements JudgeExecutor {
         process.destroyForcibly();
     }
 
-    /**
-     * 用 {@code sh} 包一层 ulimit 再 {@code exec}：
-     *
-     * <ul>
-     *   <li>{@code -t}（CPU 秒）取 {@code ceil(timeoutMs/1000)+5}：**只当兜底**。正常的 TLE 由
-     *       墙钟超时判出，留这 5 秒余量是为了不让 CPU 上限抢在墙钟前面把 TLE 变成 RE
-     *       （判题机负载高时，用户代码可能只跑了几秒墙钟却烧掉更多 CPU）。</li>
-     *   <li>{@code -f}（文件块）限**单个**文件，超限即 SIGXFSZ；文件个数与总字节数不受它约束。
-     *       单位在不同 sh 上不一样（POSIX 说 512 字节块，bash 实际按 1024），所以按 1024 折算——
-     *       宁可紧一档（512 单位的 shell 上只有 32 MiB），也不让上限在另一个 shell 上翻倍。</li>
-     * </ul>
-     *
-     * <p>聚合上限**不在**这里做：RLIMIT_FSIZE 是单文件语义，换个 rlimit 变不出总量限制。
-     * 总量由 {@link #inspectWorkDir} 的看门狗在每次判题期间采样封住（250 ms 一次，
-     * 超 {@link #MAX_WORK_DIR_BYTES} 或 {@link #MAX_WORK_DIR_ENTRIES} 直接杀进程）。
-     * 两者是互补的：{@code ulimit -f} 不需要调度器也能生效，但它挡不住「很多个小文件」；
-     * 看门狗能挡总量，却是采样式的，两次采样之间的瞬时峰值它看不见。</p>
-     *
-     * <p>不加 {@code -u}（NPROC 按 uid 计数，判题服务与用户代码同 uid，会先把服务自己的
-     * fork 限死）、不加 {@code -v}/RLIMIT_AS（macOS 上 libmalloc 不尊重，加了是假安全感）。
-     *
-     * <p>{@code exec "$@"} 保留原始 argv，命令与参数不经过 shell 二次解析。
-     */
+    /** 用 sh 包一层 ulimit 再 exec： -t（CPU 秒）取 ceil(timeoutMs/1000)+5：**只当兜底**。 */
     private String[] limitedCommand(String[] command, long timeoutMs) {
         long cpuSeconds = (Math.max(timeoutMs, 0) + 999) / 1000 + 5;
         long fileBlocks = MAX_SINGLE_FILE_BYTES / 1024;
@@ -394,10 +319,7 @@ public class ProcessExecutor implements JudgeExecutor {
         return wrapped;
     }
 
-    /**
-     * 命令的首段（可执行文件）能否被找到并执行；不能则返回它，能则返回 {@code null}。
-     * 含 {@code /} 的按工作目录（相对）或绝对路径解析，否则在该子进程将拿到的 PATH 里找。
-     */
+    /** 命令的首段（可执行文件）能否被找到并执行；不能则返回它，能则返回 null。 */
     private String unresolvableCommand(String[] command, File workDir, String path) {
         String binary = command.length == 0 ? null : command[0];
         if (binary == null || binary.isBlank()) {

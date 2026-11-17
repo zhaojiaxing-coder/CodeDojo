@@ -43,21 +43,10 @@ public interface JudgeCaseService {
     /** 管理员审核：驳回 → enabled=0（保留供查看）。 */
     JudgeCaseVO reject(Long caseId);
 
-    /**
-     * 重审：重跑回放校验与共识审计。
-     *
-     * <p>{@code dryRun=true}（默认）只返回「会发生什么」，一列都不写；
-     * {@code dryRun=false} 才把计划落库。两种模式共用同一份计算，因此结果必然一致。
-     */
+    /** 重审：重跑回放校验与共识审计。 */
     ReAuditVO reAudit(String slug, boolean dryRun);
 
-    /**
-     * 可信用例查询条件：enabled=1 且 (source=official 或 confidence in consensus/approved)。
-     * official/共识/已审核用例才允许参与正式判题；manual/pending/single/suspect 一律排除。
-     *
-     * <p>不带题号的重载给「跨题目」的场景用（每日一题要算出整个可判题题池）；
-     * 两者共用同一份条件，避免「哪里算可判题」出现第二份定义。
-     */
+    /** 可信用例查询条件：enabled=1 且 (source=official 或 confidence in consensus/approved)。 */
     public static QueryWrapper<JudgeCase> trustedCases(Long questionId) {
         return trustedCases().eq("question_id", questionId);
     }
@@ -71,15 +60,7 @@ public interface JudgeCaseService {
                         .in("confidence", List.of("consensus", CONFIDENCE_APPROVED)));
     }
 
-    /**
-     * 公开用例查询条件：题目自带、且仍然启用的官方示例。
-     * 只给展示用的读接口（题目详情 examples、用例列表），判题请用 {@link #trustedCases}。
-     *
-     * <p>{@code enabled=1} 不能省：管理员可以把一条 official 用例驳回（{@code reject}
-     * 置 enabled=0），而 {@code runOfficial} 查的是「official AND enabled=1」。
-     * 少了这个条件，被驳回的用例会继续当「示例」展示却永远不参与判题——
-     * 用户照着示例调，判题却当它不存在。
-     */
+    /** 公开用例查询条件：题目自带、且仍然启用的官方示例。 */
     static QueryWrapper<JudgeCase> publicCases(Long questionId) {
         return new QueryWrapper<JudgeCase>()
                 .eq("question_id", questionId)

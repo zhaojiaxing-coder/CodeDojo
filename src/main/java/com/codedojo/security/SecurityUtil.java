@@ -5,12 +5,7 @@ import com.codedojo.common.ErrorCode;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 
-/**
- * 当前用户与数据归属的唯一入口。
- *
- * <p>登录交给 SecurityConfig，角色用 {@code @PreAuthorize}；按 id 取单行后必须调
- * {@link #requireOwner}，列表/统计用 user_id 条件收窄。拒绝统一说“不存在”，不暴露资源是否存在。
- */
+/** 当前用户与数据归属的唯一入口。 */
 public final class SecurityUtil {
     private SecurityUtil() {
     }
@@ -34,12 +29,7 @@ public final class SecurityUtil {
         return user != null && user.isAdmin();
     }
 
-    /**
-     * 归属类接口的入口条件：必须有登录用户。
-     *
-     * <p>不能靠「userId 为空时用空条件查一遍」兜过去——那会让未登录请求拿到一份
-     * 「什么都没有」的正常响应，与「你真的没有数据」无法区分。
-     */
+    /** 归属类接口的入口条件：必须有登录用户。 */
     public static void requireLogin(Long userId) {
         if (userId == null) {
             throw new BizException(ErrorCode.UNAUTHORIZED, "请先登录");

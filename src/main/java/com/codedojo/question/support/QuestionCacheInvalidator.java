@@ -6,7 +6,7 @@ import org.springframework.stereotype.Component;
 
 import java.util.Objects;
 
-/** 题目内容变更时唯一的缓存失效入口。用户状态与收藏不进入这些缓存。 */
+/** 题目内容变更时唯一的缓存失效入口。 */
 @Component
 public class QuestionCacheInvalidator {
 

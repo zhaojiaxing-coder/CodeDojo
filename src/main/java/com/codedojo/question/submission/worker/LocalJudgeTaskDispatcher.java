@@ -74,16 +74,7 @@ public class LocalJudgeTaskDispatcher implements JudgeTaskDispatcher {
         }
     }
 
-    /**
-     * 重试耗尽：结算成平台侧失败。
-     *
-     * <p>不这么做行会一直停在 queued，而 {@code StaleSubmissionRecoveryJob} 每 60 秒重投一次、
-     * 每一轮又失败三次——永不收敛，用户端只看到「排队中」。守卫
-     * {@code status='queued' AND worker_token IS NULL} 保证只结算确实无人持有的行，
-     * 不会覆盖别的 worker 正在判的任务。
-     *
-     * <p>具体 SQL 条件由 {@link SubmissionLifecycle} 独占维护。
-     */
+    /** 重试耗尽：结算成平台侧失败。 */
     private void markSystemFailure(Long submissionId) {
         submissionLifecycle.failIfUnclaimed(submissionId, FailureReason.SYSTEM_ERROR);
     }

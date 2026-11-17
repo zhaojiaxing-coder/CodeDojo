@@ -25,11 +25,7 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import java.io.IOException;
 import java.util.List;
 
-/**
- * 第一层鉴权：只决定“是否登录”，角色交给端点上的 {@code @PreAuthorize}。
- *
- * <p>归属校验不在这里，见 {@link com.codedojo.security.SecurityUtil#requireOwner}。
- */
+/** 第一层鉴权：只决定“是否登录”，角色交给端点上的 @PreAuthorize。 */
 @Configuration
 @EnableWebSecurity
 @EnableMethodSecurity

@@ -22,13 +22,7 @@ public class GlobalExceptionHandler {
                 .body(Result.error(e.code, e.getMessage()));
     }
 
-    /**
-     * 方法级安全（{@code @PreAuthorize}）拒绝时抛的是 Spring Security 的
-     * {@code AccessDeniedException}，它不经过 {@code BizException} 那条路——
-     * 没有这个 handler 会掉进下面的兜底变成 500「服务器内部错误」，
-     * 把「你没这个权限」谎报成平台故障。这里回成与 {@code SecurityUtil} 时代一致的
-     * 403 + FORBIDDEN 业务码，前端契约不变。
-     */
+    /** 方法级安全（@PreAuthorize）拒绝时抛的是 Spring Security 的 AccessDeniedException. */
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<Result<Void>> handleAccessDenied(AccessDeniedException e) {
         return ResponseEntity.status(HttpStatus.FORBIDDEN)

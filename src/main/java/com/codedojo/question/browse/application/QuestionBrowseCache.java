@@ -25,11 +25,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-/**
- * 题目目录中的稳定内容缓存。
- *
- * <p>用户做题状态和收藏不属于这里的缓存条目，读取时由列表投影按 user 叠加。
- */
+/** 题目目录中的稳定内容缓存。 */
 @Component
 public class QuestionBrowseCache {
 
@@ -54,10 +50,7 @@ public class QuestionBrowseCache {
         this.questionSummaryAssembler = questionSummaryAssembler;
     }
 
-    /**
-     * 只缓存无动态筛选的常见前 20 页；动态筛选必须先走
-     * {@link QuestionBrowseService#pageFiltered}，避免自由文本和组合条件放大缓存 key。
-     */
+    /** 只缓存无动态筛选的常见前 20 页；动态筛选必须先走 QuestionBrowseService#pageFiltered. */
     @Cacheable(value = QuestionCacheNames.PAGE, key = "#query.toString()",
             condition = "#query.page <= 20")
     public QuestionPageSnapshot page(QuestionQueryRequest query) {

@@ -54,11 +54,7 @@ public class SubmissionController {
                 slug, request.getCode(), user.getId(), request.getLanguage()));
     }
 
-    /**
-     * 全局提交记录：GET /api/submissions?verdict=AC&page=1&size=20
-     *
-     * <p>筛选与分页参数都走 URL——刷新、后退、分享链接都能还原现场。</p>
-     */
+    /** 全局提交记录：GET /api/submissions? */
     @GetMapping("/api/submissions")
     public Result<PageResult<SubmissionVO>> list(@Valid SubmissionQueryRequest query,
                                                  @AuthenticationPrincipal AuthenticatedPrincipal user) {

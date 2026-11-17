@@ -7,15 +7,7 @@ import lombok.NoArgsConstructor;
 
 import java.util.List;
 
-/**
- * 重审（re-audit）的结果。
- *
- * <p>默认是 dry-run：{@code dryRun=true} 时只报告「会发生什么」，一列都不写。
- * 真要落地必须显式传 {@code dryRun=false}。
- *
- * <p>{@code targetConvertStatus} 为 {@code null} 表示这一列不会被改动
- * （题目没有官方用例时即如此：既不该判通过，也没有理由把它锁死）。
- */
+/** 重审（re-audit）的结果。 */
 @Data
 public class ReAuditVO {
 

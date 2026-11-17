@@ -23,12 +23,7 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-/**
- * 判题结果落库（单一事务）：用例明细 + 提交终态 + 题目状态一次提交。
- * 缓存失效应由调用方在事务提交成功之后执行。
- * 幂等：submission_result 的唯一索引 uk_submission_case 是最终防线，
- * 写入前先检查明细是否已存在（重复消费只写一份）。
- */
+/** 判题结果落库（单一事务）：用例明细 + 提交终态 + 题目状态一次提交。 */
 @Slf4j
 @Service
 public class JudgeResultWriter {
@@ -137,12 +132,7 @@ public class JudgeResultWriter {
         applyStatus(userId, questionId, submissionId, verdict);
     }
 
-    /**
-     * 不看当前行的写入：{@code solved} 一旦达成不回退。
-     *
-     * <p>规则放在 SQL 条件里而不是「先读一遍再决定」——并发下读到的那份快照可能已经过期，
-     * 用它做判断会把刚拿到的 solved 打回 tried。
-     */
+    /** 不看当前行的写入：solved 一旦达成不回退。 */
     private void applyStatus(Long userId, Long questionId, Long submissionId, Verdict verdict) {
         if (verdict == Verdict.AC) {
             userQuestionProgressMapper.update(null, new UpdateWrapper<UserQuestionProgress>()

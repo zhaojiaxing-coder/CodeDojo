@@ -1,12 +1,7 @@
 package com.codedojo.judge.model;
 
 
-/**
- * 单输入「运行」结果：不做输出比对，仅编译并跑一次，捕获 stdout/stderr。
- *
- * <p>{@code verdict} 为 AC 只表示「程序正常退出」，不是判题通过；这与判题路径一样，
- * 与平台侧原因（{@code failureReason}）互斥。
- */
+/** 单输入「运行」结果：不做输出比对，仅编译并跑一次，捕获 stdout/stderr。 */
 public record RunReport(Verdict verdict, FailureReason failureReason, String stdout, String stderr, long timeMs) {
 
     public RunReport {

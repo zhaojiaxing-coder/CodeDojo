@@ -60,18 +60,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         filterChain.doFilter(request, response);
     }
 
-    /**
-     * 权限只认库里的角色，不认 token 里写了什么。
-     *
-     * <p>token 是自签式的：application-local.yaml 那把开发密钥就提交在仓库里，任何忘了
-     * 切到 deploy profile 的部署，别人都能自造一个 {@code role=ADMIN} 的 token 走通管理接口。
-     * 所以角色只认库内值，token 里的 role 仅作为兼容旧格式的载荷存在。
-     *
-     * <p>每次请求都回查用户状态：删号或停用必须立即让旧 token 失效，不能等 24 小时过期。
-     * 这是每请求一次主键查询的代价，换取账号撤销的确定性。
-     *
-     * @return 生效角色；null 表示该 token 不再对应任何可用身份
-     */
+    /** 权限只认库里的角色，不认 token 里写了什么。 */
     private UserRole effectiveRole(Long userId) {
         AppUser stored = appUserMapper.selectById(userId);
         if (stored == null || UserStatus.from(stored.getStatus()) != UserStatus.ACTIVE) {

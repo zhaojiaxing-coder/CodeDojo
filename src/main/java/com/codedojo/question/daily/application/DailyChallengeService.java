@@ -28,11 +28,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * 每日一题：用 {@code floorMod(epochDay, poolSize)} 从可判题池确定性选题，不建表、不依赖定时任务。
- *
- * <p>题池条件与提交流程共用，避免选出“点进去提交不了”的题。
- */
+/** 每日一题：用 floorMod(epochDay, poolSize) 从可判题池确定性选题，不建表、不依赖定时任务。 */
 @Service
 public class DailyChallengeService {
 
@@ -114,13 +110,7 @@ public class DailyChallengeService {
         return days;
     }
 
-    /**
-     * 可判题的题目，按 id 升序。
-     *
-     * <p>顺序必须确定：选题是「按下标取」，同一份数据下不同实例算出同一题靠的就是这个顺序。
-     * 用 {@link LinkedHashMap} 把顺序固定下来，而不是依赖 {@code selectBatchIds} 的返回顺序
-     * （它不保证顺序，换个驱动或索引就可能变）。
-     */
+    /** 可判题的题目，按 id 升序。 */
     private Map<Long, Question> judgeableQuestions() {
         List<JudgeCase> trusted = judgeCaseMapper.selectList(
                 JudgeCaseService.trustedCases().select("DISTINCT question_id").orderByAsc("question_id"));
@@ -171,13 +161,7 @@ public class DailyChallengeService {
         return byQuestion;
     }
 
-    /**
-     * 同一天可能同时出现在窗口里的多个日期上（题池小于窗口时），所以必须按日期过滤，
-     * 不能把该题的全部提交都算到每一天。
-     *
-     * <p>提交次数与 {@code StatsService} 的打卡口径一致：不论判定结果都算一次，
-     * 因为这里回答的是「今天动手了没有」，不是「今天对了几次」。
-     */
+    /** 同一天可能同时出现在窗口里的多个日期上（题池小于窗口时），所以必须按日期过滤， 不能把该题的全部提交都算到每一天。 */
     private DayStats summarize(List<Submission> submissions, LocalDate date) {
         long attempts = 0;
         boolean solved = false;

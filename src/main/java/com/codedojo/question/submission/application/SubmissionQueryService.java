@@ -71,12 +71,7 @@ public class SubmissionQueryService {
         return submissionVOs;
     }
 
-    /**
-     * 全局提交记录：按判定筛选 + 真分页。
-     *
-     * <p>取代原来的 {@code limit 100} 硬顶：提交量超过一百条之后，最早的历史
-     * 就此沉底，既翻不到也筛不出。筛选与分页参数都走 URL，刷新可还原。</p>
-     */
+    /** 全局提交记录：按判定筛选 + 真分页。 */
     public PageResult<SubmissionVO> listAllSubmissions(SubmissionQueryRequest query, Long userId) {
         SecurityUtil.requireLogin(userId);
         int pageNumber = Math.max(1, query.getPage() == null ? 1 : query.getPage());

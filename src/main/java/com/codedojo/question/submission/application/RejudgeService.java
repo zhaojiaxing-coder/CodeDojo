@@ -15,12 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
-/**
- * 管理员重判：把一条已完成的提交退回队列。
- *
- * <p>先清旧明细再退回队列，两步在同一事务里；投递放在 afterCommit，
- * 避免 worker 在事务提交前认领到旧的运行状态。</p>
- */
+/** 管理员重判：把一条已完成的提交退回队列。 */
 @Service
 public class RejudgeService {
 

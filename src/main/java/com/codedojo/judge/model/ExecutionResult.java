@@ -12,12 +12,7 @@ public class ExecutionResult {
     private String stderr;
     private boolean outputTruncated;
     private ExecutionFailureReason failureReason;
-    /**
-     * 判题工作目录的总占用超过上限，进程被看门狗终止。
-     *
-     * <p>刻意不是 {@link ExecutionFailureReason}：那里的每一项都意味着「平台没跑成、要重投」，
-     * 而写爆磁盘的是用户代码，判题平台本身没坏。混进去会让一次资源滥用变成整轮重投。
-     */
+    /** 判题工作目录的总占用超过上限，进程被看门狗终止。 */
     private boolean diskLimitExceeded;
 
     public ExecutionResult(int exitCode, boolean timedOut, String stdout, String stderr,

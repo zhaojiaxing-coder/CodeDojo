@@ -15,7 +15,7 @@ public class QuestionQueryRequest {
     private String search;
     @Pattern(regexp = "^$|todo|tried|solved")
     private String status;
-    /** frequency / difficulty / frontendId，白名单见 {@code QuestionBrowseCache#applySort} */
+    /** frequency / difficulty / frontendId. */
     private String sort = "frequency";
     /** asc / desc；缺省 desc，这样老的 {@code sort=frequency} 行为不变 */
     private String order = "desc";

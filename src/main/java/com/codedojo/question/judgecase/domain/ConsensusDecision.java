@@ -4,15 +4,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
-/**
- * 「共识自省」的纯判定：一条 AI 用例该被授信还是判为可疑，只取决于参考解在它上面的表现。
- *
- * <p>判定不碰数据库、不启动进程。调用方负责把每条参考解跑一遍并归一化输出，
- * 本类只做「锚定是否够、是否有解跑挂、输出是否唯一」这三件事。
- *
- * <p>{@code confidence} 为 {@code null} 表示「置信度保持不变」——参考解不足时
- * 这条用例会被停用，但它此前是不是 consensus 并没有被新的证据推翻。
- */
+/** 「共识自省」的纯判定：一条 AI 用例该被授信还是判为可疑，只取决于参考解在它上面的表现。 */
 public record ConsensusDecision(String confidence, int enabled, String expectedOutput, String reason) {
 
     /** 参考解不足（< 2），无法形成共识。 */
@@ -43,10 +35,7 @@ public record ConsensusDecision(String confidence, int enabled, String expectedO
         }
     }
 
-    /**
-     * 折叠判定：参考解不足 → 停用；有解跑挂 → 可疑；输出多于一种 → 可疑；否则 → 共识。
-     * 宁可少不能多：任何一处不确定都落回 suspect。
-     */
+    /** 折叠判定：参考解不足 → 停用；有解跑挂 → 可疑；输出多于一种 → 可疑；否则 → 共识。 */
     public static ConsensusDecision of(int anchoredCount, List<ReferenceRun> runs) {
         if (anchoredCount < 2) {
             return insufficientReferences(anchoredCount);

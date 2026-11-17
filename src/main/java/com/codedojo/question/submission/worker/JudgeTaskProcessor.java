@@ -105,10 +105,7 @@ public class JudgeTaskProcessor {
         submissionLifecycle.release(submissionId, workerToken);
     }
 
-    /**
-     * 终态只由 status 决定。改造前 status 不合法时会退回去看 verdict 是不是 queued/running，
-     * 那是「同一件事两个字段各说一遍」的产物；现在 status 是唯一来源。
-     */
+    /** 终态只由 status 决定。 */
     private boolean isTerminal(Submission submission) {
         return SubmissionStatus.isTerminal(submission.getStatus());
     }

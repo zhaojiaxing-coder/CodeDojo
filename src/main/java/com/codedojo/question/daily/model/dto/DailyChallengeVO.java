@@ -5,12 +5,7 @@ import lombok.Data;
 
 import java.util.List;
 
-/**
- * 每日一题：今天的题目 + 当天的完成情况 + 最近几天的记录。
- *
- * <p>「今天」按应用时区（{@code app.time-zone}）算，与 {@code StatsService} 的连续打卡、
- * {@code recent14Days} 用同一个 {@link java.time.Clock}，避免同一份数据在两个页面上按不同时区切日。
- */
+/** 每日一题：今天的题目 + 当天的完成情况 + 最近几天的记录。 */
 @Data
 public class DailyChallengeVO {
 

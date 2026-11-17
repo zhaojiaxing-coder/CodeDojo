@@ -21,16 +21,7 @@ import org.springframework.stereotype.Component;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * 重审计的「只读计算」阶段：不写任何一列，只回答「如果现在重审，会发生什么」。
- *
- * <p>它取代了原先 {@code ReplayValidator} 与 {@code ConsensusAuditor} 里「边算边写」的逻辑；
- * 后者有两个直接后果：一是 dry-run 无从实现，二是算到一半失败会留下半改状态
- * （ConsensusAuditor 先把全部 AI 用例停用，再因为锚定不足提前 return）。
- *
- * <p>已知的保守行为（与改造前保持一致，未擅自更改）：题目没有任何官方用例时，
- * 全部参考解都视为「已锚定」。这是一个真空通过的口子，是否收紧需要单独决策。
- */
+/** 重审计的「只读计算」阶段：不写任何一列，只回答「如果现在重审，会发生什么」。 */
 @Component
 public class ReAuditPlanner {
 
@@ -77,14 +68,7 @@ public class ReAuditPlanner {
                 replay.reason(), caseTransitions, anchored.size(), blocked);
     }
 
-    /**
-     * 转换状态只由参考解决定，起步模板不参与。
-     *
-     * <p>起步模板（{@code question.main_template}）的真实内容是给编辑器用的空骨架，拿它当
-     * 正确性 oracle 等于用一个从未打算解出题目的程序去判题，结论必然是「跑不过」——而
-     * 「跑不过」会被写成 {@code 待修复}，判题随即拒绝该题，Java 侧又没有编辑题目的端点，
-     * 一次 apply 就不可恢复。锚定参考解（能通过全部官方用例的那批）才是可用的证据。
-     */
+    /** 转换状态只由参考解决定，起步模板不参与。 */
     private ReplayDecision replayDecision(List<JudgeCase> officials, List<ReferenceSolution> anchored) {
         if (officials.isEmpty()) {
             return ReplayDecision.noOfficialCases();

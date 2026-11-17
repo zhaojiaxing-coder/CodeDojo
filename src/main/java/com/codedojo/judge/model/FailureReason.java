@@ -1,10 +1,6 @@
 package com.codedojo.judge.model;
 
-/**
- * 平台侧没能产出判题结果的原因。
- *
- * <p>与 {@link Verdict} 互斥：一条提交要么有用户代码的结果，要么有平台侧原因，不会两者都有。
- */
+/** 平台侧没能产出判题结果的原因。 */
 public enum FailureReason {
     /** 题目没有任何可信用例（official / consensus / approved）。 */
     NO_TEST_CASE,
