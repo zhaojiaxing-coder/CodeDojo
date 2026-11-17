@@ -11,6 +11,7 @@ public enum ErrorCode {
     UNAUTHORIZED(40100, HttpStatus.UNAUTHORIZED, "未登录或登录已过期"),
     FORBIDDEN(40300, HttpStatus.FORBIDDEN, "无权访问"),
     SUBMISSION_NOT_FOUND(40403, HttpStatus.NOT_FOUND, "提交记录不存在"),
+    SUBMISSION_NOT_REJUDGEABLE(40902, HttpStatus.CONFLICT, "只有已完成的提交可以重新判题"),
     TAG_NOT_FOUND(40404, HttpStatus.NOT_FOUND, "标签不存在"),
     JUDGE_CASE_NOT_FOUND(40405, HttpStatus.NOT_FOUND, "用例不存在"),
     REFERENCE_NOT_FOUND(40406, HttpStatus.NOT_FOUND, "参考解不存在"),

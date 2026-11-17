@@ -90,6 +90,22 @@ public class SubmissionLifecycle {
                 .set("failure_reason", reason.name())) == 1;
     }
 
+    /** 把已完成的提交退回队列，并清空上一次的判题结果字段。 */
+    public boolean requeueForRejudge(Long submissionId) {
+        return submissionMapper.update(null, new UpdateWrapper<Submission>()
+                .eq("id", submissionId)
+                .eq("status", SubmissionStatus.DONE.value)
+                .set("status", SubmissionStatus.QUEUED.value)
+                .set("verdict", null)
+                .set("failure_reason", null)
+                .set("time_ms", null)
+                .set("compile_error", null)
+                .set("passed_count", null)
+                .set("total_count", null)
+                .set("worker_token", null)
+                .set("lease_until", null)) == 1;
+    }
+
     /** 批量回收租约失效的 running 行。 */
     public int requeueExpired(LocalDateTime now) {
         return submissionMapper.update(null, new UpdateWrapper<Submission>()
