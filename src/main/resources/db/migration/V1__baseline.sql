@@ -140,6 +140,30 @@ CREATE TABLE IF NOT EXISTS question_status (
     PRIMARY KEY (user_id, question_id)
 );
 
+CREATE TABLE IF NOT EXISTS question_solution (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    question_id BIGINT NOT NULL,
+    user_id BIGINT NOT NULL,
+    title VARCHAR(128) NOT NULL,
+    content TEXT NOT NULL,
+    -- 代码是可选的；没有代码时 language 也为 NULL
+    language VARCHAR(16),
+    code TEXT,
+    like_count INT NOT NULL DEFAULT 0,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    -- 一人一题一篇：防刷屏，也让「编辑我的题解」有确定目标
+    UNIQUE KEY uk_solution_question_user (question_id, user_id),
+    KEY idx_solution_question_hot (question_id, like_count, id)
+);
+
+CREATE TABLE IF NOT EXISTS question_solution_like (
+    solution_id BIGINT NOT NULL,
+    user_id BIGINT NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (solution_id, user_id)
+);
+
 CREATE TABLE IF NOT EXISTS favorite (
     user_id BIGINT NOT NULL,
     question_id BIGINT NOT NULL,

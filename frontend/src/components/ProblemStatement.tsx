@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import type { QuestionNeighbors } from '../api/questions';
 import type {
   QuestionDetail,
@@ -50,6 +51,12 @@ export default function ProblemStatement({
         <div className="title-actions">
           <StarButton favorited={favorite} onToggle={onToggleFavorite} />
           <AddToListButton variant="pill" questionId={question.id} />
+          <Link
+            className="link-pill"
+            to={`/questions/${question.slug}/solutions`}
+          >
+            题解
+          </Link>
         </div>
       </div>
 

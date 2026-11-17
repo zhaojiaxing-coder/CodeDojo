@@ -314,3 +314,44 @@ export interface DailyChallenge {
   /** 最近若干天（含今天），按日期升序 */
   recent: DailyHistoryItem[];
 }
+
+/** 题解摘要，对应后端 `SolutionSummaryVO` */
+export interface SolutionSummary {
+  id: number;
+  questionId: number;
+  questionSlug: string | null;
+  questionTitle: string | null;
+  title: string;
+  language: string | null;
+  likeCount: number;
+  liked: boolean;
+  /** false = 还没通过这道题，后端不下发正文 */
+  unlocked: boolean;
+  authorId: number;
+  /** 作者已注销时为 null */
+  authorName: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** 题解详情，对应后端 `SolutionVO` */
+export interface SolutionDetail extends SolutionSummary {
+  content: string;
+  code: string | null;
+}
+
+/** 题解区入口状态，对应后端 `SolutionStateVO` */
+export interface SolutionState {
+  canWrite: boolean;
+  unlocked: boolean;
+  questionTitle: string;
+  mine: SolutionSummary | null;
+}
+
+/** 发布/编辑题解的请求体 */
+export interface SolutionSaveRequest {
+  title: string;
+  content: string;
+  language: string | null;
+  code: string | null;
+}

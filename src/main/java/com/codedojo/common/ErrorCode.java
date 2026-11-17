@@ -10,12 +10,16 @@ public enum ErrorCode {
     WRONG_PASSWORD(40101, HttpStatus.UNAUTHORIZED, "用户名或密码错误"),
     UNAUTHORIZED(40100, HttpStatus.UNAUTHORIZED, "未登录或登录已过期"),
     FORBIDDEN(40300, HttpStatus.FORBIDDEN, "无权访问"),
+    /** 题解未解锁：还没通过这道题。 */
+    SOLUTION_LOCKED(40301, HttpStatus.FORBIDDEN, "先通过这道题才能查看题解"),
     SUBMISSION_NOT_FOUND(40403, HttpStatus.NOT_FOUND, "提交记录不存在"),
     SUBMISSION_NOT_REJUDGEABLE(40902, HttpStatus.CONFLICT, "只有已完成的提交可以重新判题"),
+    SOLUTION_EXISTS(40903, HttpStatus.CONFLICT, "这道题你已经写过题解"),
     TAG_NOT_FOUND(40404, HttpStatus.NOT_FOUND, "标签不存在"),
     JUDGE_CASE_NOT_FOUND(40405, HttpStatus.NOT_FOUND, "用例不存在"),
     REFERENCE_NOT_FOUND(40406, HttpStatus.NOT_FOUND, "参考解不存在"),
     QUESTION_COLLECTION_NOT_FOUND(40407, HttpStatus.NOT_FOUND, "题单不存在"),
+    SOLUTION_NOT_FOUND(40408, HttpStatus.NOT_FOUND, "题解不存在"),
     INVALID_PARAM(40000, HttpStatus.BAD_REQUEST, "参数不合法"),
     /** 题目不可判题：转换未通过校验，或暂无任何可信用例。 */
     QUESTION_NOT_READY(40002, HttpStatus.BAD_REQUEST, "题目暂不可判题"),

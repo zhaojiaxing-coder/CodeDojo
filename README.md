@@ -9,6 +9,7 @@
 ## ✨ 功能特性
 
 - **题库**：题目列表 / 详情 / 随机刷题，难度、标签、做题状态（todo/tried/solved）筛选，收藏与计划列表
+- **题解社区**：通过题目后可发布题解（一人一题一篇，Markdown 正文 + 可选代码），标题与点赞数公开、正文仅通过者可见；支持点赞、编辑与作者/管理员删除
 - **每日一题**：按自然日从**可判题**题池里确定性轮转一道（同一天任何设备、任何实例都是同一题），附带最近 7 天做没做、提交几次的记录；不建表、不依赖定时任务
 - **判题**：「运行」支持单输入调试与官方示例逐例运行；「提交」走 **Kafka 异步判题队列**，前端轮询结果
 - **多语言**：Java / Python / Go / JavaScript 四种判题引擎（编译 → 沙箱进程执行 → 输出比对）
@@ -155,13 +156,17 @@ UPDATE app_user SET role = 'ADMIN' WHERE username = '你的用户名';
 | 用例 | POST /api/judge-cases/{id}/approve · /reject | 管理员审核 |
 | 用例 | POST /api/questions/{slug}/re-audit | 管理员：转换回放 + 共识审计 |
 | 语言 | GET /api/languages | 判题语言列表 |
+| 题解 | GET /api/questions/{slug}/solutions · /solutions/state | 题解列表（未通过只给标题）/ 题解区状态 |
+| 题解 | GET /api/solutions/{id} · GET /api/my/solutions | 题解正文 / 我写过的题解 |
+| 题解 | POST /api/questions/{slug}/solutions · PUT/DELETE /api/solutions/{id} | 发布 / 编辑 / 删除 |
+| 题解 | POST /api/solutions/{id}/like | 点赞开关 |
 
 ## 📁 目录结构
 
 ```text
 .
 ├── src/main/java/com/codedojo/   # Spring Boot 后端
-│   ├── question/                 # 题目功能链：浏览/用例/草稿/进度/提交/每日一题
+│   ├── question/                 # 题目功能链：浏览/用例/草稿/进度/提交/每日一题/题解
 │   ├── judge/                    # 纯判题内核：engine/executor/language/model
 │   ├── auth/                     # 注册、登录与用户模型
 │   ├── security/                 # JWT / 角色 / 安全配置
