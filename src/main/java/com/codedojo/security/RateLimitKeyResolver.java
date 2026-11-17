@@ -1,4 +1,4 @@
-package com.codedojo.common;
+package com.codedojo.security;
 
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.web.servlet.HandlerMapping;

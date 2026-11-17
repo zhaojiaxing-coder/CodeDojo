@@ -1,4 +1,4 @@
-package com.codedojo.common;
+package com.codedojo.security;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
