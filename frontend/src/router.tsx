@@ -1,6 +1,6 @@
 import { Suspense, lazy } from 'react';
 import { Navigate, Outlet, Route, Routes } from 'react-router-dom';
-import { isAuthenticated } from './api/client';
+import { isAdmin, isAuthenticated } from './api/client';
 import ErrorBoundary from './components/ErrorBoundary';
 import NavBar from './components/NavBar';
 import { useUnauthorizedRedirect } from './hooks/useUnauthorizedRedirect';
@@ -11,6 +11,8 @@ import { useUnauthorizedRedirect } from './hooks/useUnauthorizedRedirect';
  * 现在每个页面按需加载，并用 Suspense 给出统一的加载态。
  */
 const DailyPage = lazy(() => import('./pages/DailyPage'));
+const AdminCasesPage = lazy(() => import('./pages/AdminCasesPage'));
+const AdminSubmissionsPage = lazy(() => import('./pages/AdminSubmissionsPage'));
 const FavoritesPage = lazy(() => import('./pages/FavoritesPage'));
 const ListDetailPage = lazy(() => import('./pages/ListDetailPage'));
 const ListsPage = lazy(() => import('./pages/ListsPage'));
@@ -30,6 +32,14 @@ function PageFallback() {
 function RequireAuth() {
   if (!isAuthenticated()) {
     return <Navigate to="/login" replace />;
+  }
+  return <Outlet />;
+}
+
+function RequireAdmin() {
+  // 前端只负责收起入口；每个管理接口后端都有 @PreAuthorize('hasRole(ADMIN)')
+  if (!isAdmin()) {
+    return <Navigate to="/questions" replace />;
   }
   return <Outlet />;
 }
@@ -76,6 +86,10 @@ export default function AppRoutes() {
           <Route path="/stats" element={<StatsPage />} />
           <Route path="/lists" element={<ListsPage />} />
           <Route path="/lists/:id" element={<ListDetailPage />} />
+          <Route element={<RequireAdmin />}>
+            <Route path="/admin/cases" element={<AdminCasesPage />} />
+            <Route path="/admin/submissions" element={<AdminSubmissionsPage />} />
+          </Route>
         </Route>
       </Route>
       <Route path="*" element={<Navigate to="/questions" replace />} />

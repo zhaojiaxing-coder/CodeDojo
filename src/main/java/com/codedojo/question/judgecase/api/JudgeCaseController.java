@@ -2,11 +2,13 @@ package com.codedojo.question.judgecase.api;
 
 import com.codedojo.common.RateLimit;
 import com.codedojo.common.Result;
-import com.codedojo.question.judgecase.model.dto.ReAuditVO;
+import com.codedojo.question.judgecase.application.AdminCaseService;
+import com.codedojo.question.judgecase.application.JudgeCaseService;
+import com.codedojo.question.judgecase.model.dto.AdminCaseVO;
 import com.codedojo.question.judgecase.model.dto.JudgeCaseRequest;
 import com.codedojo.question.judgecase.model.dto.JudgeCaseVO;
+import com.codedojo.question.judgecase.model.dto.ReAuditVO;
 import com.codedojo.security.AuthenticatedPrincipal;
-import com.codedojo.question.judgecase.application.JudgeCaseService;
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -23,9 +25,18 @@ import java.util.List;
 public class JudgeCaseController {
 
     private final JudgeCaseService judgeCaseService;
+    private final AdminCaseService adminCaseService;
 
-    public JudgeCaseController(JudgeCaseService judgeCaseService) {
+    public JudgeCaseController(JudgeCaseService judgeCaseService, AdminCaseService adminCaseService) {
         this.judgeCaseService = judgeCaseService;
+        this.adminCaseService = adminCaseService;
+    }
+
+    /** 管理端待审核队列：GET /api/admin/judge-cases */
+    @PreAuthorize("hasRole('ADMIN')")
+    @GetMapping("/api/admin/judge-cases")
+    public Result<List<AdminCaseVO>> pendingCases() {
+        return Result.ok(adminCaseService.listPending());
     }
 
     /** 普通用户只拿得到题目自带的官方示例；非官方用例与审核字段仅管理员可见。 */

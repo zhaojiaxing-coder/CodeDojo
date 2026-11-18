@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { login, register } from '../api/auth';
-import { errorMessage, isAborted, setToken, setUsername } from '../api/client';
+import { errorMessage, isAborted, setRole, setToken, setUsername } from '../api/client';
 
 export default function LoginPage() {
   const navigate = useNavigate();
@@ -23,6 +23,7 @@ export default function LoginPage() {
           : await register({ username, password, email: email || undefined });
       setToken(response.token);
       setUsername(response.username || username);
+      setRole(response.role || '');
       void navigate('/questions');
     } catch (err) {
       // 主动取消 / 超时取消的请求不产生用户可见的错误文案

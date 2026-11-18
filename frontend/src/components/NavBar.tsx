@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
-import { clearToken, getUsername } from '../api/client';
+import { clearToken, getUsername, isAdmin } from '../api/client';
 
 export default function NavBar() {
   const navigate = useNavigate();
@@ -30,6 +30,12 @@ export default function NavBar() {
         <NavLink to="/favorites">收藏</NavLink>
         <NavLink to="/tags">标签</NavLink>
         <NavLink to="/stats">统计</NavLink>
+        {isAdmin() && (
+          <>
+            <NavLink to="/admin/cases">用例审核</NavLink>
+            <NavLink to="/admin/submissions">提交运维</NavLink>
+          </>
+        )}
       </div>
       <div className="spacer" />
       <input

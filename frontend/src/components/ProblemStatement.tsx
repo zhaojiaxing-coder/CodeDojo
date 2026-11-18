@@ -1,4 +1,7 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { addJudgeCase } from '../api/judgeCases';
+import { errorMessage } from '../api/client';
 import type { QuestionNeighbors } from '../api/questions';
 import type {
   QuestionDetail,
@@ -41,6 +44,34 @@ export default function ProblemStatement({
   onNavigate,
   onFilterTag,
 }: ProblemStatementProps) {
+  const [caseFormOpen, setCaseFormOpen] = useState(false);
+  const [caseInput, setCaseInput] = useState('');
+  const [caseOutput, setCaseOutput] = useState('');
+  const [caseTip, setCaseTip] = useState('');
+  const [submittingCase, setSubmittingCase] = useState(false);
+
+  async function submitCase() {
+    if (!caseInput.trim() || !caseOutput.trim()) {
+      setCaseTip('输入与期望输出都不能为空');
+      return;
+    }
+    setSubmittingCase(true);
+    setCaseTip('');
+    try {
+      await addJudgeCase(question.slug, {
+        inputText: caseInput,
+        expectedOutput: caseOutput,
+      });
+      setCaseInput('');
+      setCaseOutput('');
+      setCaseTip('已提交，管理员审核通过后参与正式判题');
+    } catch (err) {
+      setCaseTip(errorMessage(err, '提交失败'));
+    } finally {
+      setSubmittingCase(false);
+    }
+  }
+
   return (
     <div className="stmt">
       <div className="title-row">
@@ -57,8 +88,42 @@ export default function ProblemStatement({
           >
             题解
           </Link>
+          <button
+            type="button"
+            className="link-pill"
+            onClick={() => setCaseFormOpen((v) => !v)}
+          >
+            {caseFormOpen ? '收起用例投稿' : '补充用例'}
+          </button>
         </div>
       </div>
+
+      {caseFormOpen && (
+        <div className="section">
+          <h3>补充测试用例</h3>
+          <p className="r-meta">投稿用例默认待审核，不参与正式判题。</p>
+          <textarea
+            aria-label="用例输入"
+            placeholder="输入"
+            value={caseInput}
+            onChange={(e) => setCaseInput(e.target.value)}
+            rows={3}
+          />
+          <textarea
+            aria-label="用例期望输出"
+            placeholder="期望输出"
+            value={caseOutput}
+            onChange={(e) => setCaseOutput(e.target.value)}
+            rows={3}
+          />
+          <div className="subs-actions">
+            <button type="button" disabled={submittingCase} onClick={submitCase}>
+              {submittingCase ? '提交中…' : '提交用例'}
+            </button>
+            {caseTip && <span className="r-meta">{caseTip}</span>}
+          </div>
+        </div>
+      )}
 
       <div className="chips">
         <StatusBadge status={status} />

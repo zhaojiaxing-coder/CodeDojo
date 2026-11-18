@@ -234,6 +234,44 @@ export interface SubmissionVO {
 export interface AuthUser {
   token: string;
   username?: string;
+  role?: string;
+}
+
+/** 管理端候选用例（后端 JudgeCaseController.pendingCases） */
+export interface AdminCaseVO {
+  id: number;
+  slug: string;
+  questionTitle: string;
+  inputText: string;
+  expectedOutput: string;
+  source: string;
+  confidence: string;
+  enabled: number;
+}
+
+/** 重审结果（后端 ReAuditVO），字段与 wire 名一一对应 */
+export interface ReAuditVO {
+  dryRun: boolean;
+  convertOk: boolean;
+  currentConvertStatus: string;
+  projectedConvertStatus: string;
+  convertReason: string;
+  anchoredReferences: number;
+  consensusCount: number;
+  suspectCount: number;
+  casesToDisable: number;
+  casesToEnable: number;
+  expectedOutputRewrites: number;
+  changes: Array<{
+    caseId: number;
+    fromEnabled: number | null;
+    toEnabled: number;
+    fromConfidence: string | null;
+    toConfidence: string;
+    toExpectedOutput: string;
+    reason: string;
+  }>;
+  blockedReasons: string[];
 }
 
 export interface TagItem {

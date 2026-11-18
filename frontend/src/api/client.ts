@@ -17,6 +17,7 @@ import { ContractError } from './decode';
 
 const TOKEN_KEY = 'codedojo.token';
 const USERNAME_KEY = 'codedojo.username';
+const ROLE_KEY = 'codedojo.role';
 
 /** 默认超时：判题编译上限 10s + 运行 5s，30s 足够，同时避免请求永久挂起 */
 export const DEFAULT_TIMEOUT_MS = 30_000;
@@ -91,6 +92,7 @@ export function setToken(token: string): void {
 export function clearToken(): void {
   localStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(USERNAME_KEY);
+  localStorage.removeItem(ROLE_KEY);
 }
 
 export function getUsername(): string {
@@ -99,6 +101,19 @@ export function getUsername(): string {
 
 export function setUsername(username: string): void {
   localStorage.setItem(USERNAME_KEY, username);
+}
+
+/** 管理端入口按角色显示；后端每个管理接口仍有独立的 @PreAuthorize。 */
+export function getRole(): string {
+  return localStorage.getItem(ROLE_KEY) ?? '';
+}
+
+export function setRole(role: string): void {
+  localStorage.setItem(ROLE_KEY, role);
+}
+
+export function isAdmin(): boolean {
+  return getRole() === 'ADMIN';
 }
 
 export function isAuthenticated(): boolean {
