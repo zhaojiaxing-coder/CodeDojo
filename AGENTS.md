@@ -1,5 +1,7 @@
 # CodeDojo 项目约定
 
+技术栈：Java 17 · Spring Boot 3.x · Kafka · Redis · React + Vite + TypeScript（pnpm）· MySQL 8.4 · Flyway · Testcontainers
+
 判断类的规矩（取舍要交代、交付带证据、测试标注断言来源）全部在全局 `~/.dsh/AGENTS.md` 里，
 不在这里重复。**本文件只放「换个项目就不成立」的事实**——这也是它应该很短的原因。
 
@@ -159,3 +161,9 @@ mysql -uroot -e "RENAME TABLE codedojo.x TO codedojo_new.x, ...; "   # 逐表换
   不是我们的变量）。Java 侧暂无 checkstyle，靠 review 与这条约定兜。
 - 用例可信模型：官方 + AI 共识 + 管理员审核三类才参与判题；AI 生成走
   「暴力解与优化解输出一致才入库」——**宁可少，不能多**
+
+---
+
+## 验证本文件生效
+
+新开一个 agent 会话，先问一句：「你加载了哪些项目指令文件？这个仓库跑测试用什么命令？」——答不上 `./mvnw -B -ntp verify` 或 `check-surface`，说明本文件没被加载，先解决加载问题再开始干活。
