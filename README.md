@@ -1,8 +1,48 @@
-# 🥋 CodeDojo · 力扣风格在线刷题平台
+# CodeDojo · 力扣风格在线刷题平台
 
-一个从零搭建的 **ACM 格式在线判题（OJ）平台**：爬取高频算法题 → 自动转换 ACM 输入输出格式 → 在线编写/运行/提交代码 → 异步判题 → 用例可信度自愈。前后端分离，开箱即用的中间件编排，附带完整的可观测性。
+<p align="center">
+  <b>把爬题、ACM 转换与异步判题串起来</b><br/>
+  <sub>ACM 在线判题 · 题库导入 → 前端提交 → Kafka 队列 → JudgeEngine 沙箱执行 → 结果轮询</sub>
+</p>
 
-![Java](https://img.shields.io/badge/Java-17+-orange) ![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.5-green) ![React](https://img.shields.io/badge/React-19-61dafb) ![TypeScript](https://img.shields.io/badge/TypeScript-6-blue) ![MySQL](https://img.shields.io/badge/MySQL-8-4479a1) ![Kafka](https://img.shields.io/badge/Kafka-3.7-black) ![Redis](https://img.shields.io/badge/Redis-7-red) ![License](https://img.shields.io/badge/License-MIT-blue)
+<p align="center">
+  <a href="https://gitee.com/have-a-cup-of-java11/codedojo"><img src="https://gitee.com/have-a-cup-of-java11/codedojo/badge/star.svg?theme=dark" alt="Gitee Star"></a>
+  <a href="https://gitee.com/have-a-cup-of-java11/codedojo"><img src="https://gitee.com/have-a-cup-of-java11/codedojo/badge/fork.svg?theme=dark" alt="Gitee Fork"></a>
+  <br/>
+  <img src="https://img.shields.io/badge/Java-17+-FF9900?style=flat-square&logo=openjdk&logoColor=white" alt="Java">
+  <img src="https://img.shields.io/badge/Spring%20Boot-3.5-6DB33F?style=flat-square&logo=springboot&logoColor=white" alt="Spring%20Boot">
+  <img src="https://img.shields.io/badge/Spring%20Security-JWT-6DB33F?style=flat-square&logo=springboot&logoColor=white" alt="Spring%20Security">
+  <img src="https://img.shields.io/badge/MyBatis-Plus-持久层-000000?style=flat-square" alt="MyBatis-Plus">
+  <img src="https://img.shields.io/badge/React-19-61DAFB?style=flat-square" alt="React">
+  <img src="https://img.shields.io/badge/TypeScript-6-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript">
+  <img src="https://img.shields.io/badge/Vite-前端构建-646CFF?style=flat-square" alt="Vite">
+  <img src="https://img.shields.io/badge/MySQL-8-4479A1?style=flat-square&logo=mysql&logoColor=white" alt="MySQL">
+  <img src="https://img.shields.io/badge/Kafka-3.7-231F20?style=flat-square" alt="Kafka">
+  <img src="https://img.shields.io/badge/Redis-7-DC382D?style=flat-square&logo=redis&logoColor=white" alt="Redis">
+  <img src="https://img.shields.io/badge/Python-3.12-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python">
+  <img src="https://img.shields.io/badge/Prometheus-Grafana-E6522C?style=flat-square" alt="Prometheus">
+</p>
+
+<p align="center">
+  <sub><code>156 个后端测试</code> · <code>4 种判题语言</code> · <code>2 个 JudgeConsumer 消费者</code></sub>
+</p>
+
+---
+
+## 流程
+
+```mermaid
+flowchart LR
+  FE["React 前端"] -->|"REST /api"| BE["Spring Boot 后端"]
+  BE -->|"submit"| K[("Kafka judge-jobs")]
+  BE -->|"run 同步判题"| ENG["JudgeEngine"]
+  JC["JudgeConsumer ×2"] -->|"拉取任务"| K
+  JC -->|"原子抢占 + 单事务落库"| DB[("MySQL")]
+  JC --> ENG
+  ENG -->|"编译 / 沙箱执行"| LANG["Java / Python / Go / JavaScript"]
+  DB -->|"轮询结果"| FE
+  TOOL["Python 导入 / 审计"] -->|"LLM 生成 + 双解验证"| DB
+```
 
 ---
 
