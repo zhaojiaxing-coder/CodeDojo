@@ -1,0 +1,86 @@
+// Java 侧接入示例 —— 不是源码，不要直接放进 src/main/java。
+//
+// 用法：确认要切换后，把本文件复制为
+//   src/main/java/com/codedojo/judge/executor/RustProcessExecutor.java
+// 并把 ProcessExecutor 上的 @Component 去掉（或改成 @Primary 的反向选择）。
+// 这一步刻意留空：改 judge/** 属于高危面，需要单独一轮、带 full verify 与
+// 变异测试来确认，不能和「加一个独立 runner」混在同一改动里。
+//
+// 契约保证：ExecutionRequest/ExecutionResult 是同一个 bean，字段一一对应，
+// JudgeEngine 一行都不用改。本适配器只负责序列化请求、启动 runner、解析响应。
+
+package com.codedojo.judge.executor;
+
+import com.codedojo.judge.model.ExecutionFailureReason;
+import com.codedojo.judge.model.ExecutionRequest;
+import com.codedojo.judge.model.ExecutionResult;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.TimeUnit;
+
+@Component
+public class RustProcessExecutor implements JudgeExecutor {
+
+    private final ObjectMapper objectMapper;
+    private final String runnerPath;
+    private final long runnerTimeoutMs;
+
+    public RustProcessExecutor(
+            ObjectMapper objectMapper,
+            @Value("${judge.runner-path:/opt/codedojo/codedojo-judge-runner}") String runnerPath,
+            @Value("${judge.runner-timeout-ms:15000}") long runnerTimeoutMs) {
+        this.objectMapper = objectMapper;
+        this.runnerPath = runnerPath;
+        this.runnerTimeoutMs = runnerTimeoutMs;
+    }
+
+    @Override
+    public ExecutionResult execute(ExecutionRequest request) {
+        Process process = null;
+        try {
+            ProcessBuilder builder = new ProcessBuilder(runnerPath);
+            // runner 只吃环境变量，不继承应用进程的其他环境；PATH 必须保留，
+            // 否则 runner 内部的 javac/python3/go 全部找不到。
+            builder.environment().put("PATH", System.getenv("PATH"));
+
+            process = builder.start();
+            String payload = objectMapper.writeValueAsString(request) + "\n";
+            try (var stdin = process.getOutputStream()) {
+                stdin.write(payload.getBytes(StandardCharsets.UTF_8));
+            }
+
+            // runner 保证「要么输出一行合法 JSON，要么非 0 退出写 stderr」，
+            // 所以读不到一行就是平台故障，不能当成用户结果。
+            BufferedReader stdout = new BufferedReader(
+                    new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8));
+            String line = stdout.readLine();
+            if (line == null) {
+                return ExecutionResult.infrastructureFailure(
+                        ExecutionFailureReason.PROCESS_START_FAILED, "runner 未返回响应");
+            }
+            ExecutionResult result = objectMapper.readValue(line, ExecutionResult.class);
+            if (!process.waitFor(runnerTimeoutMs, TimeUnit.MILLISECONDS)) {
+                process.destroyForcibly();
+                return ExecutionResult.infrastructureFailure(
+                        ExecutionFailureReason.PROCESS_WAIT_FAILED, "runner 超时未退出");
+            }
+            return result;
+        } catch (IOException e) {
+            return ExecutionResult.infrastructureFailure(
+                    ExecutionFailureReason.PROCESS_START_FAILED, e.getMessage());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            if (process != null) {
+                process.destroyForcibly();
+            }
+            return ExecutionResult.infrastructureFailure(
+                    ExecutionFailureReason.PROCESS_WAIT_FAILED, e.getMessage());
+        }
+    }
+}

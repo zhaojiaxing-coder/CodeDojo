@@ -1,0 +1,15 @@
+[package]
+name = "codedojo-judge-runner"
+version = "0.1.0"
+edition = "2021"
+description = "CodeDojo 判题执行内核：与 Java ProcessExecutor 语义等价的独立进程"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+libc = "0.2"
+
+[profile.release]
+strip = true
+lto = true
+codegen-units = 1
