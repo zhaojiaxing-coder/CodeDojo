@@ -53,3 +53,11 @@ com.codedojo
 | 3 | refactor/dedupe-progress-status-lookup | 做题状态读取 3 处实现收敛为 support/UserProgressLookup 单一权威（含单题/批量双入口、单一 TODO 兜底），browse 装配器移除 mapper 直依赖。全量 172 用例绿 | ✅ 已完成 |
 | 4 | refactor/judge-engine-compile-extract | 高危面 JudgeEngine 编译段 10 行克隆抽取为 compileWorkspace 单一实现，异常/返回语义逐分支保留。全量 verify（含打包）172 用例绿 | ✅ 已完成 |
 | 5 | chore/ignore-and-draft-clone | 草稿定位口径收敛为 locateDraft+DraftScope（getDraft/saveDraft 共享 7 行前置）；.gitignore 补 /sync/_bak_*/ 消 status 噪音。全量 verify 172 用例绿 | ✅ 已完成 |
+
+## 收敛状态（2026-12-07）
+
+- **P1 全部完成**：守卫变异审计（T1）、依赖守卫补强+实体归位（T2）、状态口径归一（T3）、高危面克隆抽取（T4）。
+- **P2 完成 2/3**：T5（ignore 收口）、T6（草稿定位归一）；T7 阻塞于 Rust 工具链（待确认）。
+- **待确认 5 项**（D1-D5，见 TASKS.md）：语言字段归一、dev 库重建、5 道仅 AI 用例的题、judge-runner 接线、SecurityConfig 位置——均涉及产品决策或破坏性迁移/环境变更，不擅动。
+- 后端基线：**172 用例全绿**（含 10 条架构守卫，全部经变异验证非假绿）；前端契约 fixture 基测试未动。
+- 后续候选（价值较低，按需启动）：前端深扫（现状规整）、api 跨特性依赖规则（现状零跨特性 api 边）、可观测性一致性。

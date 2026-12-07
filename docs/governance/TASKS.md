@@ -18,7 +18,8 @@
 
 - [x] **T5 · sync/ 目录 ignore 收口**（Round 5，✅ 2026-12-07）：`/sync/_bak_*/` 入 .gitignore，git status 常驻噪音消除。
 - [x] **T6 · QuestionDraftServiceImpl 内部克隆**（Round 5，✅ 2026-12-07）：getDraft/saveDraft 共享的"登录校验→语言归一→题目解析→查行"收敛为 `locateDraft` + 内部 `DraftScope` record，语义归一。
-- [ ] **T7 · judge-runner 语义对照实测**：README 对照表 4 行标"代码等价，未实测"。不接线的条件下用固定 ExecutionRequest 对拍 Java ProcessExecutor 与 Rust runner 输出，防止平行实现静默漂移。
+- [ ] **T7 · judge-runner 语义对照实测**（阻塞：本机无 Rust 工具链，安装 rustup/rustc 属环境变更待确认）
+  README 对照表 4 行标"代码等价，未实测"。方案：`cargo build --release` 后用固定 ExecutionRequest 集对拍 Java ProcessExecutor 与 runner 输出，把"未实测"变成实测证据；不接线、不动高危面。装好工具链后可独立成轮。
 
 ## 待确认（产品决策 / 破坏性迁移，不擅自执行）
 
