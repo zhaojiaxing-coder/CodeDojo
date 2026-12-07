@@ -1,0 +1,51 @@
+# 架构治理进度 · CodeDojo
+
+> 目标：把代码库演进为高度规整、极易理解、极易维护、适合大量 Agent 并行开发的工程系统。
+> 方法：扫描 → 发现熵 → 分析调用方 → 多方案 → 选总复杂度最低 → 行为基线 → 迁移 → 删除旧实现 → 复审 → 验证 → 防回归约束 → 记录。
+> 每轮独立分支 + worktree，闭环后 fast-forward 回 main 并推送。
+
+## 架构地图（2026-12-07 基线，main@68908e5）
+
+### 后端（Java 17 · Spring Boot 3.5，约 7.3k 行 / 171 文件）
+
+```
+com.codedojo
+├── judge/        判题内核 engine/executor/language/model —— 零业务依赖（ArchUnit 守护）
+├── question/     7 个特性切片，共享根 mapper/ + model/{entity,enums} + support/
+│   ├── browse    daily/progress/solution 的读模型上游（QuestionSummaryAssembler 被跨特性复用）
+│   ├── daily     依赖 browse/judgecase/submission
+│   ├── draft     题目草稿（importer 冻结，reference_solution 空表）
+│   ├── judgecase 用例可信模型 —— 有 domain/(纯判定 record) + policy/(planner/applier)，唯一带额外层的切片（深模块，成立）
+│   ├── progress  做题状态/收藏/清单（UserQuestionProgress 实体在共享根，4 个特性 5 处消费）
+│   ├── solution  题解社区（特性级依赖为叶）
+│   └── submission 判题状态机/worker/lifecycle/result（.surface-rules 高危面）
+├── auth/         自包含特性（含自己的 mapper；SecurityConfig/JwtAuthFilter 在包根，装配被 Spring 引用）
+├── security/     共享安全原语 JwtUtil/SecurityUtil/UserRole/AuthenticatedPrincipal/RateLimit*
+├── common/       Result 信封 / BizException / ErrorCode / PageResult / GlobalExceptionHandler
+└── config/       4 个 @Configuration（CacheConfig、LocalCacheConfig 依赖 question.support.QuestionCacheNames 常量）
+```
+
+特性依赖 DAG（无环）：browse→judgecase；daily→browse,judgecase,submission；progress→browse,submission；submission→judgecase；solution→（特性级零依赖）。
+
+### 其他端
+
+- 前端 React 19：api/（按后端域 8 文件 + decode/types/client）、pages×15、components×13、hooks×9、lib×6；契约测试基于真抓包 fixture（`tools/capture-frontend-contract.sh`）
+- tools/：Python 导入管线 9 脚本（aicases/fetch/parse/convert/contract/import/store/llm/gen_ai_cases），jscpd 重复率 0.95%
+- judge-runner/：Rust 独立判题执行器，语义等价但**未接线**（java-adapter 仅 .example），语义对照表 4 行标"未实测"
+
+### 现有防回归约束（Enforceable Architecture）
+
+| 守卫 | 覆盖 |
+|---|---|
+| ArchitectureTest（ArchUnit 6 规则） | dto 后缀 / api 不碰 mapper / model 不碰 application,api / judge 内核独立性 / support 低层位 / judgecase 兄弟隔离 |
+| check-surface + .surface-rules | 高危面清单（judge、submission、judgecase、security、config、db/migration、application*.yaml、tools 关键脚本、deploy） |
+| CrossLanguage 契约测试（前端） | fixture 来自真跑后端抓包，decode 层字段级断言 |
+| CI（GitHub Actions） | 前端 4 门 + 后端 verify（真实 MySQL service 容器） |
+| SchemaMigrationTest | V1 唯一真相源在空库上可完整建表 |
+
+## 轮次记录
+
+| 轮 | 分支 | 内容 | 状态 |
+|---|---|---|---|
+| 0 | main | 环境修复：重建漂移的 codedojo_test（Flyway 校验和不匹配，52 个 Error 连带噪音，根因埋在第一个 surefire 报告） | ✅ 已完成（环境操作，不入库） |
+| 1 | guard-mutation-audit | 治理基础设施（本目录）+ ArchUnit 6 规则变异审计：6 条规则全部翻红证明非假绿，还原后回绿 | ✅ 已完成 |
