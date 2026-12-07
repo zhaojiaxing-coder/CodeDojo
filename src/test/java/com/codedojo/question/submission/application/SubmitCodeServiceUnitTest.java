@@ -8,7 +8,7 @@ import com.codedojo.question.support.QuestionLookupService;
 import com.codedojo.question.model.entity.Question;
 import com.codedojo.question.mapper.JudgeCaseMapper;
 import com.codedojo.question.mapper.SubmissionMapper;
-import com.codedojo.question.submission.model.entity.Submission;
+import com.codedojo.question.model.entity.Submission;
 import com.codedojo.question.submission.worker.JudgeTaskDispatcher;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

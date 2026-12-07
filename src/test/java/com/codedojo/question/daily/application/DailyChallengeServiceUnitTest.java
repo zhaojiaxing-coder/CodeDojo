@@ -12,7 +12,7 @@ import com.codedojo.question.mapper.SubmissionMapper;
 import com.codedojo.question.model.entity.JudgeCase;
 import com.codedojo.question.model.entity.Question;
 import com.codedojo.question.model.enums.QuestionStatus;
-import com.codedojo.question.submission.model.entity.Submission;
+import com.codedojo.question.model.entity.Submission;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 

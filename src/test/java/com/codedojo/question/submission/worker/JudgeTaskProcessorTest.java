@@ -7,7 +7,7 @@ import com.codedojo.judge.language.LanguageRegistry;
 import com.codedojo.question.mapper.JudgeCaseMapper;
 import com.codedojo.question.mapper.QuestionMapper;
 import com.codedojo.question.mapper.SubmissionMapper;
-import com.codedojo.question.submission.model.entity.Submission;
+import com.codedojo.question.model.entity.Submission;
 import com.codedojo.question.submission.lifecycle.SubmissionLifecycle;
 import com.codedojo.question.model.entity.JudgeCase;
 import com.codedojo.question.model.entity.Question;

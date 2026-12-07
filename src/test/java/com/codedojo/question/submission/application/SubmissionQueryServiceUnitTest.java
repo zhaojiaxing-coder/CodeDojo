@@ -10,8 +10,8 @@ import com.codedojo.question.mapper.QuestionMapper;
 import com.codedojo.question.mapper.SubmissionMapper;
 import com.codedojo.question.mapper.SubmissionResultMapper;
 import com.codedojo.question.submission.model.dto.SubmissionVO;
-import com.codedojo.question.submission.model.entity.Submission;
-import com.codedojo.question.submission.model.entity.SubmissionResult;
+import com.codedojo.question.model.entity.Submission;
+import com.codedojo.question.model.entity.SubmissionResult;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 

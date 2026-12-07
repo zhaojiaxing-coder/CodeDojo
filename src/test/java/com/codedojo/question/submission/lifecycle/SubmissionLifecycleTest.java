@@ -1,7 +1,7 @@
 package com.codedojo.question.submission.lifecycle;
 
 import com.codedojo.question.mapper.SubmissionMapper;
-import com.codedojo.question.submission.model.entity.Submission;
+import com.codedojo.question.model.entity.Submission;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;

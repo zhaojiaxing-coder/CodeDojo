@@ -48,4 +48,5 @@ com.codedojo
 | 轮 | 分支 | 内容 | 状态 |
 |---|---|---|---|
 | 0 | main | 环境修复：重建漂移的 codedojo_test（Flyway 校验和不匹配，52 个 Error 连带噪音，根因埋在第一个 surefire 报告） | ✅ 已完成（环境操作，不入库） |
-| 1 | guard-mutation-audit | 治理基础设施（本目录）+ ArchUnit 6 规则变异审计：6 条规则全部翻红证明非假绿，还原后回绿 | ✅ 已完成 |
+| 1 | docs/governance-baseline | 治理基础设施（本目录）+ ArchUnit 6 规则变异审计：6 条规则全部翻红证明非假绿，还原后回绿 | ✅ 已完成 |
+| 2 | feat/arch-dependency-guards | 新增 4 条依赖守卫（切片无环/common 独立/security 下层位/config 依赖范围，全部变异验证）；无环规则暴露真实存量环，归一实体位置（4 个 stray 实体迁共享根，23 文件）消灭环。全量 172 用例绿 | ✅ 已完成 |

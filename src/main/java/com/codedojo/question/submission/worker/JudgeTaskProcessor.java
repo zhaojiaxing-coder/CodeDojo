@@ -8,7 +8,7 @@ import com.codedojo.question.judgecase.domain.ReplayDecision;
 import com.codedojo.question.mapper.JudgeCaseMapper;
 import com.codedojo.question.mapper.QuestionMapper;
 import com.codedojo.question.mapper.SubmissionMapper;
-import com.codedojo.question.submission.model.entity.Submission;
+import com.codedojo.question.model.entity.Submission;
 import com.codedojo.question.model.entity.JudgeCase;
 import com.codedojo.question.model.entity.Question;
 import com.codedojo.judge.model.FailureReason;

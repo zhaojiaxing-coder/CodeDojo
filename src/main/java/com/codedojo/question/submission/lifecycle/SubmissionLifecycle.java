@@ -4,7 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.codedojo.judge.model.FailureReason;
 import com.codedojo.question.model.enums.SubmissionStatus;
 import com.codedojo.question.mapper.SubmissionMapper;
-import com.codedojo.question.submission.model.entity.Submission;
+import com.codedojo.question.model.entity.Submission;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDateTime;

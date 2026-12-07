@@ -1,4 +1,4 @@
-package com.codedojo.question.submission.model.entity;
+package com.codedojo.question.model.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;

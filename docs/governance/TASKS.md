@@ -7,8 +7,8 @@
 
 - [x] **T1 · ArchUnit 守卫变异审计**（Round 1，✅ 2026-12-07）
   现有 6 条规则逐条植入最小假违规 → 全部翻红 → 还原 → 回绿。证据见 `round-1-guard-mutation-audit.md`。
-- [ ] **T2 · 补缺失的依赖守卫**（Round 2）
-  当前 ArchUnit 缺：① 特性切片间无环规则（现仅 judgecase 单向列举）；② `common..` 独立性（公共层不得依赖业务包）；③ 视依赖矩阵实测定 api 跨特性规则。每条新规则同样先变异验证再合入。
+- [x] **T2 · 补缺失的依赖守卫**（Round 2，✅ 2026-12-07）
+  新增切片无环、common 独立、security 下层位、config 依赖范围 4 条规则，全部变异验证。无环规则暴露真实存量环（mapper 泛型经 stray 实体指回特性），通过实体归位共享根治本，见 `round-2-arch-guards.md`。
 - [ ] **T3 · statusByQuestion 双实现归一**（Round 3）
   `browse/application/QuestionSummaryAssembler.statusByQuestion` 与 `progress/application/QuestionCollectionServiceImpl.statusByQuestion` 是同一语义（按用户批量查做题状态）的两份实现（jscpd 11 行克隆）。消费方还有 `solution/SolutionService`、`submission/result/JudgeResultWriter`（写方）。方案对比：
   - A（选定）：抽到 `question/support/` 作 `UserProgressLookup`——与既有 `QuestionLookupService` 同模式；support 允许依赖 question.mapper 与共享实体，不新增特性间边、不动 ArchUnit 规则；browse→progress 会与既有 progress→browse（FavoriteServiceImpl→QuestionSummaryAssembler）成环，故不走特性端口路线。

@@ -7,7 +7,7 @@ import com.codedojo.question.mapper.SubmissionMapper;
 import com.codedojo.question.progress.model.dto.StatsVO;
 import com.codedojo.question.model.entity.Question;
 import com.codedojo.question.model.entity.UserQuestionProgress;
-import com.codedojo.question.submission.model.entity.Submission;
+import com.codedojo.question.model.entity.Submission;
 import com.codedojo.question.model.enums.QuestionStatus;
 import com.codedojo.security.SecurityUtil;
 import org.springframework.stereotype.Service;

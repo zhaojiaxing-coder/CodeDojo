@@ -16,8 +16,8 @@ import com.codedojo.question.mapper.SubmissionResultMapper;
 import com.codedojo.question.submission.model.dto.SubmissionQueryRequest;
 import com.codedojo.question.submission.model.dto.SubmissionResultVO;
 import com.codedojo.question.submission.model.dto.SubmissionVO;
-import com.codedojo.question.submission.model.entity.Submission;
-import com.codedojo.question.submission.model.entity.SubmissionResult;
+import com.codedojo.question.model.entity.Submission;
+import com.codedojo.question.model.entity.SubmissionResult;
 import com.codedojo.security.SecurityUtil;
 import org.springframework.stereotype.Service;
 
