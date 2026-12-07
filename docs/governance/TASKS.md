@@ -9,10 +9,8 @@
   现有 6 条规则逐条植入最小假违规 → 全部翻红 → 还原 → 回绿。证据见 `round-1-guard-mutation-audit.md`。
 - [x] **T2 · 补缺失的依赖守卫**（Round 2，✅ 2026-12-07）
   新增切片无环、common 独立、security 下层位、config 依赖范围 4 条规则，全部变异验证。无环规则暴露真实存量环（mapper 泛型经 stray 实体指回特性），通过实体归位共享根治本，见 `round-2-arch-guards.md`。
-- [ ] **T3 · statusByQuestion 双实现归一**（Round 3）
-  `browse/application/QuestionSummaryAssembler.statusByQuestion` 与 `progress/application/QuestionCollectionServiceImpl.statusByQuestion` 是同一语义（按用户批量查做题状态）的两份实现（jscpd 11 行克隆）。消费方还有 `solution/SolutionService`、`submission/result/JudgeResultWriter`（写方）。方案对比：
-  - A（选定）：抽到 `question/support/` 作 `UserProgressLookup`——与既有 `QuestionLookupService` 同模式；support 允许依赖 question.mapper 与共享实体，不新增特性间边、不动 ArchUnit 规则；browse→progress 会与既有 progress→browse（FavoriteServiceImpl→QuestionSummaryAssembler）成环，故不走特性端口路线。
-  - B（否决，记录）：做题状态整体收敛进 progress 特性 + 窄端口。需先解决 progress→browse 边并动 .surface-rules 高危面 JudgeResultWriter，两阶段大改，当前总复杂度更高。
+- [x] **T3 · statusByQuestion 双实现归一**（Round 3，✅ 2026-12-07）
+  实为 3 处同语义（批量×2 + 单题×1）收敛为 `question/support/UserProgressLookup` 单一权威。方案 A 落地；方案 B（progress 全权拥有+窄端口）记录为后续候选。见 `round-3-progress-lookup.md`。
 - [ ] **T4 · JudgeEngine 编译段克隆抽取**（Round 4）
   `judge/engine/JudgeEngine.java` 的 doJudge 与 run 各自内联同一段"建工作目录 → 写源文件 → 编译 → 盘限检查"（10 行克隆）。judge/** 是 .surface-rules 高危面：改动保持行为等价（私有方法抽取），跑 judge 全量测试 + 全 verify。
 

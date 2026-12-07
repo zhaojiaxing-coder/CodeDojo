@@ -4,6 +4,7 @@ import com.codedojo.question.mapper.QuestionCollectionMapper;
 import com.codedojo.question.mapper.QuestionCollectionItemMapper;
 import com.codedojo.question.mapper.QuestionMapper;
 import com.codedojo.question.mapper.UserQuestionProgressMapper;
+import com.codedojo.question.support.UserProgressLookup;
 import com.codedojo.question.model.entity.QuestionCollection;
 import com.codedojo.question.model.entity.QuestionCollectionItem;
 import com.codedojo.question.model.entity.Question;
@@ -31,7 +32,8 @@ class QuestionCollectionServiceImplTest {
         QuestionMapper questionMapper = mock(QuestionMapper.class);
         UserQuestionProgressMapper statusMapper = mock(UserQuestionProgressMapper.class);
         QuestionCollectionServiceImpl service = new QuestionCollectionServiceImpl(
-                questionCollectionMapper, itemMapper, questionMapper, statusMapper, Clock.systemUTC());
+                questionCollectionMapper, itemMapper, questionMapper, statusMapper,
+                new UserProgressLookup(statusMapper), Clock.systemUTC());
 
         QuestionCollection collection = new QuestionCollection();
         collection.setId(5L);
@@ -54,7 +56,8 @@ class QuestionCollectionServiceImplTest {
         QuestionMapper questionMapper = mock(QuestionMapper.class);
         UserQuestionProgressMapper statusMapper = mock(UserQuestionProgressMapper.class);
         QuestionCollectionServiceImpl service = new QuestionCollectionServiceImpl(
-                questionCollectionMapper, itemMapper, questionMapper, statusMapper, Clock.systemUTC());
+                questionCollectionMapper, itemMapper, questionMapper, statusMapper,
+                new UserProgressLookup(statusMapper), Clock.systemUTC());
 
         QuestionCollection first = collection(5L, "first");
         QuestionCollection second = collection(6L, "second");

@@ -7,6 +7,7 @@ import com.codedojo.question.mapper.QuestionCollectionItemMapper;
 import com.codedojo.question.mapper.QuestionCollectionMapper;
 import com.codedojo.question.mapper.QuestionMapper;
 import com.codedojo.question.mapper.UserQuestionProgressMapper;
+import com.codedojo.question.support.UserProgressLookup;
 import com.codedojo.question.progress.model.dto.QuestionCollectionItemVO;
 import com.codedojo.question.progress.model.dto.QuestionCollectionRequest;
 import com.codedojo.question.progress.model.dto.QuestionCollectionVO;
@@ -36,6 +37,7 @@ public class QuestionCollectionServiceImpl implements QuestionCollectionService 
     private final QuestionCollectionItemMapper questionCollectionItemMapper;
     private final QuestionMapper questionMapper;
     private final UserQuestionProgressMapper userQuestionProgressMapper;
+    private final UserProgressLookup userProgressLookup;
     private final Clock clock;
 
     public QuestionCollectionServiceImpl(
@@ -43,11 +45,13 @@ public class QuestionCollectionServiceImpl implements QuestionCollectionService 
             QuestionCollectionItemMapper questionCollectionItemMapper,
             QuestionMapper questionMapper,
             UserQuestionProgressMapper userQuestionProgressMapper,
+            UserProgressLookup userProgressLookup,
             Clock clock) {
         this.questionCollectionMapper = questionCollectionMapper;
         this.questionCollectionItemMapper = questionCollectionItemMapper;
         this.questionMapper = questionMapper;
         this.userQuestionProgressMapper = userQuestionProgressMapper;
+        this.userProgressLookup = userProgressLookup;
         this.clock = clock;
     }
 
@@ -113,7 +117,7 @@ public class QuestionCollectionServiceImpl implements QuestionCollectionService 
         List<Question> questions = questionMapper.selectList(
                 new QueryWrapper<Question>().in("id", questionIds));
         Map<Long, Question> questionById = questions.stream().collect(Collectors.toMap(Question::getId, question -> question));
-        Map<Long, String> statusMap = statusByQuestion(questionIds, userId);
+        Map<Long, String> statusMap = userProgressLookup.statusByQuestion(questionIds, userId);
 
         List<QuestionCollectionItemVO> itemVOs = new ArrayList<>();
         for (QuestionCollectionItem listItem : items) {
@@ -200,17 +204,5 @@ public class QuestionCollectionServiceImpl implements QuestionCollectionService 
             }
         }
         return collectionVO;
-    }
-
-    private Map<Long, String> statusByQuestion(List<Long> questionIds, Long userId) {
-        if (userId == null || questionIds.isEmpty()) {
-            return Map.of();
-        }
-        List<UserQuestionProgress> statuses = userQuestionProgressMapper.selectList(
-                new QueryWrapper<UserQuestionProgress>().eq("user_id", userId).in("question_id", questionIds));
-        return statuses.stream().collect(Collectors.toMap(
-                UserQuestionProgress::getQuestionId,
-                userQuestionProgress -> userQuestionProgress.getStatus() == null ? QuestionStatus.TODO.value : userQuestionProgress.getStatus(),
-                (a, b) -> a));
     }
 }

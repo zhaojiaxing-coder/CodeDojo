@@ -4,15 +4,14 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.codedojo.question.browse.model.dto.QuestionSummaryVO;
 import com.codedojo.question.browse.model.QuestionSummarySnapshot;
 import com.codedojo.question.model.entity.Question;
-import com.codedojo.question.model.entity.UserQuestionProgress;
 import com.codedojo.question.model.entity.QuestionTag;
 import com.codedojo.question.model.entity.Tag;
 import com.codedojo.question.model.enums.QuestionStatus;
 import com.codedojo.question.mapper.FavoriteMapper;
-import com.codedojo.question.mapper.UserQuestionProgressMapper;
 import com.codedojo.question.mapper.QuestionTagMapper;
 import com.codedojo.question.mapper.TagMapper;
 import com.codedojo.question.model.entity.Favorite;
+import com.codedojo.question.support.UserProgressLookup;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
@@ -30,14 +29,14 @@ public class QuestionSummaryAssembler {
 
     private final QuestionTagMapper questionTagMapper;
     private final TagMapper tagMapper;
-    private final UserQuestionProgressMapper userQuestionProgressMapper;
+    private final UserProgressLookup userProgressLookup;
     private final FavoriteMapper favoriteMapper;
 
     public QuestionSummaryAssembler(QuestionTagMapper questionTagMapper, TagMapper tagMapper,
-                                 UserQuestionProgressMapper userQuestionProgressMapper, FavoriteMapper favoriteMapper) {
+                                 UserProgressLookup userProgressLookup, FavoriteMapper favoriteMapper) {
         this.questionTagMapper = questionTagMapper;
         this.tagMapper = tagMapper;
-        this.userQuestionProgressMapper = userQuestionProgressMapper;
+        this.userProgressLookup = userProgressLookup;
         this.favoriteMapper = favoriteMapper;
     }
 
@@ -66,7 +65,7 @@ public class QuestionSummaryAssembler {
             return items;
         }
         List<Long> ids = items.stream().map(QuestionSummaryVO::getId).toList();
-        Map<Long, String> statusByQuestion = statusByQuestion(ids, userId);
+        Map<Long, String> statusByQuestion = userProgressLookup.statusByQuestion(ids, userId);
         Set<Long> favorites = favoriteIds(ids, userId);
         for (QuestionSummaryVO item : items) {
             item.setStatus(statusByQuestion.getOrDefault(item.getId(), QuestionStatus.TODO.value));
@@ -76,14 +75,7 @@ public class QuestionSummaryAssembler {
     }
 
     public String statusOf(Long questionId, Long userId) {
-        if (userId == null) {
-            return QuestionStatus.TODO.value;
-        }
-        UserQuestionProgress userQuestionProgress = userQuestionProgressMapper.selectOne(new QueryWrapper<UserQuestionProgress>()
-                .eq("user_id", userId).eq("question_id", questionId));
-        return userQuestionProgress == null || userQuestionProgress.getStatus() == null
-                ? QuestionStatus.TODO.value
-                : userQuestionProgress.getStatus();
+        return userProgressLookup.statusOf(questionId, userId);
     }
 
     public boolean isFavorite(Long questionId, Long userId) {
@@ -148,20 +140,6 @@ public class QuestionSummaryAssembler {
             }
         }
         return result;
-    }
-
-    private Map<Long, String> statusByQuestion(List<Long> questionIds, Long userId) {
-        if (userId == null) {
-            return Map.of();
-        }
-        List<UserQuestionProgress> statuses = userQuestionProgressMapper.selectList(
-                new QueryWrapper<UserQuestionProgress>().eq("user_id", userId).in("question_id", questionIds));
-        return statuses.stream().collect(Collectors.toMap(
-                UserQuestionProgress::getQuestionId,
-                userQuestionProgress -> userQuestionProgress.getStatus() == null
-                        ? QuestionStatus.TODO.value
-                        : userQuestionProgress.getStatus(),
-                (first, ignored) -> first));
     }
 
     private Set<Long> favoriteIds(List<Long> questionIds, Long userId) {
