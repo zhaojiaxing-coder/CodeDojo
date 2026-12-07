@@ -52,3 +52,4 @@ com.codedojo
 | 2 | feat/arch-dependency-guards | 新增 4 条依赖守卫（切片无环/common 独立/security 下层位/config 依赖范围，全部变异验证）；无环规则暴露真实存量环，归一实体位置（4 个 stray 实体迁共享根，23 文件）消灭环。全量 172 用例绿 | ✅ 已完成 |
 | 3 | refactor/dedupe-progress-status-lookup | 做题状态读取 3 处实现收敛为 support/UserProgressLookup 单一权威（含单题/批量双入口、单一 TODO 兜底），browse 装配器移除 mapper 直依赖。全量 172 用例绿 | ✅ 已完成 |
 | 4 | refactor/judge-engine-compile-extract | 高危面 JudgeEngine 编译段 10 行克隆抽取为 compileWorkspace 单一实现，异常/返回语义逐分支保留。全量 verify（含打包）172 用例绿 | ✅ 已完成 |
+| 5 | chore/ignore-and-draft-clone | 草稿定位口径收敛为 locateDraft+DraftScope（getDraft/saveDraft 共享 7 行前置）；.gitignore 补 /sync/_bak_*/ 消 status 噪音。全量 verify 172 用例绿 | ✅ 已完成 |

@@ -16,8 +16,8 @@
 
 ## P2（低风险小改进）
 
-- [ ] **T5 · sync/ 目录 ignore 收口**：`sync/_bak_*/` 等未覆盖项造成 git status 常驻噪音（该目录整体与项目无关，见 .gitignore 既有注释）。
-- [ ] **T6 · QuestionDraftServiceImpl 内部克隆核查**：32/43 行两处 8 行相似块，确认语义相同再合并，语义不同则标注说明。
+- [x] **T5 · sync/ 目录 ignore 收口**（Round 5，✅ 2026-12-07）：`/sync/_bak_*/` 入 .gitignore，git status 常驻噪音消除。
+- [x] **T6 · QuestionDraftServiceImpl 内部克隆**（Round 5，✅ 2026-12-07）：getDraft/saveDraft 共享的"登录校验→语言归一→题目解析→查行"收敛为 `locateDraft` + 内部 `DraftScope` record，语义归一。
 - [ ] **T7 · judge-runner 语义对照实测**：README 对照表 4 行标"代码等价，未实测"。不接线的条件下用固定 ExecutionRequest 对拍 Java ProcessExecutor 与 Rust runner 输出，防止平行实现静默漂移。
 
 ## 待确认（产品决策 / 破坏性迁移，不擅自执行）
