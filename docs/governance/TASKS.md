@@ -11,8 +11,8 @@
   新增切片无环、common 独立、security 下层位、config 依赖范围 4 条规则，全部变异验证。无环规则暴露真实存量环（mapper 泛型经 stray 实体指回特性），通过实体归位共享根治本，见 `round-2-arch-guards.md`。
 - [x] **T3 · statusByQuestion 双实现归一**（Round 3，✅ 2026-12-07）
   实为 3 处同语义（批量×2 + 单题×1）收敛为 `question/support/UserProgressLookup` 单一权威。方案 A 落地；方案 B（progress 全权拥有+窄端口）记录为后续候选。见 `round-3-progress-lookup.md`。
-- [ ] **T4 · JudgeEngine 编译段克隆抽取**（Round 4）
-  `judge/engine/JudgeEngine.java` 的 doJudge 与 run 各自内联同一段"建工作目录 → 写源文件 → 编译 → 盘限检查"（10 行克隆）。judge/** 是 .surface-rules 高危面：改动保持行为等价（私有方法抽取），跑 judge 全量测试 + 全 verify。
+- [x] **T4 · JudgeEngine 编译段克隆抽取**（Round 4，✅ 2026-12-07）
+  doJudge 与 run 的共享编译段收敛为 `compileWorkspace`，全量 verify 绿。见 `round-4-judge-compile-extract.md`。
 
 ## P2（低风险小改进）
 

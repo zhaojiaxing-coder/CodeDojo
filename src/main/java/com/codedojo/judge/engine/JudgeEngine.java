@@ -92,22 +92,39 @@ public class JudgeEngine {
         }
     }
 
+    /** 编译段的共享结果：compileVerdict 为 null 表示编译通过，工作目录可直接进入运行阶段。 */
+    private record CompiledWorkspace(String workDir, Verdict compileVerdict, String compileStderr) {
+    }
+
+    /**
+     * doJudge 与 run 的共享编译段：建目录 → 写源码 → 编译 → 基础判定。
+     * 抛出的 JudgeInfrastructureException 由各调用方按自己的返回形态处理
+     * （doJudge 直接上抛，run 落成 RunReport.failure）。
+     */
+    private CompiledWorkspace compileWorkspace(Language lang, String code, String workDir) throws IOException {
+        Path workDirPath = Files.createDirectories(Path.of(workDir));
+        Files.writeString(workDirPath.resolve(lang.sourceFileName()), code);
+
+        ExecutionResult compile = executor.execute(new ExecutionRequest(
+                workDir, lang.compileCommand(lang.sourceFileName()), "", compileTimeoutMs, COMPILE_OUTPUT_BYTES));
+        ensureExecutionSucceeded(compile);
+        if (compile.isDiskLimitExceeded()) {
+            // 编译子进程同样被看门狗管着（`go build` 的 GOCACHE 落在 HOME=判题目录）。
+            // 超限时编译器根本没跑完，报 CE 会把「你写了太多东西」说成「你语法错了」。
+            return new CompiledWorkspace(workDir, Verdict.DLE, compile.getStderr());
+        }
+        if (compile.getExitCode() != 0) {
+            return new CompiledWorkspace(workDir, Verdict.CE, compile.getStderr());
+        }
+        return new CompiledWorkspace(workDir, null, null);
+    }
+
     private JudgeReport doJudge(Language lang, String code, List<CaseInput> cases) {
         String workDir = workRoot + "/" + UUID.randomUUID();
         try {
-            Path workDirPath = Files.createDirectories(Path.of(workDir));
-            Files.writeString(workDirPath.resolve(lang.sourceFileName()), code);
-
-            ExecutionResult compile = executor.execute(new ExecutionRequest(
-                    workDir, lang.compileCommand(lang.sourceFileName()), "", compileTimeoutMs, COMPILE_OUTPUT_BYTES));
-            ensureExecutionSucceeded(compile);
-            if (compile.isDiskLimitExceeded()) {
-                // 编译子进程同样被看门狗管着（`go build` 的 GOCACHE 落在 HOME=判题目录）。
-                // 超限时编译器根本没跑完，报 CE 会把「你写了太多东西」说成「你语法错了」。
-                return JudgeReport.graded(Verdict.DLE, List.of(), compile.getStderr());
-            }
-            if (compile.getExitCode() != 0) {
-                return JudgeReport.graded(Verdict.CE, List.of(), compile.getStderr());
+            CompiledWorkspace workspace = compileWorkspace(lang, code, workDir);
+            if (workspace.compileVerdict() != null) {
+                return JudgeReport.graded(workspace.compileVerdict(), List.of(), workspace.compileStderr());
             }
 
             List<JudgeCaseResult> results = new ArrayList<>();
@@ -142,17 +159,9 @@ public class JudgeEngine {
     public RunReport run(Language lang, String code, String input) {
         String workDir = workRoot + "/" + UUID.randomUUID();
         try {
-            Path workDirPath = Files.createDirectories(Path.of(workDir));
-            Files.writeString(workDirPath.resolve(lang.sourceFileName()), code);
-
-            ExecutionResult compile = executor.execute(new ExecutionRequest(
-                    workDir, lang.compileCommand(lang.sourceFileName()), "", compileTimeoutMs, COMPILE_OUTPUT_BYTES));
-            ensureExecutionSucceeded(compile);
-            if (compile.isDiskLimitExceeded()) {
-                return RunReport.ran(Verdict.DLE, "", compile.getStderr(), 0);
-            }
-            if (compile.getExitCode() != 0) {
-                return RunReport.ran(Verdict.CE, "", compile.getStderr(), 0);
+            CompiledWorkspace workspace = compileWorkspace(lang, code, workDir);
+            if (workspace.compileVerdict() != null) {
+                return RunReport.ran(workspace.compileVerdict(), "", workspace.compileStderr(), 0);
             }
 
             long t0 = System.currentTimeMillis();
