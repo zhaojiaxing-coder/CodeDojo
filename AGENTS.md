@@ -26,9 +26,15 @@
 
 ```bash
 ./mvnw -B -ntp verify                       # 后端：编译 + 全部测试 + 打包
-pnpm -C frontend typecheck lint test build  # 前端
-check-surface                               # 改动面检查（也可只看 --staged）
+pnpm -C frontend run typecheck              # 前端类型检查
+pnpm -C frontend run lint                   # 前端静态检查
+pnpm -C frontend run test                   # 前端单测
+pnpm -C frontend run build                  # 前端构建
+check-surface                              # 改动面检查（也可只看 --staged）
 ```
+
+前端脚本以 `frontend/package.json` 为准，逐条执行并检查退出码；多个脚本名不能串在同一次
+`pnpm run` 后面，那会把后续名称当作第一个脚本的参数，而不是依次执行检查。
 
 后端集成测试默认由 **Testcontainers 起真实 MySQL**（`pom.xml` + 全局注册的
 `support/TestDatabaseInitializer`）。**设了 `CODEDOJO_DB_*` 或 `CODEDOJO_TEST_DB_URL`
