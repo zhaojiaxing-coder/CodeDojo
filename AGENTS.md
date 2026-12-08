@@ -139,7 +139,7 @@ mysql -uroot -e "RENAME TABLE codedojo.x TO codedojo_new.x, ...; "   # 逐表换
 - **`.githooks/pre-commit` 是死代码**：本机 `~/.gitconfig` 设了 `core.hooksPath = ~/.git-hooks`
   且仓库没有 `--local` 覆盖，`.git/hooks` 被完全忽略、仓库内配置又会整体覆盖全局值，
   所以那个钩子从没跑过。前端检查由 CI 兜底，全局改动面钩子在本仓库正常生效。
-  要启用仓库钩子，让它显式转调 `/Users/zhao/.git-hooks/pre-commit`。
+  要启用仓库钩子，先用 `git config --show-origin --get core.hooksPath` 核对个人钩子路径，再让仓库钩子显式转调原个人 pre-commit。
 - 部分 `docs/*.md`（`design-review-*`、`static-analysis-report-*`、`frontend-review-*` 等）
   被 `.gitignore` 排除，只在本机。它们是理解「这块为什么长这样」最直接的材料，
   改对应模块前值得先翻。
