@@ -224,7 +224,7 @@ public class ProcessExecutor implements JudgeExecutor {
                     ? ExecutionFailureReason.PROCESS_START_FAILED
                     : ExecutionFailureReason.PROCESS_IO_FAILED;
             return ExecutionResult.infrastructureFailure(reason, messageOf(e));
-        } catch (ExecutionException | TimeoutException | RuntimeException e) {
+        } catch (ExecutionException | RuntimeException e) {
             destroy(process);
             return diskLimit.get() != null ? diskLimitFailure(diskLimit.get())
                     : ExecutionResult.infrastructureFailure(ExecutionFailureReason.PROCESS_IO_FAILED,
