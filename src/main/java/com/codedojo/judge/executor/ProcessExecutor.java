@@ -150,8 +150,10 @@ public class ProcessExecutor implements JudgeExecutor {
             // 与 Linux 默认管道容量同量级），主线程永远走不到下面的 waitFor，超时形同虚设，
             // 这道题会一直占住消费者线程，最终 2 个消费者全部卡死。
             AtomicBoolean mainExited = new AtomicBoolean(false);
-            var stdoutFuture = drain(process.getInputStream(), request.getMaxOutputBytes(), mainExited);
-            var stderrFuture = drain(process.getErrorStream(), request.getMaxOutputBytes(), mainExited);
+            AtomicReference<String> stdoutPartial = new AtomicReference<>("");
+            AtomicReference<String> stderrPartial = new AtomicReference<>("");
+            var stdoutFuture = drain(process.getInputStream(), request.getMaxOutputBytes(), mainExited, stdoutPartial);
+            var stderrFuture = drain(process.getErrorStream(), request.getMaxOutputBytes(), mainExited, stderrPartial);
             CompletableFuture.runAsync(() -> {
                 try (var stdin = running.getOutputStream()) {
                     stdin.write((request.getStdin() == null ? "" : request.getStdin())
@@ -178,8 +180,19 @@ public class ProcessExecutor implements JudgeExecutor {
             // 几千个条目，毫秒级），换来的是「进程退出后目录一定被检查过」。
             inspectWorkDir(watchedDir, process, diskLimit);
 
-            Drain stdout = stdoutFuture.get(2, TimeUnit.SECONDS);
-            Drain stderr = stderrFuture.get(2, TimeUnit.SECONDS);
+            Drain stdout;
+            Drain stderr;
+            try {
+                stdout = stdoutFuture.get(2, TimeUnit.SECONDS);
+                stderr = stderrFuture.get(2, TimeUnit.SECONDS);
+            } catch (TimeoutException e) {
+                // 主进程已退出、后台子进程仍攥着写端时，部分平台关闭读端不会唤醒阻塞的
+                // read；已读到的输出仍然可信，直接返回，不判成基础设施故障。
+                stdoutFuture.cancel(true);
+                stderrFuture.cancel(true);
+                return new ExecutionResult(timedOut ? -1 : process.exitValue(), timedOut,
+                        stdoutPartial.get(), stderrPartial.get(), false);
+            }
 
             String notice = diskLimit.get();
             if (notice != null) {
@@ -374,7 +387,8 @@ public class ProcessExecutor implements JudgeExecutor {
      * 按字节流读取并在达到上限时立即停止：不能按行读，
      * 否则一段不换行的超大输出会先把整行读进内存（撑爆判题 JVM），截断时还会丢掉全部内容。
      */
-    private CompletableFuture<Drain> drain(InputStream inputStream, long max, AtomicBoolean mainExited) {
+    private CompletableFuture<Drain> drain(
+            InputStream inputStream, long max, AtomicBoolean mainExited, AtomicReference<String> partial) {
         return CompletableFuture.supplyAsync(() -> {
             ByteArrayOutputStream buffer = new ByteArrayOutputStream();
             boolean truncated = false;
@@ -389,6 +403,7 @@ public class ProcessExecutor implements JudgeExecutor {
                     }
                     int keep = (int) Math.min(n, remaining);
                     buffer.write(chunk, 0, keep);
+                    partial.set(buffer.toString(StandardCharsets.UTF_8));
                     if (keep < n) {
                         truncated = true;
                         break;
