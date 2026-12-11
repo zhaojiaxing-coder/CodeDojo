@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 安全漏洞
+    url: https://github.com/zhaojiaxing-coder/CodeDojo/security/advisories/new
+    about: 请通过私密渠道报告安全漏洞，不要公开 Issue。
+  - name: 使用与部署问题
+    url: https://github.com/zhaojiaxing-coder/CodeDojo/blob/main/README.md
+    about: 先查看 README 的快速开始、环境变量与已知限制。

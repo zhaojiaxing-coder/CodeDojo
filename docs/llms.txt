@@ -1,0 +1,53 @@
+# CodeDojo
+
+> 可自托管的 ACM 在线判题平台（Online Judge）：题目导入 → 浏览器提交 → Kafka 异步队列 → 多语言沙箱执行 → 结果轮询。核心目标是把判题做成可追踪、可复算、可审计的任务，并用来源与置信度模型约束用例可信性。
+
+## 项目概要
+
+- 技术栈：Spring Boot 3.5 / Java 17 / MyBatis-Plus / MySQL 8 / Kafka / Redis / React 19 / TypeScript / Vite / Monaco。
+- 判题语言：Java、Python、Go、JavaScript（ACM 标准输入输出）。
+- 判题链路：提交落库 → Kafka `judge-jobs` → 条件更新原子抢占 → 沙箱编译执行 → 单事务落库 → 前端轮询。
+- 一致性手段：原子抢占、结果唯一索引、重启重投、单事务落库。
+- 用例可信模型：`official` 与 `ai+consensus` 与 `manual+approved` 才参与正式判题；未验证用例不会悄悄影响结果。
+- 安全边界：只有进程级限制（超时、输出、CPU、工作目录占用），没有容器或网络隔离，不得公网部署。
+- 规模数据：15 张表、162 个后端测试、22 个前端测试文件、4 种判题语言、2 个 Kafka 消费者。
+
+## 核心概念
+
+- **判题幂等**：消费者以数据库为唯一真相，`queued → running` 用条件更新抢占，重复消息直接跳过。
+- **用例来源（source）**：official / ai / manual，决定用例来自哪里。
+- **置信度（confidence）**：official / consensus / single / pending / approved / rejected，决定是否参与判题。
+- **双解共识**：AI 生成的输入必须让暴力解与优化解输出一致才入库。
+- **执行边界**：编译 10 s、单用例 2 s、运行 5 s、单次输出 10 MiB、工作目录 512 MiB；超限判 OLE / DLE。
+- **每日一题**：按自然日从可判题池确定性选题，重启不漂移。
+
+## 快速开始
+
+```bash
+git clone https://github.com/zhaojiaxing-coder/CodeDojo.git
+cd CodeDojo
+mysql -uroot -e "CREATE DATABASE IF NOT EXISTS codedojo DEFAULT CHARACTER SET utf8mb4;"
+./mvnw spring-boot:run     # http://localhost:8080/doc.html
+cd frontend && pnpm install && pnpm dev
+```
+
+本地模式只需要 MySQL；部署模式用 `docker-compose.deploy.yml` 启动 Kafka / Redis / Prometheus / Grafana。
+
+## 文档索引
+
+- [README](../README.md)：完整介绍、架构、核心设计、FAQ、Roadmap
+- [贡献指南](../CONTRIBUTING.md)：本地开发、测试入口、分支与提交约定
+- [安全策略](../SECURITY.md)：漏洞报告渠道与判题安全边界
+- [变更日志](../CHANGELOG.md)
+- [面试讲解手册](interview-guide.md)：三分钟版与关键技术点
+- [ADR-0001 启动系统性架构治理](governance/ADR-0001-启动系统性架构治理.md)
+- [ADR-0002 实体统一归位共享根](governance/ADR-0002-实体统一归位共享根.md)
+- [设计评审记录](design-review-2026-09-10.md)
+
+## 常见问题
+
+- 为什么用 Kafka？提交与执行解耦，消费者可独立扩容；本地模式退化为线程池。
+- 能公网部署吗？不能，判题没有容器级隔离。
+- 没有 LLM Key 能用吗？能，AI 用例生成是可选项。
+- 支持交互式判题吗？暂不支持，只有 ACM 标准输入输出。
+- 数据库迁移为什么只有一个 baseline？早期版本优先稳定结构，稳定后再引入增量迁移。
