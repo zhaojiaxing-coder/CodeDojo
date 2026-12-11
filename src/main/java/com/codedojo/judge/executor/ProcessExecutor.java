@@ -151,7 +151,7 @@ public class ProcessExecutor implements JudgeExecutor {
             var stdoutFuture = drain(process.getInputStream(), request.getMaxOutputBytes());
             var stderrFuture = drain(process.getErrorStream(), request.getMaxOutputBytes());
             CompletableFuture.runAsync(() -> {
-                try (var stdin = process.getOutputStream()) {
+                try (var stdin = running.getOutputStream()) {
                     stdin.write((request.getStdin() == null ? "" : request.getStdin())
                             .getBytes(StandardCharsets.UTF_8));
                 } catch (IOException ignored) {
