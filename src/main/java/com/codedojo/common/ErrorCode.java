@@ -15,6 +15,8 @@ public enum ErrorCode {
     SUBMISSION_NOT_FOUND(40403, HttpStatus.NOT_FOUND, "提交记录不存在"),
     SUBMISSION_NOT_REJUDGEABLE(40902, HttpStatus.CONFLICT, "只有已完成的提交可以重新判题"),
     SOLUTION_EXISTS(40903, HttpStatus.CONFLICT, "这道题你已经写过题解"),
+    /** 重审预演被阻塞（参考解不足等）：非 dry-run 会写入不可恢复的状态，必须拒绝。 */
+    RE_AUDIT_BLOCKED(40904, HttpStatus.CONFLICT, "重审前置校验未通过"),
     TAG_NOT_FOUND(40404, HttpStatus.NOT_FOUND, "标签不存在"),
     JUDGE_CASE_NOT_FOUND(40405, HttpStatus.NOT_FOUND, "用例不存在"),
     REFERENCE_NOT_FOUND(40406, HttpStatus.NOT_FOUND, "参考解不存在"),

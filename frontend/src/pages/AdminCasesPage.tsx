@@ -93,10 +93,10 @@ export default function AdminCasesPage() {
         state={state}
         errorLabel="候选用例加载失败"
         empty="暂无待审核用例"
-        isEmpty={(cases) => cases.length === 0}
+        isEmpty={(page) => page.records.length === 0}
       >
-        {(cases) =>
-          cases.map((c) => (
+        {(page) =>
+          page.records.map((c) => (
             <div key={c.id} className="sub-row" style={{ flexWrap: 'wrap', gap: 8 }}>
               <span className="sub-title">
                 {c.questionTitle} <span className="r-meta">({c.slug || `#${c.id}`})</span>

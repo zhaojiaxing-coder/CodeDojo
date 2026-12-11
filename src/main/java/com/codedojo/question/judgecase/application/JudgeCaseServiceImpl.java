@@ -95,6 +95,12 @@ public class JudgeCaseServiceImpl implements JudgeCaseService {
         Question question = requireQuestion(slug);
         AuditPlan plan = reAuditPlanner.plan(question);
         if (!dryRun) {
+            // 预演被阻塞（参考解不足、转换无法重放）时，落库会把 AI 用例批量停用：
+            // 而写参考解的管线是冻结的，这个状态现实中恢复不了。dry-run 仍然可以给用户看预演。
+            if (!plan.blockedReasons().isEmpty()) {
+                throw new BizException(ErrorCode.RE_AUDIT_BLOCKED,
+                        "重审被拒绝：" + String.join("；", plan.blockedReasons()));
+            }
             reAuditApplier.apply(plan);
             questionCacheInvalidator.evictCatalog();
         }
