@@ -144,12 +144,20 @@ public class ProcessExecutor implements JudgeExecutor {
                     () -> inspectWorkDir(watchedDir, running, diskLimit),
                     WATCHDOG_INTERVAL_MS, WATCHDOG_INTERVAL_MS, TimeUnit.MILLISECONDS);
 
-            try (var stdin = process.getOutputStream()) {
-                stdin.write((request.getStdin() == null ? "" : request.getStdin()).getBytes(StandardCharsets.UTF_8));
-            }
-
+            // stdout/stderr 先开始排水，stdin 再异步写：用户程序先大量输出、或者根本不读 stdin
+            // （`while(true){}` 这类）时，同步写 stdin 会停在管道缓冲区写满处（请求输入上限 64KB，
+            // 与 Linux 默认管道容量同量级），主线程永远走不到下面的 waitFor，超时形同虚设，
+            // 这道题会一直占住消费者线程，最终 2 个消费者全部卡死。
             var stdoutFuture = drain(process.getInputStream(), request.getMaxOutputBytes());
             var stderrFuture = drain(process.getErrorStream(), request.getMaxOutputBytes());
+            CompletableFuture.runAsync(() -> {
+                try (var stdin = process.getOutputStream()) {
+                    stdin.write((request.getStdin() == null ? "" : request.getStdin())
+                            .getBytes(StandardCharsets.UTF_8));
+                } catch (IOException ignored) {
+                    // 进程提前退出或超时被 destroy 后管道关闭：真实结果由退出码与 timedOut 决定
+                }
+            }, drainExecutor);
 
             boolean timedOut = !process.waitFor(request.getTimeoutMs(), TimeUnit.MILLISECONDS);
             // 无条件回收后代，不能只在超时时做：用户代码 `sleep 8 & echo done` 这种
@@ -308,6 +316,8 @@ public class ProcessExecutor implements JudgeExecutor {
     /** 用 sh 包一层 ulimit 再 exec： -t（CPU 秒）取 ceil(timeoutMs/1000)+5：**只当兜底**。 */
     private String[] limitedCommand(String[] command, long timeoutMs) {
         long cpuSeconds = (Math.max(timeoutMs, 0) + 999) / 1000 + 5;
+        // `ulimit -f` 的块大小随平台而异：macOS 实测 1 KiB/块，Linux 的 bash/dash 按 POSIX 是
+        // 512 B/块。这里按 1 KiB 算——在 Linux 上只会让单文件上限比常量更严，符合「限制只准收紧」。
         long fileBlocks = MAX_SINGLE_FILE_BYTES / 1024;
         String script = "ulimit -t " + cpuSeconds + "; ulimit -f " + fileBlocks + "; exec \"$@\"";
         String[] wrapped = new String[command.length + 4];

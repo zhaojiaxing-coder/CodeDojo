@@ -40,6 +40,24 @@ class ProcessExecutorTest {
         assertThat(System.currentTimeMillis() - t0).isLessThan(3000);
     }
 
+    /**
+     * 用户程序不读 stdin 时，64KB 输入会写满管道缓冲区；stdin 必须异步写，
+     * 否则主线程卡在 write 上、永远走不到 waitFor，超时形同虚设。
+     */
+    @Test
+    void doesNotHangWhenProgramNeverReadsStdin() {
+        String largeInput = "x".repeat(64 * 1024);
+        long t0 = System.currentTimeMillis();
+        ExecutionResult result = executor.execute(new ExecutionRequest(
+                workDir.toString(),
+                new String[]{"sh", "-c", "sleep 10"},
+                largeInput, 300, 1024 * 1024));
+        assertThat(result.isTimedOut()).isTrue();
+        assertThat(System.currentTimeMillis() - t0)
+                .as("超时判定不能被 stdin 写入阻塞")
+                .isLessThan(3000);
+    }
+
     @Test
     void feedsStdin() {
         ExecutionResult result = executor.execute(new ExecutionRequest(
