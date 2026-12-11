@@ -1,0 +1,56 @@
+name: Bug 报告
+description: 报告可复现的问题（判题错误、接口异常、前端故障）
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈。安全类问题请不要在这里公开，见 [SECURITY.md](https://github.com/zhaojiaxing-coder/CodeDojo/blob/main/SECURITY.md)。
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: 问题描述
+      description: 实际发生了什么？期望是什么？
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: 复现步骤
+      description: 尽量给出最小步骤；判题问题请附语言、代码片段与用例 ID。
+      placeholder: |
+        1. 启动后端（local / deploy）
+        2. 提交 Java 代码 ...
+        3. 看到 ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: 版本 / 提交
+      description: 版本号或 git 提交哈希
+    validations:
+      required: false
+  - type: dropdown
+    id: area
+    attributes:
+      label: 影响范围
+      options:
+        - 判题链路（提交/队列/沙箱）
+        - 题目与用例
+        - 前端
+        - 鉴权 / 权限
+        - 部署 / 中间件
+        - 文档
+        - 其他
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: 日志与截图
+      description: 相关日志、异常栈或截图（不要包含密钥和个人信息）
+      render: shell
+    validations:
+      required: false

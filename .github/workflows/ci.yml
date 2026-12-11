@@ -8,7 +8,7 @@
 # ---------------------------------------------------------------------------
 # 测试用的数据库从哪来：默认 Testcontainers，CI 里换成 service 容器
 # ---------------------------------------------------------------------------
-# src/test/java 下有 11 个 @SpringBootTest 类（连同不起 Spring 上下文的单测，一共 123 个
+# src/test/java 下有 13 个 @SpringBootTest 类（连同不起 Spring 上下文的单测，一共 162 个
 # 测试方法）。TestDatabaseInitializer 是以 ApplicationContextInitializer 注册在
 # src/test/resources/META-INF/spring.factories 里的，所以**每个** Spring 上下文测试都会拿到
 # 它指定的数据源，不依赖某个测试类记得加注解：
