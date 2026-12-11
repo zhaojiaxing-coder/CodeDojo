@@ -1,9 +1,13 @@
 import { apiFetch } from './client';
-import type { AdminCaseVO, ReAuditVO } from './types';
+import type { AdminCaseVO, Page, ReAuditVO } from './types';
 
-/** 管理端待审核用例：GET /api/admin/judge-cases */
-export function listPendingCases(signal?: AbortSignal): Promise<AdminCaseVO[]> {
-  return apiFetch<AdminCaseVO[]>('/admin/judge-cases', { signal });
+/** 管理端待审核用例：GET /api/admin/judge-cases?page=&size= */
+export function listPendingCases(
+  signal?: AbortSignal,
+  page = 1,
+  size = 100,
+): Promise<Page<AdminCaseVO>> {
+  return apiFetch<Page<AdminCaseVO>>(`/admin/judge-cases?page=${page}&size=${size}`, { signal });
 }
 
 /** 审核通过：POST /api/judge-cases/{id}/approve */

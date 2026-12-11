@@ -3,6 +3,7 @@ package com.codedojo.question.judgecase.integration;
 import com.codedojo.security.UserRole;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.codedojo.common.BizException;
 import com.codedojo.auth.mapper.AppUserMapper;
 import com.codedojo.question.mapper.JudgeCaseMapper;
 import com.codedojo.question.mapper.QuestionMapper;
@@ -30,6 +31,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -238,8 +240,8 @@ class ReAuditDryRunTest {
     }
 
     @Test
-    @DisplayName("只有 1 条参考解能锚定 → AI 用例停用，但置信度不被改写")
-    void insufficientAnchoringDisablesWithoutRewritingConfidence() {
+    @DisplayName("只有 1 条参考解能锚定 → 非 dry-run 被拒绝，AI 用例保持启用（dry-run 仍可预演）")
+    void insufficientAnchoringRejectsApplyAndKeepsCases() {
         Question question = newQuestion(STARTER, "ok");
         insertOfficial(question.getId(), "1 2", "3");
         Long aiCaseId = insertAi(question.getId(), "4 5", "9", CaseConfidence.CONSENSUS, 1);
@@ -253,15 +255,16 @@ class ReAuditDryRunTest {
         assertThat(plan.getCasesToDisable()).isEqualTo(1);
         assertOnlyDisablesWithoutNewEvidence(plan);
 
-        judgeCaseService.reAudit(question.getSlug(), false);
+        assertThatThrownBy(() -> judgeCaseService.reAudit(question.getSlug(), false))
+                .isInstanceOf(BizException.class);
         JudgeCase after = judgeCaseMapper.selectById(aiCaseId);
-        assertThat(after.getEnabled()).isZero();
+        assertThat(after.getEnabled()).isEqualTo(1);
         assertThat(after.getConfidence()).isEqualTo(CaseConfidence.CONSENSUS);
     }
 
     @Test
-    @DisplayName("没有参考解 → AI 用例停用，但置信度不被改写（不伪造 suspect 证据）")
-    void noReferencesDisablesWithoutRewritingConfidence() {
+    @DisplayName("没有参考解 → 非 dry-run 被拒绝，AI 用例与题目状态保持原样")
+    void noReferencesRejectsApplyAndKeepsCases() {
         Question question = newQuestion(STARTER, "ok");
         insertOfficial(question.getId(), "1 2", "3");
         Long aiCaseId = insertAi(question.getId(), "4 5", "9", CaseConfidence.CONSENSUS, 1);
@@ -270,10 +273,11 @@ class ReAuditDryRunTest {
         assertThat(plan.getAnchoredReferences()).isZero();
         assertOnlyDisablesWithoutNewEvidence(plan);
 
-        judgeCaseService.reAudit(question.getSlug(), false);
+        assertThatThrownBy(() -> judgeCaseService.reAudit(question.getSlug(), false))
+                .isInstanceOf(BizException.class);
 
         JudgeCase after = judgeCaseMapper.selectById(aiCaseId);
-        assertThat(after.getEnabled()).isZero();
+        assertThat(after.getEnabled()).isEqualTo(1);
         assertThat(after.getConfidence()).isEqualTo(CaseConfidence.CONSENSUS);
         assertThat(after.getExpectedOutput()).isEqualTo("9");
         assertThat(questionMapper.selectById(question.getId()).getConvertStatus())
@@ -367,7 +371,8 @@ class ReAuditDryRunTest {
         assertThat(plan.getTargetConvertStatus()).isNull();
         assertThat(plan.getBlockedReasons()).anySatisfy(blockedReason -> assertThat(blockedReason).contains("没有官方用例"));
 
-        judgeCaseService.reAudit(question.getSlug(), false);
+        assertThatThrownBy(() -> judgeCaseService.reAudit(question.getSlug(), false))
+                .isInstanceOf(BizException.class);
         assertThat(questionMapper.selectById(question.getId()).getConvertStatus()).isEqualTo("pending");
     }
 

@@ -2,6 +2,7 @@ package com.codedojo.question.judgecase.api;
 
 import com.codedojo.common.RateLimit;
 import com.codedojo.common.Result;
+import com.codedojo.common.model.PageResult;
 import com.codedojo.question.judgecase.application.AdminCaseService;
 import com.codedojo.question.judgecase.application.JudgeCaseService;
 import com.codedojo.question.judgecase.model.dto.AdminCaseVO;
@@ -32,11 +33,13 @@ public class JudgeCaseController {
         this.adminCaseService = adminCaseService;
     }
 
-    /** 管理端待审核队列：GET /api/admin/judge-cases */
+    /** 管理端待审核队列：GET /api/admin/judge-cases?page=&size= */
     @PreAuthorize("hasRole('ADMIN')")
     @GetMapping("/api/admin/judge-cases")
-    public Result<List<AdminCaseVO>> pendingCases() {
-        return Result.ok(adminCaseService.listPending());
+    public Result<PageResult<AdminCaseVO>> pendingCases(
+            @RequestParam(name = "page", defaultValue = "1") int page,
+            @RequestParam(name = "size", defaultValue = "20") int size) {
+        return Result.ok(adminCaseService.listPending(page, size));
     }
 
     /** 普通用户只拿得到题目自带的官方示例；非官方用例与审核字段仅管理员可见。 */
