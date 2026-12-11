@@ -18,7 +18,8 @@ export default function AdminSubmissionsPage() {
   const [busyId, setBusyId] = useState<number | null>(null);
   const page = Math.max(1, Number(searchParams.get('page') ?? '1'));
   const load = useCallback(
-    (signal: AbortSignal) => listAllSubmissions({ page, size: PAGE_SIZE }, signal),
+    (signal: AbortSignal) =>
+      listAllSubmissions({ page, size: PAGE_SIZE }, signal),
     [page],
   );
   const { state, reload } = useResource(load);
@@ -49,7 +50,9 @@ export default function AdminSubmissionsPage() {
   return (
     <div className="simple-page">
       <h1>提交运维</h1>
-      <p className="r-meta">重判会把已完成提交重新投递判题队列，旧结果先清空。</p>
+      <p className="r-meta">
+        重判会把已完成提交重新投递判题队列，旧结果先清空。
+      </p>
 
       <AsyncStateBlock
         state={state}
@@ -60,7 +63,9 @@ export default function AdminSubmissionsPage() {
         {(pageData) =>
           pageData.records.map((s) => (
             <div key={s.id} className="sub-row">
-              <span className="r-meta" style={{ minWidth: 48 }}>#{s.id}</span>
+              <span className="r-meta" style={{ minWidth: 48 }}>
+                #{s.id}
+              </span>
               <span
                 className={`r-verdict ${verdictTone(s.verdict, s.status, s.failureReason)}`}
                 style={{ minWidth: 64 }}
@@ -75,7 +80,9 @@ export default function AdminSubmissionsPage() {
                 <span className="sub-title">{s.questionTitle}</span>
               )}
               <span className="r-meta">{formatDateTime(s.createdAt)}</span>
-              <Link className="sub-detail-link" to={`/submissions/${s.id}`}>详情</Link>
+              <Link className="sub-detail-link" to={`/submissions/${s.id}`}>
+                详情
+              </Link>
               <button
                 type="button"
                 style={{ marginLeft: 'auto' }}
@@ -91,9 +98,23 @@ export default function AdminSubmissionsPage() {
 
       {total > 0 && (
         <div className="pagination">
-          <button type="button" disabled={page <= 1} onClick={() => goToPage(page - 1)}>上一页</button>
-          <span>第 {page} / {totalPages} 页</span>
-          <button type="button" disabled={page >= totalPages} onClick={() => goToPage(page + 1)}>下一页</button>
+          <button
+            type="button"
+            disabled={page <= 1}
+            onClick={() => goToPage(page - 1)}
+          >
+            上一页
+          </button>
+          <span>
+            第 {page} / {totalPages} 页
+          </span>
+          <button
+            type="button"
+            disabled={page >= totalPages}
+            onClick={() => goToPage(page + 1)}
+          >
+            下一页
+          </button>
         </div>
       )}
     </div>

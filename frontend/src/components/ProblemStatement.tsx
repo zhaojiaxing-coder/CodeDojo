@@ -117,7 +117,11 @@ export default function ProblemStatement({
             rows={3}
           />
           <div className="subs-actions">
-            <button type="button" disabled={submittingCase} onClick={submitCase}>
+            <button
+              type="button"
+              disabled={submittingCase}
+              onClick={submitCase}
+            >
               {submittingCase ? '提交中…' : '提交用例'}
             </button>
             {caseTip && <span className="r-meta">{caseTip}</span>}

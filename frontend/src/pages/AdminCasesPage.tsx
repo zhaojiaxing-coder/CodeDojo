@@ -1,5 +1,10 @@
 import { useState } from 'react';
-import { approveCase, listPendingCases, reAuditQuestion, rejectCase } from '../api/admin';
+import {
+  approveCase,
+  listPendingCases,
+  reAuditQuestion,
+  rejectCase,
+} from '../api/admin';
 import AsyncStateBlock from '../components/AsyncStateBlock';
 import { errorMessage } from '../api/client';
 import { useResource } from '../hooks/useResource';
@@ -55,7 +60,9 @@ export default function AdminCasesPage() {
   return (
     <div className="simple-page">
       <h1>候选用例审核</h1>
-      <p className="r-meta">用户投稿的用例默认 pending，不参与判题；通过后才启用。</p>
+      <p className="r-meta">
+        用户投稿的用例默认 pending，不参与判题；通过后才启用。
+      </p>
 
       <div className="subs-actions" style={{ flexWrap: 'wrap', gap: 8 }}>
         <input
@@ -80,11 +87,21 @@ export default function AdminCasesPage() {
       {report && (
         <div className="sub-row" style={{ flexWrap: 'wrap', gap: 8 }}>
           <strong>{report.dryRun ? '预演结果' : '落地结果'}</strong>
-          <span>转换状态：{report.currentConvertStatus} → {report.projectedConvertStatus}</span>
-          <span>变更 {report.changes.length} 条（启用 {report.casesToEnable} / 停用 {report.casesToDisable} / 改写输出 {report.expectedOutputRewrites}）</span>
-          <span>共识 {report.consensusCount} / 可疑 {report.suspectCount}</span>
+          <span>
+            转换状态：{report.currentConvertStatus} →{' '}
+            {report.projectedConvertStatus}
+          </span>
+          <span>
+            变更 {report.changes.length} 条（启用 {report.casesToEnable} / 停用{' '}
+            {report.casesToDisable} / 改写输出 {report.expectedOutputRewrites}）
+          </span>
+          <span>
+            共识 {report.consensusCount} / 可疑 {report.suspectCount}
+          </span>
           {report.blockedReasons.length > 0 && (
-            <span className="r-verdict bad">阻断：{report.blockedReasons.join('；')}</span>
+            <span className="r-verdict bad">
+              阻断：{report.blockedReasons.join('；')}
+            </span>
           )}
         </div>
       )}
@@ -97,14 +114,23 @@ export default function AdminCasesPage() {
       >
         {(page) =>
           page.records.map((c) => (
-            <div key={c.id} className="sub-row" style={{ flexWrap: 'wrap', gap: 8 }}>
+            <div
+              key={c.id}
+              className="sub-row"
+              style={{ flexWrap: 'wrap', gap: 8 }}
+            >
               <span className="sub-title">
-                {c.questionTitle} <span className="r-meta">({c.slug || `#${c.id}`})</span>
+                {c.questionTitle}{' '}
+                <span className="r-meta">({c.slug || `#${c.id}`})</span>
               </span>
               <span className="r-meta">用例 #{c.id}</span>
               <div style={{ width: '100%', display: 'grid', gap: 4 }}>
-                <pre className="example" style={{ margin: 0 }}>输入：{c.inputText}</pre>
-                <pre className="example" style={{ margin: 0 }}>输出：{c.expectedOutput}</pre>
+                <pre className="example" style={{ margin: 0 }}>
+                  输入：{c.inputText}
+                </pre>
+                <pre className="example" style={{ margin: 0 }}>
+                  输出：{c.expectedOutput}
+                </pre>
               </div>
               <button
                 type="button"
