@@ -205,9 +205,7 @@ export default function SolutionsPage() {
           </div>
         </div>
 
-        {!item.unlocked && (
-          <p className="sol-locked">通过本题后可阅读正文</p>
-        )}
+        {!item.unlocked && <p className="sol-locked">通过本题后可阅读正文</p>}
 
         {item.unlocked && (
           <div className="sol-actions">
@@ -240,9 +238,7 @@ export default function SolutionsPage() {
             {!detailLoading && detail && detail.id === item.id && (
               <>
                 <div className="sol-content">{detail.content}</div>
-                {detail.code && (
-                  <pre className="sol-code">{detail.code}</pre>
-                )}
+                {detail.code && <pre className="sol-code">{detail.code}</pre>}
               </>
             )}
           </div>
@@ -338,7 +334,11 @@ export default function SolutionsPage() {
             />
           </div>
           <div className="sol-actions">
-            <button type="button" disabled={saving} onClick={() => void submit()}>
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => void submit()}
+            >
               {saving ? '保存中…' : '保存'}
             </button>
             <button type="button" onClick={() => setEditor(null)}>
@@ -377,7 +377,9 @@ export default function SolutionsPage() {
         empty="还没有题解。通过这道题后，你可以写第一篇。"
         isEmpty={(data) => data.records.length === 0}
       >
-        {(data) => <div className="sol-list">{data.records.map(renderCard)}</div>}
+        {(data) => (
+          <div className="sol-list">{data.records.map(renderCard)}</div>
+        )}
       </AsyncStateBlock>
 
       {listRes.data && listRes.data.total > listRes.data.size && (

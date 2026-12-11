@@ -7,7 +7,10 @@ export function listPendingCases(
   page = 1,
   size = 100,
 ): Promise<Page<AdminCaseVO>> {
-  return apiFetch<Page<AdminCaseVO>>(`/admin/judge-cases?page=${page}&size=${size}`, { signal });
+  return apiFetch<Page<AdminCaseVO>>(
+    `/admin/judge-cases?page=${page}&size=${size}`,
+    { signal },
+  );
 }
 
 /** 审核通过：POST /api/judge-cases/{id}/approve */
@@ -21,7 +24,10 @@ export async function rejectCase(id: number): Promise<void> {
 }
 
 /** 重审题目用例：POST /api/questions/{slug}/re-audit?dryRun= */
-export function reAuditQuestion(slug: string, dryRun: boolean): Promise<ReAuditVO> {
+export function reAuditQuestion(
+  slug: string,
+  dryRun: boolean,
+): Promise<ReAuditVO> {
   const query = dryRun ? '?dryRun=true' : '?dryRun=false';
   return apiFetch<ReAuditVO>(
     `/questions/${encodeURIComponent(slug)}/re-audit${query}`,

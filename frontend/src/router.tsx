@@ -78,7 +78,10 @@ export default function AppRoutes() {
           <Route path="/questions" element={<QuestionCatalogPage />} />
           <Route path="/daily" element={<DailyPage />} />
           <Route path="/questions/:slug" element={<ProblemDetailPage />} />
-          <Route path="/questions/:slug/solutions" element={<SolutionsPage />} />
+          <Route
+            path="/questions/:slug/solutions"
+            element={<SolutionsPage />}
+          />
           <Route path="/favorites" element={<FavoritesPage />} />
           <Route path="/tags" element={<TagsPage />} />
           <Route path="/submissions" element={<SubmissionsPage />} />
@@ -88,7 +91,10 @@ export default function AppRoutes() {
           <Route path="/lists/:id" element={<ListDetailPage />} />
           <Route element={<RequireAdmin />}>
             <Route path="/admin/cases" element={<AdminCasesPage />} />
-            <Route path="/admin/submissions" element={<AdminSubmissionsPage />} />
+            <Route
+              path="/admin/submissions"
+              element={<AdminSubmissionsPage />}
+            />
           </Route>
         </Route>
       </Route>

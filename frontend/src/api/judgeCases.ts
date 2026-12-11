@@ -10,8 +10,11 @@ export async function addJudgeCase(
   slug: string,
   body: JudgeCaseInput,
 ): Promise<void> {
-  await apiFetch<unknown>(`/questions/${encodeURIComponent(slug)}/judge-cases`, {
-    method: 'POST',
-    body: JSON.stringify(body),
-  });
+  await apiFetch<unknown>(
+    `/questions/${encodeURIComponent(slug)}/judge-cases`,
+    {
+      method: 'POST',
+      body: JSON.stringify(body),
+    },
+  );
 }

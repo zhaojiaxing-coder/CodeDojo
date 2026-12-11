@@ -1,7 +1,13 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { login, register } from '../api/auth';
-import { errorMessage, isAborted, setRole, setToken, setUsername } from '../api/client';
+import {
+  errorMessage,
+  isAborted,
+  setRole,
+  setToken,
+  setUsername,
+} from '../api/client';
 
 export default function LoginPage() {
   const navigate = useNavigate();
