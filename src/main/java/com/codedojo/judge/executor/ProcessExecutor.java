@@ -29,6 +29,7 @@ import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
 @Slf4j
@@ -148,8 +149,9 @@ public class ProcessExecutor implements JudgeExecutor {
             // （`while(true){}` 这类）时，同步写 stdin 会停在管道缓冲区写满处（请求输入上限 64KB，
             // 与 Linux 默认管道容量同量级），主线程永远走不到下面的 waitFor，超时形同虚设，
             // 这道题会一直占住消费者线程，最终 2 个消费者全部卡死。
-            var stdoutFuture = drain(process.getInputStream(), request.getMaxOutputBytes());
-            var stderrFuture = drain(process.getErrorStream(), request.getMaxOutputBytes());
+            AtomicBoolean mainExited = new AtomicBoolean(false);
+            var stdoutFuture = drain(process.getInputStream(), request.getMaxOutputBytes(), mainExited);
+            var stderrFuture = drain(process.getErrorStream(), request.getMaxOutputBytes(), mainExited);
             CompletableFuture.runAsync(() -> {
                 try (var stdin = running.getOutputStream()) {
                     stdin.write((request.getStdin() == null ? "" : request.getStdin())
@@ -163,7 +165,12 @@ public class ProcessExecutor implements JudgeExecutor {
             // 无条件回收后代，不能只在超时时做：用户代码 `sleep 8 & echo done` 这种
             // fork 后自身正常退出是常见写法，后台进程还攥着管道写端，read() 就永远不返回，
             // 于是用户的 AC 被判成 PROCESS_IO_FAILED 走平台重投。
+            // 进程退出后 descendants() 可能已看不到被 init 收养的孤儿，再关闭读端兜底，
+            // 让 drain 立即收尾；已读输出照常返回，不算基础设施故障。
+            mainExited.set(true);
             destroy(process);
+            closeQuietly(process.getInputStream());
+            closeQuietly(process.getErrorStream());
 
             // 收尾再采一次。只靠 250 ms 的定时采样会被「快速写爆再退出」整条逃掉：
             // 实测一个 Java 程序 214 ms 就能写完 4 MiB 并退出，那时第一 tick 还没到，
@@ -367,7 +374,7 @@ public class ProcessExecutor implements JudgeExecutor {
      * 按字节流读取并在达到上限时立即停止：不能按行读，
      * 否则一段不换行的超大输出会先把整行读进内存（撑爆判题 JVM），截断时还会丢掉全部内容。
      */
-    private CompletableFuture<Drain> drain(InputStream inputStream, long max) {
+    private CompletableFuture<Drain> drain(InputStream inputStream, long max, AtomicBoolean mainExited) {
         return CompletableFuture.supplyAsync(() -> {
             ByteArrayOutputStream buffer = new ByteArrayOutputStream();
             boolean truncated = false;
@@ -388,10 +395,23 @@ public class ProcessExecutor implements JudgeExecutor {
                     }
                 }
             } catch (IOException e) {
+                // 主进程已退出时的关闭异常来自我们主动关闭读端（后台进程攥着写端），
+                // 不是判题基础设施故障；已读到的输出照常返回。
+                if (mainExited.get()) {
+                    return new Drain(buffer.toString(StandardCharsets.UTF_8), truncated, null);
+                }
                 return new Drain(buffer.toString(StandardCharsets.UTF_8), truncated, e.getMessage());
             }
             return new Drain(buffer.toString(StandardCharsets.UTF_8), truncated, null);
         }, drainExecutor);
+    }
+
+    private static void closeQuietly(InputStream inputStream) {
+        try {
+            inputStream.close();
+        } catch (IOException ignored) {
+            // 关闭失败不影响已读内容，后续 drain 的 try-with-resources 还会再关一次。
+        }
     }
 
     @PreDestroy
